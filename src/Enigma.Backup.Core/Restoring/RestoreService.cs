@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Formats.Tar;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Archiving;
@@ -120,7 +122,7 @@ public sealed class RestoreService : IRestoreService
             }
         }
 
-        ApplyDirectoryMetadata(state.Directories);
+        ApplyDirectoryMetadata(state);
         state.CurrentPath = null;
         state.Report();
 
@@ -134,6 +136,7 @@ public sealed class RestoreService : IRestoreService
             BytesRestored = state.BytesRestored,
             Duration = _timeProvider.GetElapsedTime(startedAt),
             Skipped = state.Skipped,
+            Warnings = state.BuildWarnings(),
         };
     }
 
@@ -407,27 +410,66 @@ public sealed class RestoreService : IRestoreService
                 }
             }
 
-            File.SetLastWriteTimeUtc(temporaryPath, entry.ModificationTime.UtcDateTime);
-            UnixPermissions.Apply(temporaryPath, entry.Mode);
+            ApplyMetadata(new FileInfo(temporaryPath), destinationPath, entry.ModificationTime, entry.Mode, state);
             File.Move(temporaryPath, destinationPath, overwrite: true);
         }
-        catch
+        catch (Exception exception)
         {
-            TryDelete(temporaryPath);
+            if (!TryDelete(temporaryPath))
+            {
+                exception.LeftoverFile = temporaryPath;
+            }
+
             throw;
         }
     }
 
-    /// <summary>Removes an unfinished file. What stopped the restore is worth more than a failure to do so.</summary>
-    private static void TryDelete(string path)
+    /// <summary>
+    /// Gives a restored file or folder its archived date and mode, where the destination takes them.
+    /// </summary>
+    /// <remarks>
+    /// Its contents are worth more than either, so a refusal is a warning on the result and never the end of
+    /// the restore. The date goes first: a mode without write permission would block it.
+    /// </remarks>
+    /// <param name="target">What to stamp.</param>
+    /// <param name="path">What a warning calls it, since a file still has its temporary name here.</param>
+    /// <param name="modificationTime">The date to apply.</param>
+    /// <param name="mode">The mode to apply.</param>
+    /// <param name="state">The restore, which collects the refusals.</param>
+    private static void ApplyMetadata(FileSystemInfo target, string path, DateTimeOffset modificationTime, UnixFileMode mode, RestoreState state)
+    {
+        try
+        {
+            target.LastWriteTimeUtc = modificationTime.UtcDateTime;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            state.AddWarning(RestoreWarningKind.TimestampNotApplied, path);
+        }
+
+        try
+        {
+            UnixPermissions.Apply(target.FullName, mode);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            state.AddWarning(RestoreWarningKind.ModeNotApplied, path);
+        }
+    }
+
+    /// <summary>Deletes an unfinished file, without letting a failure to do so hide what stopped the restore.</summary>
+    /// <returns><see langword="true"/> when the file is gone.</returns>
+    private static bool TryDelete(string path)
     {
         try
         {
             File.Delete(path);
+
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The original failure is the one to report.
+            return false;
         }
     }
 
@@ -491,28 +533,16 @@ public sealed class RestoreService : IRestoreService
     /// <summary>
     /// Stamps the restored directories with their archived timestamp and mode, deepest first.
     /// </summary>
-    private static void ApplyDirectoryMetadata(List<PendingDirectory> directories)
+    private static void ApplyDirectoryMetadata(RestoreState state)
     {
-        directories.Sort(static (left, right) => right.Path.Length.CompareTo(left.Path.Length));
+        state.Directories.Sort(static (left, right) => right.Path.Length.CompareTo(left.Path.Length));
 
-        foreach (PendingDirectory directory in directories)
+        foreach (PendingDirectory directory in state.Directories)
         {
-            if (!Directory.Exists(directory.Path))
+            if (Directory.Exists(directory.Path))
             {
-                continue;
+                ApplyMetadata(new DirectoryInfo(directory.Path), directory.Path, directory.ModificationTime, directory.Mode, state);
             }
-
-            try
-            {
-                Directory.SetLastWriteTimeUtc(directory.Path, directory.ModificationTime.UtcDateTime);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // A restored file is worth more than a restored timestamp.
-            }
-
-            // After the timestamp: a mode without write permission would block the call above.
-            UnixPermissions.Apply(directory.Path, directory.Mode);
         }
     }
 
@@ -561,6 +591,31 @@ public sealed class RestoreService : IRestoreService
         public List<PendingDirectory> Directories { get; } = [];
 
         public List<SkippedEntry> Skipped { get; } = [];
+
+        /// <summary>For each thing the destination refused: the first path it concerned, and how many.</summary>
+        private SortedDictionary<RestoreWarningKind, (string FirstPath, int Count)> Refused { get; } = [];
+
+        public void AddWarning(RestoreWarningKind kind, string path) =>
+            Refused[kind] = Refused.TryGetValue(kind, out (string FirstPath, int Count) known)
+                ? (known.FirstPath, known.Count + 1)
+                : (path, 1);
+
+        public List<RestoreWarning> BuildWarnings() =>
+            [.. Refused.Select(static refused => new RestoreWarning(
+                refused.Key,
+                refused.Value.FirstPath,
+                refused.Value.Count,
+                Describe(refused.Key, refused.Value.FirstPath, refused.Value.Count)))];
+
+        private static string Describe(RestoreWarningKind kind, string firstPath, int count)
+        {
+            string what = kind == RestoreWarningKind.TimestampNotApplied ? "dates" : "permissions";
+            string which = count == 1
+                ? $"'{firstPath}'"
+                : string.Create(CultureInfo.CurrentCulture, $"{count:N0} files and folders, starting with '{firstPath}',");
+
+            return $"The {what} of {which} could not be restored: the destination did not accept them.";
+        }
 
         public void Report()
         {

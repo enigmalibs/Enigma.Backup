@@ -391,6 +391,89 @@ public sealed class RestoreServiceTests
         Assert.Equal("hello", await File.ReadAllTextAsync(temp.Resolve($"restored/source/{name}"), Token));
     }
 
+    [Fact]
+    public async Task RestoreAsync_WhenTheDestinationRefusesAMode_WarnsOnceAndRestoresEverything()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Assert.Skip("No mode is refused to this user here.");
+        }
+
+        using TempDirectory temp = new();
+        temp.CreateDirectory("source/a");
+        temp.CreateDirectory("source/b");
+        temp.WriteFile("source/c/last.txt", "hello");
+        string archive = await BackupAsync(temp);
+        string[] foreign = [temp.Resolve("restored/source/a"), temp.Resolve("restored/source/b")];
+
+        // A folder's mode goes on at the very end. By then these two lead to one that belongs to the system,
+        // which refuses the mode as a drive that cannot store it would.
+        SynchronousProgress<RestoreProgress> progress = new(report =>
+        {
+            if (report.CurrentPath?.EndsWith("last.txt", StringComparison.Ordinal) == true && report.FilesRestored == 0)
+            {
+                foreach (string folder in foreign)
+                {
+                    Directory.Delete(folder);
+                    Directory.CreateSymbolicLink(folder, "/proc");
+                }
+            }
+        });
+
+        RestoreResult result = await Pipeline.Restore().RestoreAsync(
+            archive,
+            temp.Resolve("restored"),
+            password: null,
+            new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            progress,
+            Token);
+
+        RestoreWarning warning = Assert.Single(result.Warnings);
+        Assert.Equal(RestoreWarningKind.ModeNotApplied, warning.Kind);
+        Assert.Equal(2, warning.Count);
+        Assert.Contains(warning.Path, foreign);
+        Assert.StartsWith($"The permissions of 2 files and folders, starting with '{warning.Path}',", warning.Message, StringComparison.Ordinal);
+        Assert.Equal(1, result.FileCount);
+        Assert.Empty(result.Skipped);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_WithNothingRefused_HasNoWarnings()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+
+        RestoreResult result = await RestoreAsync(await BackupAsync(temp), temp.Resolve("restored"));
+
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_WhenTheUnfinishedFileCannotBeDeleted_SaysWhereItIs()
+    {
+        using TempDirectory temp = new();
+        WriteLargeFile(temp, "source/big.bin");
+        string archive = await BackupAsync(temp);
+        string folder = temp.CreateDirectory("restored/source");
+
+        try
+        {
+            OperationCanceledException exception = await CancelMidFileAsync(archive, temp.Resolve("restored"), () =>
+            {
+                if (!AccessDenial.TryLockFolder(folder))
+                {
+                    Assert.Skip("This machine cannot keep this user from deleting a file.");
+                }
+            });
+
+            Assert.Equal(Assert.Single(Directory.GetFiles(folder)), exception.LeftoverFile);
+        }
+        finally
+        {
+            AccessDenial.UnlockFolder(folder);
+        }
+    }
+
     private static async Task<string> BackupAsync(TempDirectory temp, CompressionAlgorithm compression = CompressionAlgorithm.Zstd)
     {
         BackupProfile profile = Pipeline.Profile("Documents", temp.Resolve("out"), compression, temp.Resolve("source"));
@@ -418,18 +501,19 @@ public sealed class RestoreServiceTests
     }
 
     /// <summary>Restores an archive holding one large file, and cancels once part of it has been written.</summary>
-    private static async Task CancelMidFileAsync(string archive, string destination)
+    private static async Task<OperationCanceledException> CancelMidFileAsync(string archive, string destination, Action? beforeCancelling = null)
     {
         using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
         SynchronousProgress<RestoreProgress> progress = new(report =>
         {
-            if (report.BytesRestored > 0 && report.FilesRestored == 0)
+            if (report.BytesRestored > 0 && report.FilesRestored == 0 && !cancellation.IsCancellationRequested)
             {
+                beforeCancelling?.Invoke();
                 cancellation.Cancel();
             }
         });
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Pipeline.Restore().RestoreAsync(
+        return await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Pipeline.Restore().RestoreAsync(
             archive,
             destination,
             password: null,

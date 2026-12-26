@@ -215,6 +215,84 @@ public sealed class BackupServiceTests
         Assert.Empty(Directory.GetFiles(temp.Resolve("out")));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_WhenThePartialArchiveCannotBeDeleted_SaysWhereItIs(bool diskFillsUp)
+    {
+        using TempDirectory temp = new();
+        WriteNoise(temp, "source/a.bin");
+        string output = temp.CreateDirectory("out");
+        using CancellationTokenSource cancellation = new();
+        string? archive = null;
+
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (archive is not null || report.Phase != BackupPhase.Archiving)
+            {
+                return;
+            }
+
+            archive = Assert.Single(Directory.GetFiles(output));
+
+            if (!AccessDenial.TryLockFolder(output) || (diskFillsUp && !OpenFile.CanBreak))
+            {
+                Assert.Skip("This machine cannot keep this user from deleting a file.");
+            }
+
+            if (diskFillsUp)
+            {
+                OpenFile.Break(archive);
+            }
+            else
+            {
+                cancellation.Cancel();
+            }
+        });
+
+        try
+        {
+            Task<BackupResult> run = Pipeline.Backup(Clock()).RunAsync(Profile(temp), password: null, Strict(), progress, cancellation.Token);
+            Exception exception = diskFillsUp
+                ? await Assert.ThrowsAsync<BackupFailedException>(() => run)
+                : await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+            Assert.Equal(archive, exception.LeftoverFile);
+            Assert.True(File.Exists(archive));
+        }
+        finally
+        {
+            AccessDenial.UnlockFolder(output);
+        }
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenAFoldersModeCannotBeRead_ArchivesItAndWarns()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows has no mode to read.");
+        }
+
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a/first.txt", "hello");
+        string vanishing = temp.CreateDirectory("source/b");
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (report.Phase == BackupPhase.Archiving && Directory.Exists(vanishing))
+            {
+                Directory.Delete(vanishing);
+            }
+        });
+
+        BackupResult result = await RunAsync(temp, progress: progress);
+
+        BackupWarning warning = Assert.Single(result.Warnings);
+        Assert.Equal(BackupWarningKind.ModeUnreadable, warning.Kind);
+        Assert.Equal(vanishing, warning.Path);
+        Assert.Equal(3, result.DirectoryCount);
+    }
+
     [Fact]
     public async Task RunAsync_WhenAnErrorIsAborted_ThrowsAndLeavesNothingBehind()
     {

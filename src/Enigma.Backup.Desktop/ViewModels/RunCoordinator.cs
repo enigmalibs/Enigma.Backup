@@ -109,21 +109,21 @@ public sealed class RunCoordinator : ObservableObject
             summary = await Task.Run(() => operation(context, cancellation.Token), cancellation.Token);
             _logger.LogInformation("The {Operation} finished: {Headline}", what, summary.Headline);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
         {
-            summary = RunSummary.Cancelled(what, discardsOutput);
+            summary = RunSummary.Cancelled(what, discardsOutput, exception.LeftoverFile);
             _logger.LogInformation("The {Operation} was cancelled.", what);
         }
         catch (BackupAbortedException exception)
         {
             // The failure that was aborted on, not the wrapper's own "the run was aborted:" prefix.
-            summary = RunSummary.Aborted(exception.Error?.Message ?? exception.Message);
+            summary = RunSummary.Aborted(exception.Error?.Message ?? exception.Message, exception.LeftoverFile);
             _logger.LogWarning(exception, "The {Operation} was stopped by an Abort answer.", what);
         }
         catch (Exception exception)
         {
             // A run must not take the window down with it: whatever went wrong becomes the summary.
-            summary = RunSummary.Failed(what, exception.Message);
+            summary = RunSummary.Failed(what, exception.Message, exception.LeftoverFile);
             _logger.LogError(exception, "The {Operation} failed.", what);
         }
         finally

@@ -1,6 +1,6 @@
 # CODE-REVIEW-9EBC — [Medium] Report failed best-effort steps
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-9ebc-report-best-effort`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

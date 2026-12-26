@@ -247,6 +247,31 @@ public sealed class RunCoordinatorTests
     }
 
     [Fact]
+    public async Task AFileTheRunCouldNotDelete_IsNamedHoweverTheRunEnded()
+    {
+        BackupError raised = new(BackupErrorKind.ReadFailed, "/docs/a.txt", "'/docs/a.txt' could not be read: it is in use.");
+
+        foreach (Exception ending in new Exception[]
+                 {
+                     new OperationCanceledException(),
+                     new BackupAbortedException(raised),
+                     new BackupFailedException("The archive could not be written."),
+                 })
+        {
+            Harness harness = new();
+            harness.FillEditor();
+            ending.LeftoverFile = "/backups/partial.tar.zst";
+            harness.Backups.Behaviour = (_, _, _, _, _) => throw ending;
+
+            await harness.BackupPage.BackupCommand.ExecuteAsync(null);
+
+            RunSummary? summary = harness.RunDialog.Last?.Summary;
+            Assert.Contains("'/backups/partial.tar.zst'", Assert.Single(summary!.Warnings), StringComparison.Ordinal);
+            Assert.DoesNotContain("deleted", summary.Headline, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task AnAbort_IsFinishedWithTheFailureItStoppedOn()
     {
         Harness harness = new();

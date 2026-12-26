@@ -137,6 +137,32 @@ public sealed class RunSummaryTests
     }
 
     [Fact]
+    public void ARestoresWarningsAreListedAndLeaveItASuccess()
+    {
+        RunSummary summary = RunSummary.FromRestore(Results.Restore(
+            warnings: [new RestoreWarning(RestoreWarningKind.ModeNotApplied, "/restored/a.txt", 1, "The permissions could not be restored.")]));
+
+        Assert.True(summary.IsSuccess);
+        Assert.Equal("The permissions could not be restored.", Assert.Single(summary.Warnings));
+    }
+
+    [Fact]
+    public void AnArchiveThatCouldNotBeDeletedIsNotSaidToBe()
+    {
+        const string Leftover = "/backups/Documents_2026-08-01_120000.tar.zst";
+
+        RunSummary cancelled = RunSummary.Cancelled("backup", discarded: true, Leftover);
+        RunSummary aborted = RunSummary.Aborted("'/secret' could not be read: access denied.", Leftover);
+        RunSummary failed = RunSummary.Failed("backup", "The output drive vanished.", Leftover);
+
+        Assert.Equal("The backup was cancelled.", cancelled.Headline);
+        Assert.Equal("The backup was stopped. '/secret' could not be read: access denied.", aborted.Headline);
+        Assert.Equal("The backup failed: The output drive vanished.", failed.Headline);
+        Assert.All([cancelled, aborted, failed], static summary =>
+            Assert.Contains($"'{Leftover}' could not be deleted", Assert.Single(summary.Warnings), StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AnAbortAndAFailureReadDifferently()
     {
         RunSummary aborted = RunSummary.Aborted("'/secret' could not be read: access denied.");

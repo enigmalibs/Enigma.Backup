@@ -62,7 +62,7 @@
 | CODE-REVIEW-2EA7 | [Medium] Rolling log file                    | DONE   | docs/plan/CODE-REVIEW-2EA7.md |
 | CODE-REVIEW-2FC3 | [Medium] Name the side that failed           | DONE   | docs/plan/CODE-REVIEW-2FC3.md |
 | CODE-REVIEW-1454 | [Medium] Delete only our own archive         | DONE   | docs/plan/CODE-REVIEW-1454.md |
-| CODE-REVIEW-9EBC | [Medium] Report failed best-effort steps     | TODO   | docs/plan/CODE-REVIEW-9EBC.md |
+| CODE-REVIEW-9EBC | [Medium] Report failed best-effort steps     | DONE   | docs/plan/CODE-REVIEW-9EBC.md |
 | CODE-REVIEW-9E30 | [Medium] Destination failure tests           | TODO   | docs/plan/CODE-REVIEW-9E30.md |
 | CODE-REVIEW-C042 | [Medium] Test the dialog plumbing            | TODO   | docs/plan/CODE-REVIEW-C042.md |
 | CODE-REVIEW-D0F9 | [Medium] Bound and cancel the KDF            | TODO   | docs/plan/CODE-REVIEW-D0F9.md |

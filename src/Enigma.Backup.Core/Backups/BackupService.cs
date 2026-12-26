@@ -132,7 +132,7 @@ public sealed class BackupService : IBackupService
         {
             // The streams are already disposed by the time this runs, so the file can be removed on
             // Windows too.
-            TryDelete(outputPath);
+            string? leftover = TryDelete(outputPath) ? null : outputPath;
 
             if (sidecarPath is not null)
             {
@@ -144,9 +144,10 @@ public sealed class BackupService : IBackupService
             // it is that last write whose exception comes out.
             if (exception is (IOException or UnauthorizedAccessException) and not BackupFailedException)
             {
-                throw Unwritable(outputPath, exception);
+                throw Unwritable(outputPath, exception, leftover);
             }
 
+            exception.LeftoverFile = leftover;
             throw;
         }
 
@@ -203,8 +204,8 @@ public sealed class BackupService : IBackupService
         }
     }
 
-    private static BackupFailedException Unwritable(string archivePath, Exception cause) =>
-        new($"The archive '{archivePath}' could not be written: {cause.Message}", cause);
+    private static BackupFailedException Unwritable(string archivePath, Exception cause, string? leftover = null) =>
+        new($"The archive '{archivePath}' could not be written: {cause.Message}", cause) { LeftoverFile = leftover };
 
     /// <summary>
     /// Writes the whole archive, closes its file and returns its SHA-256 digest as lowercase hex.
@@ -231,7 +232,7 @@ public sealed class BackupService : IBackupService
 
         await using (encryptor)
         {
-            await using (IArchiveEntryWriter writer = CreateEntryWriter(profile.Compression, encryptor ?? (Stream)hashing))
+            await using (IArchiveEntryWriter writer = CreateEntryWriter(profile.Compression, encryptor ?? (Stream)hashing, warnings))
             {
                 foreach (ScanEntry entry in scan.Entries)
                 {
@@ -259,10 +260,11 @@ public sealed class BackupService : IBackupService
     /// <summary>Chooses what the entries are written into: a compressed tar stream, or a zip container.</summary>
     /// <param name="compression">What the profile asked for.</param>
     /// <param name="destination">The stream the archive is written to; the writer does not own it.</param>
-    private static IArchiveEntryWriter CreateEntryWriter(CompressionAlgorithm compression, Stream destination) =>
+    /// <param name="warnings">Where the writer reports what it could not record.</param>
+    private static IArchiveEntryWriter CreateEntryWriter(CompressionAlgorithm compression, Stream destination, ICollection<BackupWarning> warnings) =>
         compression == CompressionAlgorithm.Zip
             ? new ZipEntryWriter(destination)
-            : new TarEntryWriter(destination, compression);
+            : new TarEntryWriter(destination, compression, warnings);
 
     private static async Task WriteFileEntryAsync(
         IArchiveEntryWriter writer,
@@ -372,15 +374,19 @@ public sealed class BackupService : IBackupService
         }
     }
 
-    private static void TryDelete(string path)
+    /// <summary>Deletes an unfinished file, without letting a failure to do so hide what ended the run.</summary>
+    /// <returns><see langword="true"/> when the file is gone.</returns>
+    private static bool TryDelete(string path)
     {
         try
         {
             File.Delete(path);
+
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // Nothing more can be done about it here, and the original failure matters more.
+            return false;
         }
     }
 }

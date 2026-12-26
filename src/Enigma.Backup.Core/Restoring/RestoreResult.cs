@@ -33,4 +33,7 @@ public sealed class RestoreResult
     /// Skip, and entry types this restore does not write.
     /// </summary>
     public required IReadOnlyList<SkippedEntry> Skipped { get; init; }
+
+    /// <summary>What the archive records about the restored files and the destination did not take.</summary>
+    public required IReadOnlyList<RestoreWarning> Warnings { get; init; }
 }

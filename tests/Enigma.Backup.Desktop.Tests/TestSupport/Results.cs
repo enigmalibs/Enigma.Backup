@@ -45,7 +45,8 @@ internal static class Results
         int fileCount = 12,
         int directoryCount = 3,
         long bytesRestored = 3_145_728,
-        IReadOnlyList<SkippedEntry>? skipped = null) =>
+        IReadOnlyList<SkippedEntry>? skipped = null,
+        IReadOnlyList<RestoreWarning>? warnings = null) =>
         new()
         {
             ArchivePath = archivePath,
@@ -56,6 +57,7 @@ internal static class Results
             BytesRestored = bytesRestored,
             Duration = TimeSpan.FromSeconds(0.9),
             Skipped = skipped ?? [],
+            Warnings = warnings ?? [],
         };
 
     /// <summary>A verification with whatever outcome the test is about.</summary>
