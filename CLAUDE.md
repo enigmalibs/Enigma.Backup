@@ -108,20 +108,20 @@ Invariants that are easy to violate and must be preserved:
   by `Services/RunDialog` on `HostRunDialog`, its content `Views/RunView`) shows one `RunViewModel` per
   run: progress and Cancel while it runs, then — in the same dialog — the outcome and Close. The
   library's dialog closes itself on any button, Escape or a scrim click, so while `IsRunning` is true
-  `RunDialog` reopens it in the same call; only Cancel stops a run, and the dialog stays up to show it
-  stopping. That makes `RunCoordinator.RunAsync`'s `finally`, which always calls `run.Finish(...)`,
+  `RunDialog` reopens it in the same call (`ShownRun` holds that rule, without the control, so it is
+  tested); only Cancel stops a run, and the dialog stays up to show it stopping. That makes `RunCoordinator.RunAsync`'s `finally`, which always calls `run.Finish(...)`,
   load-bearing: a run never finished is a dialog nobody can close. The operation itself runs in the
-  coordinator's `Task.Run`, because a scan is synchronous and would otherwise hold the UI thread, dialog and
-  Cancel button included. Progress reaches the dialog only through `RunViewModel.Report`. The run dialog is deliberately *not* on `DialogService`'s gate (its
-  own questions must draw above it), and there is no outcome banner and no "Last run" panel — the
-  dialog is the outcome.
+  coordinator's `Task.Run`, because a scan is synchronous and would otherwise hold the UI thread, dialog
+  and Cancel button included. Progress reaches the dialog only through `RunViewModel.Report`. The run
+  dialog is deliberately *not* on `DialogService`'s gate (its own questions must draw above it), and there
+  is no outcome banner and no "Last run" panel — the dialog is the outcome.
 - **An in-window dialog has to be given the keyboard focus.** `ContentDialog` handles Escape itself and
   each dialog's content binds Enter, but both need the focus to be inside the dialog; a window used to
   grant that for free. Every dialog content takes it on attach (posted at `DispatcherPriority.Loaded`,
   because the content is attached while the host is still collapsed). Without it the keys reach the
   window *behind* the scrim. Note also that the dialog's own buttons ignore a command's `CanExecute`,
   so a question that validates input drives `IsPrimaryButtonEnabled` from its view model.
-- **The dialogs take turns.** `DialogService` holds a one-slot gate from the moment a dialog is raised
+- **The dialogs take turns.** `DialogService` holds a one-slot gate (`DialogTurns`) from the moment a dialog is raised
   until it has closed, because the question host replaces whatever it holds: a dialog asked for while another
   is open waits. So never show a dialog from inside another dialog's handler — it would wait on itself
   forever — and never put content on `IContentDialogService` around `DialogService`, which would bypass

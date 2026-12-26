@@ -1,6 +1,6 @@
 # CODE-REVIEW-C042 — [Medium] Test the dialog plumbing
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-c042-dialog-plumbing-tests`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
