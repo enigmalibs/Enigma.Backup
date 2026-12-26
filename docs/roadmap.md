@@ -89,4 +89,5 @@
 | CODE-REVIEW-F936 | [Low] Remove unexplained ! operators         | DONE   | docs/plan/CODE-REVIEW-F936.md |
 | CODE-REVIEW-894B | [Low] Stale root configuration lines         | DONE   | docs/plan/CODE-REVIEW-894B.md |
 | CODE-REVIEW-1FF2 | [Low] Measure and trim glob matching         | DONE   | docs/plan/CODE-REVIEW-1FF2.md |
+| BUG-91FE         | Progress floods the window                   | TODO   | docs/plan/BUG-91FE.md         |
 | FEATURE-5C20     | Release 1.7.0                                | TODO   | docs/plan/FEATURE-5C20.md     |

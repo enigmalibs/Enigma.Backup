@@ -25,6 +25,9 @@ becomes 1.7.0.
 - **The draft asks for the merges and the tag**, which the vibe rules otherwise leave to the user. Those
   three are named in it, so the run does them, locally and last. It pushes nothing and deletes no
   branch.
+- **`BUG-91FE` comes first.** Checking the release build showed that the window still freezes during a
+  backup of many small files, and for longer than in 1.6.0. The notes cannot announce a responsive window
+  before that is fixed.
 - `docs/RELEASE.md` §1 lists the pre-release checks. The linux-x64 zip must be built from Linux, which
   this host is.
 - The Avalonia set (with `Enigma.Avalonia.Desktop`) moves only as a unit.
@@ -64,7 +67,7 @@ becomes 1.7.0.
 
 - Pushing the branches and the tag, and creating the GitHub release: the maintainer's.
 - The Windows installer: `buildmsi.ps1` runs on Windows only. It reads the version, so it needs no edit.
-- Fixing anything new. What the review's run found and did not fix is recorded, not built.
+- Fixing anything new, bar `BUG-91FE`. What the review's run found and did not fix is recorded, not built.
 
 ## Decisions taken autonomously
 
@@ -78,4 +81,5 @@ becomes 1.7.0.
 | Microsoft.Extensions.* 11.0.1 | Held back, 10.0.16 applied | A major of the .NET 11 line; the app targets .NET 10 (1.6.0's decision) | 11.0.1; staying on 10.0.14 |
 | Avalonia 12.1.4 → 12.2.2 | Held back as a unit | Enigma.Avalonia.Desktop 1.3.0 is still its latest and is built against 12.1.4 | Bumping Avalonia alone |
 | The archive left behind when the window is closed during a backup | A *Known issue* in the notes | It was so before this release and is not in the review, but the notes speak of what an interrupted run leaves, and would mislead without it | Fixing it here; leaving it out |
+| The freeze found while checking the release build | Fixed first, as `BUG-91FE` | The fixes this release ships made it longer, and it is small | Releasing with it and saying so |
 | Breakdown | One phase | A routine release | Splitting docs from the version |
