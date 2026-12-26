@@ -69,10 +69,16 @@ public sealed class AppSettingsStore : IAppSettingsStore
     }
 
     /// <summary>
+    /// The per-user folder everything the app keeps is in: <c>%APPDATA%\Enigma.Backup</c> on Windows,
+    /// <c>~/.config/Enigma.Backup</c> on Linux.
+    /// </summary>
+    public static string DefaultDirectory { get; } = ResolveDefaultDirectory();
+
+    /// <summary>
     /// The per-user settings file: <c>%APPDATA%\Enigma.Backup\settings.json</c> on Windows,
     /// <c>~/.config/Enigma.Backup/settings.json</c> on Linux.
     /// </summary>
-    public static string DefaultPath { get; } = ResolveDefaultPath();
+    public static string DefaultPath { get; } = Path.Combine(DefaultDirectory, "settings.json");
 
     /// <inheritdoc />
     public string FilePath { get; }
@@ -130,7 +136,7 @@ public sealed class AppSettingsStore : IAppSettingsStore
         }
     }
 
-    private static string ResolveDefaultPath()
+    private static string ResolveDefaultDirectory()
     {
         // ApplicationData is %APPDATA% on Windows and $XDG_CONFIG_HOME (or ~/.config) on Linux — the
         // same root ProfileStore resolves, which is what puts settings.json beside profiles/.
@@ -140,7 +146,7 @@ public sealed class AppSettingsStore : IAppSettingsStore
             configurationRoot = Path.Combine(AppContext.BaseDirectory, "config");
         }
 
-        return Path.Combine(configurationRoot, "Enigma.Backup", "settings.json");
+        return Path.Combine(configurationRoot, "Enigma.Backup");
     }
 
     private static void TryDelete(string path)

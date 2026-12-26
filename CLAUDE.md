@@ -147,6 +147,10 @@ Invariants that are easy to violate and must be preserved:
   reads as the defaults with a log line, so a hand-edited preference can never stop the app from
   opening. `System` is a value of its own (`ThemeVariant.Default`), not the absence of one: collapse it
   into "whatever we last saw" and "follow the OS" becomes unreachable after the first click.
+- **The log file is the only record of a run that outlives the app.** `Desktop/Logging/`'s
+  `RollingFileLoggerProvider` writes `Information` and above to `<config>/Enigma.Backup/logs/` (five files of
+  1 MiB at most), opening the file per entry so the last line before a crash is there. It never throws. A
+  start that fails is written by `App` itself, because the host's logging may be what failed.
 - **Passwords are parameters, never state.** They cross the API as a parameter, are prompted per run,
   and are never persisted, logged, or cached.
 - **The pipeline is single-pass and streaming.** No temp files, constant memory regardless of archive

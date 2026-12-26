@@ -36,7 +36,7 @@ public sealed class RunCoordinator : ObservableObject
     /// <summary>Creates the coordinator.</summary>
     /// <param name="runDialog">Shows each run, its Cancel button and then its outcome.</param>
     /// <param name="dispatcher">The UI thread each run's progress is shown on.</param>
-    /// <param name="logger">Records what each run did, to the console and the debugger.</param>
+    /// <param name="logger">Records what each run did.</param>
     public RunCoordinator(IRunDialog runDialog, IUiDispatcher dispatcher, ILogger<RunCoordinator> logger)
     {
         ArgumentNullException.ThrowIfNull(runDialog);

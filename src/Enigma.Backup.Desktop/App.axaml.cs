@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml;
 using Enigma.Avalonia.Desktop.Services;
 using Enigma.Backup.Core.Hosting;
 using Enigma.Backup.Desktop.Hosting;
+using Enigma.Backup.Desktop.Logging;
 using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.Settings;
 using Enigma.Backup.Desktop.Views;
@@ -38,6 +39,9 @@ public partial class App : Application
             // the hooks trace the report and keep it; the window shows it itself.
             UnhandledExceptionHooks.Report(exception, UnhandledErrorSource.Startup);
 
+            // Written here, because the host whose logging would have done it may be what failed.
+            CreateLogFile().CreateLogger(typeof(App).FullName ?? nameof(App)).LogCritical(exception, "The app could not start.");
+
             IHost? host = _host;
             _host = null;
             host?.Dispose();
@@ -48,15 +52,20 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    /// <summary>The app's log file. It holds nothing open, so more than one of these can write to it.</summary>
+    private static RollingFileLoggerProvider CreateLogFile() => new(RollingFileLoggerProvider.DefaultDirectory, TimeProvider.System);
+
     /// <summary>Builds and starts the host, wires the main window to it, and shows it.</summary>
     private void Compose()
     {
         HostApplicationBuilder builder = Host.CreateApplicationBuilder();
 
-        // Console + debug sinks only: this app has no file or remote logging.
+        // The console and the debugger while developing; the file for an installed app, whose console
+        // nobody sees. Nothing is sent anywhere.
         builder.Logging.ClearProviders();
         builder.Logging.AddConsole();
         builder.Logging.AddDebug();
+        builder.Logging.AddProvider(CreateLogFile());
 
         builder.Services.AddEnigmaBackupCore();
         builder.Services.AddEnigmaBackupDesktop();

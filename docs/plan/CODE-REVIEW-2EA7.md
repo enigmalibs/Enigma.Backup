@@ -1,6 +1,6 @@
 # CODE-REVIEW-2EA7 — [Medium] Rolling log file
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-2ea7-rolling-log-file`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

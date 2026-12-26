@@ -75,7 +75,7 @@ public sealed class SettingsPageViewModel : ObservableObject
 
     /// <summary>Where the app's files are, and the one of them that is safe to delete.</summary>
     public string StorageDescription =>
-        $"Your profiles and preferences are kept in {StorageFolder}. Delete settings.json from there and the app goes back to following the system.";
+        $"Your profiles, preferences and logs are kept in {StorageFolder}. Delete settings.json from there and the app goes back to following the system.";
 
     /// <summary>Opens the folder the app's files live in, creating it if this is a fresh install.</summary>
     public AsyncRelayCommand OpenStorageFolderCommand { get; }

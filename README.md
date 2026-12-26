@@ -131,6 +131,10 @@ sit in `settings.json` beside that folder. It appears the first time you change 
 simply returns the app to following the system. `Settings` names that folder and has an `Open folder`
 button that shows it in your file manager — making it first if you have not saved anything yet.
 
+What the app did — each run and how it ended, and any error — is also written to
+`logs/enigma-backup.log` in the same folder. The log names files and folders, never a password, and is
+sent nowhere. It is kept small: at most five files of 1 MiB, the oldest replaced first.
+
 ## What a backup run writes
 
 A run produces exactly two files in the output folder:
