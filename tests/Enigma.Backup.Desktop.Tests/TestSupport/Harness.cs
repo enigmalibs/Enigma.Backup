@@ -17,11 +17,11 @@ internal sealed class Harness
     /// <summary>Creates a harness whose store starts empty.</summary>
     public Harness()
     {
-        Runs = new RunCoordinator(RunDialog, NullLogger<RunCoordinator>.Instance);
+        Runs = new RunCoordinator(RunDialog, Dispatcher, NullLogger<RunCoordinator>.Instance);
         Catalog = new ProfileCatalog(Profiles, Dialogs, NullLogger<ProfileCatalog>.Instance);
-        BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, Runs, Dispatcher);
-        VerifyRestorePage = new VerifyRestorePageViewModel(Restores, Verifications, FilePicker, Dialogs, Runs, Dispatcher);
-        ProfilesPage = new ProfilesPageViewModel(Profiles, Catalog, CreateEditor, FilePicker, Dialogs, NullLogger<ProfilesPageViewModel>.Instance);
+        BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, Runs);
+        VerifyRestorePage = new VerifyRestorePageViewModel(Restores, Verifications, FilePicker, Dialogs, Runs);
+        ProfilesPage = new ProfilesPageViewModel(Catalog, CreateEditor, FilePicker, Dialogs);
         SettingsPage = new SettingsPageViewModel(AppSettings, Themes, Launcher, Dialogs);
         Shell = new MainWindowViewModel(BackupPage, VerifyRestorePage, ProfilesPage, SettingsPage);
     }

@@ -12,14 +12,17 @@ using Microsoft.Extensions.Logging;
 namespace Enigma.Backup.Desktop.ViewModels;
 
 /// <summary>
-/// The profiles in the store, as every page sees them: their names, in order, and what each one holds as
-/// last saved.
+/// The profiles in the store, as every page sees them: their names, in order, what each one holds as last
+/// saved, and every change made to them.
 /// </summary>
 /// <remarks>
 /// <para>
-/// One instance for the whole app. The Profiles page writes the store and reloads this; any page that
-/// lists profiles reads this, so a profile saved, renamed or deleted on one page is what every other page
-/// shows next.
+/// One instance for the whole app. Every page lists profiles from here, and the Profiles page changes them
+/// here, so a profile saved, renamed or deleted on one page is what every other page shows next: a change
+/// that reached the store is always followed by a reload.
+/// </para>
+/// <para>
+/// A change the store refuses is said in a dialog, and reported to the caller as not made.
 /// </para>
 /// <para>
 /// <see cref="Names"/> is brought up to date in place rather than rebuilt: a drop-down whose selected
@@ -35,9 +38,9 @@ public sealed class ProfileCatalog
     private readonly ILogger<ProfileCatalog> _logger;
 
     /// <summary>Creates an empty catalog; nothing is read until <see cref="ReloadAsync"/>.</summary>
-    /// <param name="store">The store the profiles are read from.</param>
-    /// <param name="dialogs">Says when the store, or a profile in it, cannot be read.</param>
-    /// <param name="logger">Records what could not be read.</param>
+    /// <param name="store">The store the profiles are read from and written to.</param>
+    /// <param name="dialogs">Says when the store, or a profile in it, cannot be read or written.</param>
+    /// <param name="logger">Records what was changed, and what failed.</param>
     public ProfileCatalog(IProfileStore store, IDialogService dialogs, ILogger<ProfileCatalog> logger)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -120,6 +123,115 @@ public sealed class ProfileCatalog
         Reloaded?.Invoke(this, EventArgs.Empty);
 
         return true;
+    }
+
+    /// <summary>Writes a profile under its own name, replacing the one that was there, and reads the store again.</summary>
+    /// <param name="profile">The profile to write.</param>
+    /// <returns>Whether it was saved.</returns>
+    public async Task<bool> SaveAsync(BackupProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        if (!await TryStoreAsync(() => _store.SaveAsync(profile), "The profile could not be saved"))
+        {
+            return false;
+        }
+
+        _logger.LogInformation("Saved the profile {Profile}.", profile.Name);
+        await ReloadAsync();
+
+        return true;
+    }
+
+    /// <summary>Gives a profile another name, and reads the store again.</summary>
+    /// <param name="name">The profile's current name.</param>
+    /// <param name="newName">The name to give it.</param>
+    /// <returns>Whether it was renamed.</returns>
+    public async Task<bool> RenameAsync(string name, string newName)
+    {
+        if (!await TryStoreAsync(() => _store.RenameAsync(name, newName), "The profile could not be renamed"))
+        {
+            return false;
+        }
+
+        _logger.LogInformation("Renamed the profile {OldProfile} to {NewProfile}.", name, newName);
+        await ReloadAsync();
+
+        return true;
+    }
+
+    /// <summary>Deletes a profile, and reads the store again.</summary>
+    /// <param name="name">The profile's name.</param>
+    /// <returns>Whether it was deleted.</returns>
+    public async Task<bool> DeleteAsync(string name)
+    {
+        if (!await TryStoreAsync(() => _store.DeleteAsync(name), "The profile could not be deleted"))
+        {
+            return false;
+        }
+
+        _logger.LogInformation("Deleted the profile {Profile}.", name);
+        await ReloadAsync();
+
+        return true;
+    }
+
+    /// <summary>Copies a profile file from anywhere on disk into the store, and reads the store again.</summary>
+    /// <param name="path">The file to import.</param>
+    /// <returns>The name the profile was stored under, or <see langword="null"/> when it was not imported.</returns>
+    public async Task<string?> ImportAsync(string path)
+    {
+        string? name = null;
+
+        if (!await TryStoreAsync(async () => name = (await _store.ImportAsync(path)).Name, "The profile could not be imported"))
+        {
+            return null;
+        }
+
+        _logger.LogInformation("Imported the profile {Profile} from {Path}.", name, path);
+        await ReloadAsync();
+
+        return name;
+    }
+
+    /// <summary>Writes a profile, as last saved, to a file anywhere on disk.</summary>
+    /// <param name="name">The profile's name.</param>
+    /// <param name="path">The file to write.</param>
+    /// <returns>Whether it was exported.</returns>
+    public async Task<bool> ExportAsync(string name, string path)
+    {
+        if (!await TryStoreAsync(() => _store.ExportAsync(name, path), "The profile could not be exported"))
+        {
+            return false;
+        }
+
+        _logger.LogInformation("Exported the profile {Profile} to {Path}.", name, path);
+
+        return true;
+    }
+
+    /// <summary>Runs one change to the store, and says so when the store refuses it.</summary>
+    private async Task<bool> TryStoreAsync(Func<Task> operation, string failureTitle)
+    {
+        try
+        {
+            await operation();
+
+            return true;
+        }
+        catch (Exception exception) when (exception
+            is ProfileNotFoundException
+            or ProfileAlreadyExistsException
+            or ProfileFormatException
+            or ArgumentException
+            or IOException
+            or UnauthorizedAccessException)
+        {
+            _logger.LogError(exception, "A profile operation failed.");
+            await _dialogs.ShowMessageAsync(failureTitle, exception.Message, MessageSeverity.Error);
+
+            return false;
+        }
     }
 
     /// <summary>Brings <see cref="Names"/> to exactly <paramref name="ordered"/>, moving as little as it can.</summary>

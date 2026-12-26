@@ -113,4 +113,43 @@ public sealed class ProfileCatalogTests
 
         Assert.Equal(["Docs"], harness.Catalog.Names);
     }
+
+    [Fact]
+    public async Task AChange_ReloadsTheListForEveryPage_ButAnExportDoesNot()
+    {
+        Harness harness = new();
+        int reloads = 0;
+        harness.Catalog.Reloaded += (_, _) => reloads++;
+
+        Assert.True(await harness.Catalog.SaveAsync(Harness.Profile("Documents")));
+        Assert.True(await harness.Catalog.RenameAsync("Documents", "Papers"));
+        Assert.Equal(["Papers"], harness.Catalog.Names);
+        Assert.Equal(2, reloads);
+
+        Assert.True(await harness.Catalog.ExportAsync("Papers", "/exports/Papers.json"));
+        Assert.Equal(2, reloads);
+
+        Assert.True(await harness.Catalog.DeleteAsync("Papers"));
+        Assert.Empty(harness.Catalog.Names);
+        Assert.Equal(3, reloads);
+    }
+
+    [Fact]
+    public async Task AChangeTheStoreRefuses_IsSaidAndReportedAsNotMade()
+    {
+        Harness harness = new();
+        harness.Profiles.Seed(Harness.Profile("Documents"));
+        await harness.Catalog.ReloadAsync();
+        int reloads = 0;
+        harness.Catalog.Reloaded += (_, _) => reloads++;
+
+        harness.Profiles.FailNextWrite = new IOException("The disk is full.");
+
+        Assert.False(await harness.Catalog.SaveAsync(Harness.Profile("Photos")));
+        Assert.Null(await harness.Catalog.ImportAsync("/downloads/notes.txt"));
+
+        Assert.Equal(0, reloads);
+        Assert.Equal(["Documents"], harness.Catalog.Names);
+        Assert.Equal(["The profile could not be saved", "The profile could not be imported"], harness.Dialogs.Messages.ConvertAll(static shown => shown.Title));
+    }
 }

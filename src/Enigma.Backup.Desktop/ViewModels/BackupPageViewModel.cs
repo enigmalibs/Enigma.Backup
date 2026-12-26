@@ -39,7 +39,6 @@ public sealed class BackupPageViewModel : ObservableObject
     private readonly ProfileCatalog _catalog;
     private readonly IDialogService _dialogs;
     private readonly RunCoordinator _runs;
-    private readonly IUiDispatcher _dispatcher;
 
     /// <summary>Whether the user has picked a mode; until they have, the first reload picks one for them.</summary>
     private bool _modeChosen;
@@ -53,27 +52,23 @@ public sealed class BackupPageViewModel : ObservableObject
     /// <param name="catalog">The saved profiles the drop-down lists.</param>
     /// <param name="dialogs">Asks for the password of an encrypted backup, and what to do about a file that cannot be read.</param>
     /// <param name="runs">Runs one operation at a time and shows it in the run dialog.</param>
-    /// <param name="dispatcher">Marshals the core's progress reports onto the UI thread.</param>
     public BackupPageViewModel(
         IBackupService backups,
         Func<ProfileEditorViewModel> createEditor,
         ProfileCatalog catalog,
         IDialogService dialogs,
-        RunCoordinator runs,
-        IUiDispatcher dispatcher)
+        RunCoordinator runs)
     {
         ArgumentNullException.ThrowIfNull(backups);
         ArgumentNullException.ThrowIfNull(createEditor);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(runs);
-        ArgumentNullException.ThrowIfNull(dispatcher);
 
         _backups = backups;
         _catalog = catalog;
         _dialogs = dialogs;
         _runs = runs;
-        _dispatcher = dispatcher;
 
         Single = createEditor();
         FromProfile = createEditor();
@@ -388,7 +383,7 @@ public sealed class BackupPageViewModel : ObservableObject
 
         await _runs.RunAsync("backup", "Backing up", discardsOutput: true, async (run, token) =>
         {
-            DispatchedProgress<BackupProgress> progress = new(_dispatcher, report => ApplyBackupProgress(run, report));
+            IProgress<BackupProgress> progress = run.CreateProgress<BackupProgress>(ApplyBackupProgress);
             DialogBackupErrorHandler errors = new(_dialogs);
 
             BackupResult result = await _backups.RunAsync(profile, password, errors, progress, token);

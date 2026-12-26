@@ -57,7 +57,7 @@
 | CODE-REVIEW-7262 | [High] Runs off the UI thread                | DONE   | docs/plan/CODE-REVIEW-7262.md |
 | CODE-REVIEW-B78E | [Medium] One retry/abort/skip helper         | DONE   | docs/plan/CODE-REVIEW-B78E.md |
 | CODE-REVIEW-5304 | [Medium] Editor factory, singleton shell     | DONE   | docs/plan/CODE-REVIEW-5304.md |
-| CODE-REVIEW-1AAC | [Medium] Fewer page dependencies             | TODO   | docs/plan/CODE-REVIEW-1AAC.md |
+| CODE-REVIEW-1AAC | [Medium] Fewer page dependencies             | DONE   | docs/plan/CODE-REVIEW-1AAC.md |
 | CODE-REVIEW-9FD2 | [Medium] Shared styles file                  | TODO   | docs/plan/CODE-REVIEW-9FD2.md |
 | CODE-REVIEW-2EA7 | [Medium] Rolling log file                    | TODO   | docs/plan/CODE-REVIEW-2EA7.md |
 | CODE-REVIEW-2FC3 | [Medium] Name the side that failed           | TODO   | docs/plan/CODE-REVIEW-2FC3.md |

@@ -1,6 +1,6 @@
 # CODE-REVIEW-1AAC — [Medium] Fewer page dependencies
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-1aac-page-dependencies`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

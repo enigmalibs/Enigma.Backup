@@ -30,17 +30,21 @@ namespace Enigma.Backup.Desktop.ViewModels;
 public sealed class RunCoordinator : ObservableObject
 {
     private readonly IRunDialog _runDialog;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<RunCoordinator> _logger;
 
     /// <summary>Creates the coordinator.</summary>
     /// <param name="runDialog">Shows each run, its Cancel button and then its outcome.</param>
+    /// <param name="dispatcher">The UI thread each run's progress is shown on.</param>
     /// <param name="logger">Records what each run did, to the console and the debugger.</param>
-    public RunCoordinator(IRunDialog runDialog, ILogger<RunCoordinator> logger)
+    public RunCoordinator(IRunDialog runDialog, IUiDispatcher dispatcher, ILogger<RunCoordinator> logger)
     {
         ArgumentNullException.ThrowIfNull(runDialog);
+        ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(logger);
 
         _runDialog = runDialog;
+        _dispatcher = dispatcher;
         _logger = logger;
     }
 
@@ -60,8 +64,8 @@ public sealed class RunCoordinator : ObservableObject
     /// <param name="title">The same thing as the run dialog's heading — "Backing up", "Restoring", …</param>
     /// <param name="discardsOutput">Whether cancelling it also deletes a partial output file.</param>
     /// <param name="operation">
-    /// The operation, handed the run its progress is reported on, which returns the summary of what it did.
-    /// It runs on a thread-pool thread, so anything it shows goes through <see cref="IUiDispatcher"/>.
+    /// The operation, which returns the summary of what it did. It runs on a thread-pool thread, and shows
+    /// its progress through the <see cref="RunContext"/> it is handed.
     /// </param>
     /// <returns>
     /// What the run left behind, or <see langword="null"/> when it did not start because another one was
@@ -71,7 +75,7 @@ public sealed class RunCoordinator : ObservableObject
         string what,
         string title,
         bool discardsOutput,
-        Func<RunViewModel, CancellationToken, Task<RunSummary>> operation)
+        Func<RunContext, CancellationToken, Task<RunSummary>> operation)
     {
         ArgumentNullException.ThrowIfNull(what);
         ArgumentNullException.ThrowIfNull(title);
@@ -87,6 +91,7 @@ public sealed class RunCoordinator : ObservableObject
         // The run can only be cancelled while it is going, and it stops going in the finally below —
         // before this source is disposed at the end of the method.
         RunViewModel run = new(title, cancellation.Cancel);
+        RunContext context = new(run, _dispatcher);
         RunSummary? summary = null;
 
         IsBusy = true;
@@ -100,8 +105,8 @@ public sealed class RunCoordinator : ObservableObject
 
             // Off the UI thread from its first step: a scan enumerates the file system synchronously, and
             // on this thread it would hold back the dialog, its progress and its Cancel button until it
-            // was done. What the operation shows or asks comes back through IUiDispatcher.
-            summary = await Task.Run(() => operation(run, cancellation.Token), cancellation.Token);
+            // was done. What the operation shows or asks comes back through the dispatcher.
+            summary = await Task.Run(() => operation(context, cancellation.Token), cancellation.Token);
             _logger.LogInformation("The {Operation} finished: {Headline}", what, summary.Headline);
         }
         catch (OperationCanceledException)
