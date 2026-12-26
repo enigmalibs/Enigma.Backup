@@ -49,33 +49,25 @@ public sealed class BackupPageViewModel : ObservableObject
 
     /// <summary>Creates the page's view model, on a one-off backup.</summary>
     /// <param name="backups">Runs a backup.</param>
-    /// <param name="single">The one-off files, folders, patterns and output this page backs up.</param>
-    /// <param name="fromProfile">The selected profile as last saved, shown read-only.</param>
+    /// <param name="createEditor">Makes the page's two editors: the one-off's, and the one a profile is shown in.</param>
     /// <param name="catalog">The saved profiles the drop-down lists.</param>
     /// <param name="dialogs">Asks for the password of an encrypted backup, and what to do about a file that cannot be read.</param>
     /// <param name="runs">Runs one operation at a time and shows it in the run dialog.</param>
     /// <param name="dispatcher">Marshals the core's progress reports onto the UI thread.</param>
     public BackupPageViewModel(
         IBackupService backups,
-        ProfileEditorViewModel single,
-        ProfileEditorViewModel fromProfile,
+        Func<ProfileEditorViewModel> createEditor,
         ProfileCatalog catalog,
         IDialogService dialogs,
         RunCoordinator runs,
         IUiDispatcher dispatcher)
     {
         ArgumentNullException.ThrowIfNull(backups);
-        ArgumentNullException.ThrowIfNull(single);
-        ArgumentNullException.ThrowIfNull(fromProfile);
+        ArgumentNullException.ThrowIfNull(createEditor);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(runs);
         ArgumentNullException.ThrowIfNull(dispatcher);
-
-        if (ReferenceEquals(single, fromProfile))
-        {
-            throw new ArgumentException("The one-off backup and the profile shown need an editor each.", nameof(fromProfile));
-        }
 
         _backups = backups;
         _catalog = catalog;
@@ -83,8 +75,8 @@ public sealed class BackupPageViewModel : ObservableObject
         _runs = runs;
         _dispatcher = dispatcher;
 
-        Single = single;
-        FromProfile = fromProfile;
+        Single = createEditor();
+        FromProfile = createEditor();
 
         Single.Changed += OnEditorChanged;
         FromProfile.Changed += OnEditorChanged;

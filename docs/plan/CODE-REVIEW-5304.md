@@ -1,6 +1,6 @@
 # CODE-REVIEW-5304 — [Medium] Editor factory, singleton shell
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-5304-editor-factory`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

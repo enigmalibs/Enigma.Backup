@@ -19,12 +19,9 @@ internal sealed class Harness
     {
         Runs = new RunCoordinator(RunDialog, NullLogger<RunCoordinator>.Instance);
         Catalog = new ProfileCatalog(Profiles, Dialogs, NullLogger<ProfileCatalog>.Instance);
-        BackupEditor = new ProfileEditorViewModel(FilePicker, Dialogs);
-        ProfileEditor = new ProfileEditorViewModel(FilePicker, Dialogs);
-        FromProfileEditor = new ProfileEditorViewModel(FilePicker, Dialogs);
-        BackupPage = new BackupPageViewModel(Backups, BackupEditor, FromProfileEditor, Catalog, Dialogs, Runs, Dispatcher);
+        BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, Runs, Dispatcher);
         VerifyRestorePage = new VerifyRestorePageViewModel(Restores, Verifications, FilePicker, Dialogs, Runs, Dispatcher);
-        ProfilesPage = new ProfilesPageViewModel(Profiles, Catalog, ProfileEditor, FilePicker, Dialogs, NullLogger<ProfilesPageViewModel>.Instance);
+        ProfilesPage = new ProfilesPageViewModel(Profiles, Catalog, CreateEditor, FilePicker, Dialogs, NullLogger<ProfilesPageViewModel>.Instance);
         SettingsPage = new SettingsPageViewModel(AppSettings, Themes, Launcher, Dialogs);
         Shell = new MainWindowViewModel(BackupPage, VerifyRestorePage, ProfilesPage, SettingsPage);
     }
@@ -54,13 +51,13 @@ internal sealed class Harness
     public ImmediateUiDispatcher Dispatcher { get; } = new();
 
     /// <summary>The Backup page's one-off backup.</summary>
-    public ProfileEditorViewModel BackupEditor { get; }
+    public ProfileEditorViewModel BackupEditor => BackupPage.Single;
 
     /// <summary>The profile the Profiles page is editing.</summary>
-    public ProfileEditorViewModel ProfileEditor { get; }
+    public ProfileEditorViewModel ProfileEditor => ProfilesPage.Editor;
 
     /// <summary>The profile the Backup page shows, read-only, when it backs up a profile.</summary>
-    public ProfileEditorViewModel FromProfileEditor { get; }
+    public ProfileEditorViewModel FromProfileEditor => BackupPage.FromProfile;
 
     /// <summary>The profiles every page lists, over <see cref="Profiles"/>.</summary>
     public ProfileCatalog Catalog { get; }
@@ -124,4 +121,6 @@ internal sealed class Harness
         ProfileEditor.AddInputs(["/home/jo/Documents"]);
         ProfileEditor.OutputDirectory = "/backups";
     }
+
+    private ProfileEditorViewModel CreateEditor() => new(FilePicker, Dialogs);
 }

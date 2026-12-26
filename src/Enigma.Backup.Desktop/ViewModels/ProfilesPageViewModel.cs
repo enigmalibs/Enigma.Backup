@@ -42,21 +42,21 @@ public sealed class ProfilesPageViewModel : ObservableObject
     /// <summary>Creates the page's view model.</summary>
     /// <param name="profiles">The store the profile bar writes.</param>
     /// <param name="catalog">The profiles every page lists, reloaded after every write.</param>
-    /// <param name="editor">The working copy of the profile being edited.</param>
+    /// <param name="createEditor">Makes the page's editor: the working copy of the profile being edited.</param>
     /// <param name="filePicker">Chooses the file a profile is imported from or exported to.</param>
     /// <param name="dialogs">Asks for names and confirmations, and reports what failed.</param>
     /// <param name="logger">Records what the profile bar did, to the console and the debugger.</param>
     public ProfilesPageViewModel(
         IProfileStore profiles,
         ProfileCatalog catalog,
-        ProfileEditorViewModel editor,
+        Func<ProfileEditorViewModel> createEditor,
         IFilePicker filePicker,
         IDialogService dialogs,
         ILogger<ProfilesPageViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(profiles);
         ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(editor);
+        ArgumentNullException.ThrowIfNull(createEditor);
         ArgumentNullException.ThrowIfNull(filePicker);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(logger);
@@ -67,7 +67,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
         _dialogs = dialogs;
         _logger = logger;
 
-        Editor = editor;
+        Editor = createEditor();
         Editor.Changed += OnEditorChanged;
         _catalog.Reloaded += OnCatalogReloaded;
 
