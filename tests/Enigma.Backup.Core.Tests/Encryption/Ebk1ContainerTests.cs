@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -127,6 +128,41 @@ public sealed class Ebk1ContainerTests
         // The digest still matches, and the message is allowed to be that specific because of it.
         Assert.Equal(backup.Sha256, result.ActualSha256);
         Assert.Contains("the password is wrong", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NeedsPassword_IsAnsweredFromTheMarkerAlone()
+    {
+        using TempDirectory temp = new();
+        BackupResult backup = await BackupResultAsync(temp);
+
+        Assert.True(await Pipeline.Verification().NeedsPasswordAsync(backup.OutputPath, Token));
+
+        // Nothing after the marker matters: the question costs the same however large the archive is.
+        await File.WriteAllBytesAsync(backup.OutputPath, "EBK1"u8.ToArray(), Token);
+        Assert.True(await Pipeline.Verification().NeedsPasswordAsync(backup.OutputPath, Token));
+    }
+
+    [Fact]
+    public async Task NeedsPassword_IsNoWhereAPasswordWouldChangeNothing()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        BackupProfile plain = EncryptingProfile(temp);
+        plain.Encrypt = false;
+        BackupResult unencrypted = await Pipeline.Backup().RunAsync(plain, password: null, Strict(), progress: null, Token);
+        BackupResult encrypted = await BackupResultAsync(temp);
+
+        Assert.False(await Pipeline.Verification().NeedsPasswordAsync(unencrypted.OutputPath, Token));
+
+        // Without a digest to compare against, the check ends before the contents are looked at.
+        await File.WriteAllTextAsync(encrypted.SidecarPath, "not a digest", Token);
+        Assert.False(await Pipeline.Verification().NeedsPasswordAsync(encrypted.OutputPath, Token));
+        File.Delete(encrypted.SidecarPath);
+        Assert.False(await Pipeline.Verification().NeedsPasswordAsync(encrypted.OutputPath, Token));
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() =>
+            Pipeline.Verification().NeedsPasswordAsync(temp.Resolve("out/gone.tar.zst"), Token));
     }
 
     [Fact]
@@ -275,6 +311,64 @@ public sealed class Ebk1ContainerTests
             RestoreAsync(archive, temp.Resolve("restored"), Password));
 
         Assert.Equal(EncryptedArchiveProblem.MalformedHeader, exception.Problem);
+    }
+
+    [Theory]
+    [InlineData("memory", 1024 * 1024 + 1)]
+    [InlineData("passes", 65)]
+    [InlineData("lanes", 17)]
+    [InlineData("chunk size", 64 * 1024 * 1024 + 1)]
+    public async Task Restore_OfAContainerAskingForMoreThanAnAppShouldGive_IsRefused(string field, int value)
+    {
+        using TempDirectory temp = new();
+        string archive = await BackupAsync(temp);
+        int offset = field switch
+        {
+            "memory" => Ebk1File.MemoryKiBOffset,
+            "passes" => Ebk1File.IterationsOffset,
+            "lanes" => Ebk1File.ParallelismOffset,
+            _ => Ebk1File.SaltOffset + Ebk1File.ReadHeader(archive).Salt.Length,
+        };
+        Ebk1File.PatchUInt32(archive, offset, (uint)value);
+
+        EncryptedArchiveException exception = await Assert.ThrowsAsync<EncryptedArchiveException>(() =>
+            RestoreAsync(archive, temp.Resolve("restored"), Password));
+
+        Assert.Equal(EncryptedArchiveProblem.MalformedHeader, exception.Problem);
+    }
+
+    [Fact]
+    public async Task Restore_OfAContainerAtTheLimitOfPassesAndLanes_Works()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        Ebk1Options costly = new() { Iterations = Ebk1Options.MaxIterations, Parallelism = Ebk1Options.MaxParallelism, MemoryKiB = 1024 };
+        BackupResult backup = await Pipeline.Backup(encryption: costly)
+            .RunAsync(EncryptingProfile(temp), Password, Strict(), progress: null, Token);
+
+        RestoreResult restore = await RestoreAsync(backup.OutputPath, temp.Resolve("restored"), Password);
+
+        Assert.Equal(1, restore.FileCount);
+    }
+
+    [Fact]
+    public async Task Verify_CancelledWhileTheKeyIsBeingDerived_StopsAtOnce()
+    {
+        using TempDirectory temp = new();
+        string archive = await BackupAsync(temp);
+
+        // Several seconds of Argon2id, which nothing can interrupt once it has started.
+        Ebk1File.PatchUInt32(archive, Ebk1File.MemoryKiBOffset, Ebk1Options.DefaultMemoryKiB);
+        Ebk1File.PatchUInt32(archive, Ebk1File.IterationsOffset, Ebk1Options.MaxIterations);
+        using CancellationTokenSource cancellation = new();
+        Stopwatch elapsed = Stopwatch.StartNew();
+
+        Task<VerificationResult> verification = Pipeline.Verification().VerifyAsync(archive, Password, progress: null, cancellation.Token);
+        await Task.Delay(100, Token);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => verification);
+        Assert.InRange(elapsed.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(2));
     }
 
     [Theory]

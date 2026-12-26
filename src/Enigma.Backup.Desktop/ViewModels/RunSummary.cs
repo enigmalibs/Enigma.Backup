@@ -129,6 +129,7 @@ public sealed class RunSummary
                 new SummaryDetail("Took", DisplayFormat.Duration(result.Duration)),
             ],
             Skipped = [.. result.Skipped.Select(static entry => entry.Reason)],
+            Warnings = [.. result.Warnings.Select(static warning => warning.Message)],
         };
     }
 
@@ -179,20 +180,38 @@ public sealed class RunSummary
     /// <summary>Builds the summary of a run the user cancelled.</summary>
     /// <param name="what">What was cancelled, e.g. "backup".</param>
     /// <param name="discarded">Whether a partial output file was discarded with it.</param>
-    public static RunSummary Cancelled(string what, bool discarded) =>
+    /// <param name="leftover">The unfinished file that could not be deleted, if there is one.</param>
+    public static RunSummary Cancelled(string what, bool discarded, string? leftover = null) =>
         new(RunSummaryKind.Warning,
-            discarded
+            discarded && leftover is null
                 ? $"The {what} was cancelled; the partial archive was deleted."
-                : $"The {what} was cancelled.");
+                : $"The {what} was cancelled.")
+        {
+            Warnings = DescribeLeftover(leftover),
+        };
 
     /// <summary>Builds the summary of a backup stopped by an Abort answer.</summary>
     /// <param name="reason">The core's explanation of what was being handled when it stopped.</param>
-    public static RunSummary Aborted(string reason) =>
-        new(RunSummaryKind.Warning, $"The backup was stopped and the partial archive deleted. {reason}");
+    /// <param name="leftover">The unfinished file that could not be deleted, if there is one.</param>
+    public static RunSummary Aborted(string reason, string? leftover = null) =>
+        new(RunSummaryKind.Warning,
+            leftover is null
+                ? $"The backup was stopped and the partial archive deleted. {reason}"
+                : $"The backup was stopped. {reason}")
+        {
+            Warnings = DescribeLeftover(leftover),
+        };
 
     /// <summary>Builds the summary of a run that failed outright.</summary>
     /// <param name="what">What failed, e.g. "backup".</param>
     /// <param name="reason">The failure's message, ready to display.</param>
-    public static RunSummary Failed(string what, string reason) =>
-        new(RunSummaryKind.Failure, $"The {what} failed: {reason}");
+    /// <param name="leftover">The unfinished file that could not be deleted, if there is one.</param>
+    public static RunSummary Failed(string what, string reason, string? leftover = null) =>
+        new(RunSummaryKind.Failure, $"The {what} failed: {reason}")
+        {
+            Warnings = DescribeLeftover(leftover),
+        };
+
+    private static string[] DescribeLeftover(string? leftover) =>
+        leftover is null ? [] : [$"The unfinished file '{leftover}' could not be deleted. It is of no use, and you can delete it yourself."];
 }

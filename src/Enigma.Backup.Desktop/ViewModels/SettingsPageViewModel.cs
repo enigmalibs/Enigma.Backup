@@ -27,7 +27,6 @@ public sealed class SettingsPageViewModel : ObservableObject
 {
     private readonly IAppSettingsStore _store;
     private readonly IThemeSwitcher _themes;
-    private readonly IShellLauncher _launcher;
 
     /// <summary>
     /// What is on disk, read once when the page is built and updated in step with every change that is
@@ -49,7 +48,6 @@ public sealed class SettingsPageViewModel : ObservableObject
 
         _store = store;
         _themes = themes;
-        _launcher = launcher;
 
         StorageFolder = ResolveStorageFolder(store.FilePath);
 
@@ -57,7 +55,7 @@ public sealed class SettingsPageViewModel : ObservableObject
         // then on it is the only thing that writes the file.
         _stored = store.Load();
 
-        OpenStorageFolderCommand = new AsyncRelayCommand(OnOpenStorageFolderAsync);
+        OpenStorageFolderCommand = new AsyncRelayCommand(cancellationToken => launcher.OpenFolderAsync(StorageFolder, cancellationToken));
         OpenAboutCommand = new AsyncRelayCommand(() => dialogs.ShowAboutAsync());
 
         SelectedTheme = ThemeOption.For(_stored.Theme);
@@ -75,7 +73,7 @@ public sealed class SettingsPageViewModel : ObservableObject
 
     /// <summary>Where the app's files are, and the one of them that is safe to delete.</summary>
     public string StorageDescription =>
-        $"Your profiles and preferences are kept in {StorageFolder}. Delete settings.json from there and the app goes back to following the system.";
+        $"Your profiles, preferences and logs are kept in {StorageFolder}. Delete settings.json from there and the app goes back to following the system.";
 
     /// <summary>Opens the folder the app's files live in, creating it if this is a fresh install.</summary>
     public AsyncRelayCommand OpenStorageFolderCommand { get; }
@@ -127,25 +125,4 @@ public sealed class SettingsPageViewModel : ObservableObject
     /// </remarks>
     private static string ResolveStorageFolder(string settingsFilePath) =>
         Path.GetDirectoryName(settingsFilePath) is { Length: > 0 } folder ? folder : settingsFilePath;
-
-    /// <summary>Opens the storage folder, making it first if nothing has been written there yet.</summary>
-    /// <remarks>
-    /// A fresh install has no folder at all: the first profile and the first preference both create it,
-    /// and neither has happened. Refusing to open it — or opening an error dialog about it — would be
-    /// an odd answer to "show me where my files go", so the button makes the folder it promises.
-    /// </remarks>
-    private Task OnOpenStorageFolderAsync()
-    {
-        try
-        {
-            Directory.CreateDirectory(StorageFolder);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // A folder that cannot be made is one the launcher will decline to open, and the launcher
-            // is what says so. There is nothing to add here, and nothing worth a dialog.
-        }
-
-        return _launcher.OpenFolderAsync(StorageFolder);
-    }
 }

@@ -53,7 +53,7 @@ internal sealed class FakeProfileStore : IProfileStore
     /// <inheritdoc />
     public Task<IReadOnlyList<string>> ListAsync(CancellationToken cancellationToken = default)
     {
-        Calls.Add("List");
+        Note("List", cancellationToken);
 
         if (FailNextList is Exception failure)
         {
@@ -71,7 +71,7 @@ internal sealed class FakeProfileStore : IProfileStore
     /// <inheritdoc />
     public Task<BackupProfile> LoadAsync(string name, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"Load:{name}");
+        Note($"Load:{name}", cancellationToken);
 
         if (Unreadable.Contains(name))
         {
@@ -86,7 +86,7 @@ internal sealed class FakeProfileStore : IProfileStore
     /// <inheritdoc />
     public Task SaveAsync(BackupProfile profile, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"Save:{profile.Name}");
+        Note($"Save:{profile.Name}", cancellationToken);
         ThrowIfScripted();
 
         _profiles[ProfileName.EnsureValid(profile.Name)] = Clone(profile);
@@ -97,7 +97,7 @@ internal sealed class FakeProfileStore : IProfileStore
     /// <inheritdoc />
     public Task RenameAsync(string oldName, string newName, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"Rename:{oldName}->{newName}");
+        Note($"Rename:{oldName}->{newName}", cancellationToken);
         ThrowIfScripted();
 
         if (!_profiles.TryGetValue(oldName, out BackupProfile? profile))
@@ -120,7 +120,7 @@ internal sealed class FakeProfileStore : IProfileStore
     /// <inheritdoc />
     public Task DeleteAsync(string name, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"Delete:{name}");
+        Note($"Delete:{name}", cancellationToken);
         ThrowIfScripted();
 
         if (!_profiles.Remove(name))
@@ -134,7 +134,7 @@ internal sealed class FakeProfileStore : IProfileStore
     /// <inheritdoc />
     public Task<BackupProfile> ImportAsync(string path, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"Import:{path}");
+        Note($"Import:{path}", cancellationToken);
         ThrowIfScripted();
 
         BackupProfile imported = ImportResult ?? throw new ProfileFormatException($"'{path}' is not a profile file.");
@@ -147,7 +147,7 @@ internal sealed class FakeProfileStore : IProfileStore
     /// <inheritdoc />
     public Task ExportAsync(string name, string path, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"Export:{name}->{path}");
+        Note($"Export:{name}->{path}", cancellationToken);
         ThrowIfScripted();
 
         if (!_profiles.ContainsKey(name))
@@ -170,6 +170,12 @@ internal sealed class FakeProfileStore : IProfileStore
             Encrypt = profile.Encrypt,
             ExcludeGlobs = [.. profile.ExcludeGlobs],
         };
+
+    private void Note(string call, CancellationToken cancellationToken)
+    {
+        Calls.Add(call);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
 
     private void ThrowIfScripted()
     {

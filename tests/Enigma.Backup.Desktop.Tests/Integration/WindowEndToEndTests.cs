@@ -11,6 +11,7 @@ using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.Tests.TestSupport;
 using Enigma.Backup.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace Enigma.Backup.Desktop.Tests.Integration;
@@ -337,7 +338,10 @@ public sealed class WindowEndToEndTests
             // the container format does not change with the parameters, and the header carries them.
             services.AddSingleton(new Ebk1Options { MemoryKiB = 8, Iterations = 1, Parallelism = 1 });
 
+            // What the host brings by itself.
             services.AddLogging();
+            services.AddSingleton<IHostApplicationLifetime>(new FakeAppLifetime());
+
             services.AddEnigmaBackupCore();
             services.AddEnigmaBackupDesktop();
 

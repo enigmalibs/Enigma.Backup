@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace Enigma.Backup.Core.Profiles;
@@ -20,7 +21,7 @@ public static class ProfileName
     /// <summary>Tells whether <paramref name="name"/> may be used as a profile name.</summary>
     /// <param name="name">The candidate name.</param>
     /// <returns><see langword="true"/> when the name is usable on Windows and Linux alike.</returns>
-    public static bool IsValid(string? name) => PortableFileName.IsValid(name);
+    public static bool IsValid([NotNullWhen(true)] string? name) => PortableFileName.IsValid(name);
 
     /// <summary>Returns <paramref name="name"/> when it is valid, and throws otherwise.</summary>
     /// <param name="name">The candidate name.</param>
@@ -39,7 +40,7 @@ public static class ProfileName
                 parameterName);
         }
 
-        return name!;
+        return name;
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Enigma.Backup.Core.Errors;
 
 namespace Enigma.Backup.Core.Archiving;
 
@@ -18,12 +19,18 @@ namespace Enigma.Backup.Core.Archiving;
 /// padded with zeros to it and reports <see cref="SourcePadded"/>, so the run can warn about the
 /// file instead of lying about it.
 /// </para>
+/// <para>
+/// A source that cannot be read any further is reported as a <see cref="BackupFailedException"/> naming the
+/// file. It is said here because this is the last place that knows: once the exception has come up through
+/// the archive writer, a failed read and a failed write look the same.
+/// </para>
 /// <para>This is also where per-file byte progress comes from, which is what keeps a multi-gigabyte
 /// file from looking like a frozen progress bar.</para>
 /// </remarks>
 internal sealed class FixedLengthReadStream : Stream
 {
     private readonly Stream _source;
+    private readonly string _sourcePath;
     private readonly long _length;
     private readonly Action<int>? _onBytesRead;
     private readonly bool _leaveOpen;
@@ -32,15 +39,18 @@ internal sealed class FixedLengthReadStream : Stream
 
     /// <summary>Creates a fixed-length view over <paramref name="source"/>.</summary>
     /// <param name="source">The stream to read from, positioned at its start.</param>
+    /// <param name="sourcePath">The file it reads, as a failure names it.</param>
     /// <param name="length">The number of bytes this stream promises to deliver.</param>
     /// <param name="onBytesRead">Called with the size of every chunk handed out; may be <see langword="null"/>.</param>
     /// <param name="leaveOpen">Whether <paramref name="source"/> survives this stream's disposal.</param>
-    public FixedLengthReadStream(Stream source, long length, Action<int>? onBytesRead = null, bool leaveOpen = true)
+    public FixedLengthReadStream(Stream source, string sourcePath, long length, Action<int>? onBytesRead = null, bool leaveOpen = true)
     {
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrEmpty(sourcePath);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
 
         _source = source;
+        _sourcePath = sourcePath;
         _length = length;
         _onBytesRead = onBytesRead;
         _leaveOpen = leaveOpen;
@@ -86,9 +96,15 @@ internal sealed class FixedLengthReadStream : Stream
         }
 
         Span<byte> window = buffer[..available];
-        int read = _sourceEnded ? 0 : _source.Read(window);
 
-        return Accept(window, read);
+        try
+        {
+            return Accept(window, _sourceEnded ? 0 : _source.Read(window));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw Unreadable(exception);
+        }
     }
 
     /// <inheritdoc />
@@ -109,9 +125,17 @@ internal sealed class FixedLengthReadStream : Stream
         }
 
         Memory<byte> window = buffer[..available];
-        int read = _sourceEnded ? 0 : await _source.ReadAsync(window, cancellationToken).ConfigureAwait(false);
 
-        return Accept(window.Span, read);
+        try
+        {
+            int read = _sourceEnded ? 0 : await _source.ReadAsync(window, cancellationToken).ConfigureAwait(false);
+
+            return Accept(window.Span, read);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw Unreadable(exception);
+        }
     }
 
     /// <inheritdoc />
@@ -155,6 +179,9 @@ internal sealed class FixedLengthReadStream : Stream
 
         base.Dispose(disposing);
     }
+
+    private BackupFailedException Unreadable(Exception cause) =>
+        new($"'{_sourcePath}' became unreadable while it was being archived: {cause.Message}", cause);
 
     private int Available(int requested) => (int)Math.Min(requested, Math.Max(0, _length - _position));
 

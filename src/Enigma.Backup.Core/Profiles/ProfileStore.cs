@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Enigma.Backup.Core.Scanning;
 
 namespace Enigma.Backup.Core.Profiles;
 
@@ -89,8 +90,7 @@ public sealed class ProfileStore : IProfileStore
             throw new ProfileNotFoundException(name);
         }
 
-        string json = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
-        BackupProfile profile = ProfileSerializer.Deserialize(json, path);
+        BackupProfile profile = await ReadAsync(path, cancellationToken).ConfigureAwait(false);
 
         // Inside the store the file name is the identity, so a file that was renamed by hand still
         // loads under the name it is listed as.
@@ -124,7 +124,7 @@ public sealed class ProfileStore : IProfileStore
 
         // On a case-insensitive file system "docs" and "Docs" are the same file: that is a rename of
         // the profile onto itself, not a collision with a different profile.
-        bool sameFile = string.Equals(source, target, PathComparison);
+        bool sameFile = PathUtilities.AreEqual(source, target);
         if (!sameFile && File.Exists(target))
         {
             throw new ProfileAlreadyExistsException(newName);
@@ -168,8 +168,7 @@ public sealed class ProfileStore : IProfileStore
             throw new FileNotFoundException($"There is no profile file at '{fullPath}'.", fullPath);
         }
 
-        string json = await File.ReadAllTextAsync(fullPath, cancellationToken).ConfigureAwait(false);
-        BackupProfile profile = ProfileSerializer.Deserialize(json, fullPath);
+        BackupProfile profile = await ReadAsync(fullPath, cancellationToken).ConfigureAwait(false);
 
         string candidate = ProfileName.IsValid(profile.Name)
             ? profile.Name
@@ -198,9 +197,6 @@ public sealed class ProfileStore : IProfileStore
         await WriteAtomicallyAsync(fullPath, ProfileSerializer.Serialize(profile), cancellationToken).ConfigureAwait(false);
     }
 
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
     private static string ResolveDefaultDirectory()
     {
         // ApplicationData is %APPDATA% on Windows and $XDG_CONFIG_HOME (or ~/.config) on Linux.
@@ -211,6 +207,20 @@ public sealed class ProfileStore : IProfileStore
         }
 
         return Path.Combine(configurationRoot, "Enigma.Backup", "profiles");
+    }
+
+    /// <summary>Reads a profile file that is known to be there, wherever it is.</summary>
+    /// <exception cref="ProfileFormatException">The file is not a profile, which its size alone can say.</exception>
+    private static async Task<BackupProfile> ReadAsync(string path, CancellationToken cancellationToken)
+    {
+        if (new FileInfo(path).IsTooLargeToReadWhole)
+        {
+            throw new ProfileFormatException($"'{path}' is not a valid profile file: it is too large to be one.");
+        }
+
+        string json = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+
+        return ProfileSerializer.Deserialize(json, path);
     }
 
     private static async Task WriteAtomicallyAsync(string path, string contents, CancellationToken cancellationToken)

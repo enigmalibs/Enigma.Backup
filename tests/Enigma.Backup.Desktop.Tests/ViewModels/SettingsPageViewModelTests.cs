@@ -144,11 +144,10 @@ public sealed class SettingsPageViewModelTests
 
     /// <remarks>
     /// A fresh install has written neither a profile nor a preference, so the folder does not exist yet.
-    /// "Show me where my files go" is a reasonable thing to ask before there are any, so the button
-    /// makes the folder it promises rather than reporting that it is missing.
+    /// Making it is the launcher's part: the page asks for it all the same, and touches no file itself.
     /// </remarks>
     [Fact]
-    public async Task OpenFolderCreatesTheFolderWhenNothingHasBeenWrittenYet()
+    public async Task OpenFolderLeavesMakingTheFolderToTheLauncher()
     {
         using TempDirectory temp = new();
 
@@ -160,7 +159,7 @@ public sealed class SettingsPageViewModelTests
 
         await viewModel.OpenStorageFolderCommand.ExecuteAsync(null);
 
-        Assert.True(Directory.Exists(folder));
+        Assert.False(Directory.Exists(folder));
         Assert.Equal(folder, Assert.Single(launcher.Folders));
     }
 

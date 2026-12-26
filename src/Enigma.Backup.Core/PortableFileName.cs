@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Enigma.Backup.Core;
 
@@ -26,7 +27,7 @@ internal static class PortableFileName
     ];
 
     /// <summary>Tells whether <paramref name="name"/> is usable verbatim as a file name anywhere.</summary>
-    public static bool IsValid(string? name)
+    public static bool IsValid([NotNullWhen(true)] string? name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > MaxLength)
         {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Desktop.Services;
 
@@ -15,7 +16,7 @@ internal sealed class FakeShellLauncher : IShellLauncher
     public List<string> Folders { get; } = [];
 
     /// <inheritdoc />
-    public Task OpenFolderAsync(string path)
+    public Task OpenFolderAsync(string path, CancellationToken cancellationToken = default)
     {
         Folders.Add(path);
 

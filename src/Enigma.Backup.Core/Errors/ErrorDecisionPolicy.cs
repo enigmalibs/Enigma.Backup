@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -55,5 +56,38 @@ public sealed class ErrorDecisionPolicy : IBackupErrorHandler
         }
 
         return decision;
+    }
+
+    /// <summary>
+    /// Asks what to do about an entry that could not be read, and carries the answer out: this is what
+    /// Skip, Retry and Abort mean, for every stage of a run.
+    /// </summary>
+    /// <param name="error">The failure to ask about.</param>
+    /// <param name="skipped">Where the entry is listed, with the reason, when it is skipped.</param>
+    /// <param name="cancellationToken">Stops the run while it waits for the answer.</param>
+    /// <returns>
+    /// <see langword="true"/> when the caller should try the same entry again, <see langword="false"/> when
+    /// the entry has been recorded as skipped and the caller should go on without it.
+    /// </returns>
+    /// <exception cref="BackupAbortedException">The answer was <see cref="BackupErrorAction.Abort"/>.</exception>
+    public async Task<bool> AskToRetryAsync(BackupError error, ICollection<SkippedEntry> skipped, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(skipped);
+
+        BackupErrorDecision decision = await HandleAsync(error, cancellationToken).ConfigureAwait(false);
+
+        switch (decision.Action)
+        {
+            case BackupErrorAction.Retry:
+                return true;
+
+            case BackupErrorAction.Abort:
+                throw new BackupAbortedException(error);
+
+            default:
+                skipped.Add(new SkippedEntry(error.Path, error.Message));
+                return false;
+        }
     }
 }

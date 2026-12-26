@@ -118,7 +118,7 @@ drop-down of your profiles and a summary of what the chosen one backs up, as las
 
 If a file cannot be read, the run stops and asks: **Skip**, **Retry** or **Abort**, with an
 *apply to all further errors* option. Aborting — like cancelling — deletes the partial archive, so a
-half-written backup is never left behind.
+half-written backup is never left behind; should the file refuse to be deleted, the outcome names it.
 
 If something goes wrong that the app did not see coming, it does not just close: a **Something went
 wrong** dialog says what happened and that the app is still running, with the technical details behind a
@@ -130,6 +130,10 @@ Profiles live in `%APPDATA%\Enigma.Backup\profiles` on Windows and
 sit in `settings.json` beside that folder. It appears the first time you change one, and deleting it
 simply returns the app to following the system. `Settings` names that folder and has an `Open folder`
 button that shows it in your file manager — making it first if you have not saved anything yet.
+
+What the app did — each run and how it ended, and any error — is also written to
+`logs/enigma-backup.log` in the same folder. The log names files and folders, never a password, and is
+sent nowhere. It is kept small: at most five files of 1 MiB, the oldest replaced first.
 
 ## What a backup run writes
 

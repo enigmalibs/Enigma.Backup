@@ -174,6 +174,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.13 | `About Enigma Backup` on the About card (beside `Version 1.6.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.6.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
 | 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
+| 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
 
 ## 9. Pattern inputs
 

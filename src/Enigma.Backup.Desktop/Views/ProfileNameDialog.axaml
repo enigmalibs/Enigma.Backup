@@ -15,10 +15,7 @@
 
     <TextBox x:Name="NameInput" Text="{Binding Name}" PlaceholderText="Profile name" />
 
-    <TextBlock Text="{Binding ValidationMessage}"
-               Foreground="{DynamicResource EnigmaErrorBrush}"
-               TextWrapping="Wrap"
-               IsVisible="{Binding ValidationMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Text="{Binding ValidationMessage}" Classes="validation" />
 
   </StackPanel>
 

@@ -25,9 +25,14 @@ public interface IBackupService
     /// <param name="progress">Receives progress reports; may be <see langword="null"/>.</param>
     /// <param name="cancellationToken">Cancels the run and deletes the partial archive.</param>
     /// <returns>The end-of-run summary.</returns>
+    /// <remarks>
+    /// A run that ends early deletes its partial archive. If that fails, the exception it ends with says so
+    /// in <c>LeftoverFile</c> (<see cref="LeftoverFileExtensions"/>).
+    /// </remarks>
     /// <exception cref="ArgumentException">The profile has no output directory, or encrypts without a password.</exception>
-    /// <exception cref="BackupAbortedException">An error was answered with Abort; no archive remains.</exception>
-    /// <exception cref="OperationCanceledException">The run was cancelled; no archive remains.</exception>
+    /// <exception cref="BackupAbortedException">An error was answered with Abort.</exception>
+    /// <exception cref="BackupFailedException">A file failed while it was being archived, or the archive could not be written.</exception>
+    /// <exception cref="OperationCanceledException">The run was cancelled.</exception>
     Task<BackupResult> RunAsync(
         BackupProfile profile,
         string? password,

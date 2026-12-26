@@ -37,6 +37,31 @@ public static class AccessDenial
         }
     }
 
+    /// <summary>Tries to make a folder one this user can add nothing to, and delete nothing from.</summary>
+    /// <param name="path">The folder to lock; <see cref="UnlockFolder"/> undoes it.</param>
+    /// <returns><see langword="true"/> when the folder really is locked.</returns>
+    public static bool TryLockFolder(string path)
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            return false;
+        }
+
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        return true;
+    }
+
+    /// <summary>Makes a folder an ordinary one again.</summary>
+    /// <param name="path">The folder to unlock.</param>
+    public static void UnlockFolder(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     /// <summary>Gives read and write access back, the way a user would before answering Retry.</summary>
     /// <param name="path">The file to unlock.</param>
     public static void Restore(string path)

@@ -14,4 +14,9 @@ public enum BackupWarningKind
     /// header already declared.
     /// </summary>
     SourceShrankWhileReading,
+
+    /// <summary>
+    /// The Unix mode of a file or folder could not be read, so its entry carries the default one.
+    /// </summary>
+    ModeUnreadable,
 }

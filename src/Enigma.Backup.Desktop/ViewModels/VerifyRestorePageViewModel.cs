@@ -26,7 +26,6 @@ public sealed class VerifyRestorePageViewModel : ObservableObject
     private readonly IFilePicker _filePicker;
     private readonly IDialogService _dialogs;
     private readonly RunCoordinator _runs;
-    private readonly IUiDispatcher _dispatcher;
 
     /// <summary>Creates the page's view model.</summary>
     /// <param name="restores">Runs a restore.</param>
@@ -34,28 +33,24 @@ public sealed class VerifyRestorePageViewModel : ObservableObject
     /// <param name="filePicker">Chooses the archive, and the folder a restore writes into.</param>
     /// <param name="dialogs">Asks for an archive's password, and what to do about a restore conflict.</param>
     /// <param name="runs">Runs one operation at a time and shows it in the run dialog.</param>
-    /// <param name="dispatcher">Marshals the core's progress reports onto the UI thread.</param>
     public VerifyRestorePageViewModel(
         IRestoreService restores,
         IVerificationService verifications,
         IFilePicker filePicker,
         IDialogService dialogs,
-        RunCoordinator runs,
-        IUiDispatcher dispatcher)
+        RunCoordinator runs)
     {
         ArgumentNullException.ThrowIfNull(restores);
         ArgumentNullException.ThrowIfNull(verifications);
         ArgumentNullException.ThrowIfNull(filePicker);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(runs);
-        ArgumentNullException.ThrowIfNull(dispatcher);
 
         _restores = restores;
         _verifications = verifications;
         _filePicker = filePicker;
         _dialogs = dialogs;
         _runs = runs;
-        _dispatcher = dispatcher;
 
         _runs.PropertyChanged += OnRunsChanged;
 
@@ -92,7 +87,7 @@ public sealed class VerifyRestorePageViewModel : ObservableObject
 
         await _runs.RunAsync("restore", "Restoring", discardsOutput: false, async (run, token) =>
         {
-            DispatchedProgress<RestoreProgress> progress = new(_dispatcher, report => ApplyRestoreProgress(run, report));
+            IProgress<RestoreProgress> progress = run.CreateProgress<RestoreProgress>(ApplyRestoreProgress);
             DialogRestoreConflictHandler conflicts = new(_dialogs);
             string? password = null;
 
@@ -129,20 +124,17 @@ public sealed class VerifyRestorePageViewModel : ObservableObject
 
         await _runs.RunAsync("verification", "Checking the archive", discardsOutput: false, async (run, token) =>
         {
-            DispatchedProgress<VerificationProgress> progress = new(_dispatcher, report => ApplyVerificationProgress(run, report));
+            // Asked before the check rather than after a first one, so that a large archive is read once.
+            // Without an answer the checksum is still compared, and the outcome says what was left out.
+            string? password = await _verifications.NeedsPasswordAsync(archive, token)
+                ? await _dialogs.RequestPasswordAsync(PasswordPurpose.OpenArchive, Path.GetFileName(archive), token)
+                : null;
 
-            VerificationResult result = await _verifications.VerifyAsync(archive, password: null, progress, token);
-
-            // The checksum half needs no password; the encrypted half does, and the outcome says so.
-            if (result.Outcome == VerificationOutcome.PasswordRequired)
-            {
-                string? password = await _dialogs.RequestPasswordAsync(PasswordPurpose.OpenArchive, Path.GetFileName(archive), token);
-
-                if (password is not null)
-                {
-                    result = await _verifications.VerifyAsync(archive, password, progress, token);
-                }
-            }
+            VerificationResult result = await _verifications.VerifyAsync(
+                archive,
+                password,
+                run.CreateProgress<VerificationProgress>(ApplyVerificationProgress),
+                token);
 
             return RunSummary.FromVerification(result);
         });

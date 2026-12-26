@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Desktop.ViewModels;
 
@@ -27,5 +28,6 @@ public interface IRunDialog
     /// once it is up; the user closes it, once the run is over.
     /// </summary>
     /// <param name="run">The run to show.</param>
-    Task ShowAsync(RunViewModel run);
+    /// <param name="cancellationToken">Gives up before the dialog is up; once it is, only the run's end closes it.</param>
+    Task ShowAsync(RunViewModel run, CancellationToken cancellationToken = default);
 }

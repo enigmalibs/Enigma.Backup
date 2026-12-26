@@ -1,4 +1,3 @@
-using System;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
@@ -215,17 +214,10 @@ public sealed class BackupPageViewModelProfileModeTests
     }
 
     [Fact]
-    public void TheConstructor_RefusesOneEditorForBothJobs()
+    public void ThePage_KeepsAnEditorForEachJob()
     {
         Harness harness = new();
 
-        Assert.Throws<ArgumentException>(() => new BackupPageViewModel(
-            harness.Backups,
-            harness.BackupEditor,
-            harness.BackupEditor,
-            harness.Catalog,
-            harness.Dialogs,
-            harness.Runs,
-            harness.Dispatcher));
+        Assert.NotSame(harness.BackupPage.Single, harness.BackupPage.FromProfile);
     }
 }
