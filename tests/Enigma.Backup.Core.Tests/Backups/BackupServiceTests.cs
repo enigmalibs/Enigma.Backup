@@ -58,6 +58,50 @@ public sealed class BackupServiceTests
     }
 
     [Fact]
+    public async Task RunAsync_SeveralAtOnceUnderOneName_LeavesEveryoneTheirOwnArchive()
+    {
+        const int Runs = 4;
+
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        using MeetingClock clock = new(RunTime, Runs);
+
+        BackupResult[] results = await Task.WhenAll(Enumerable.Range(0, Runs).Select(_ => Task.Run(
+            () => Pipeline.Backup(clock).RunAsync(Profile(temp), password: null, Strict(), progress: null, Token),
+            Token)));
+
+        Assert.Equal(Runs, results.Select(static result => result.OutputPath).Distinct().Count());
+        Assert.Equal(Runs * 2, Directory.GetFiles(temp.Resolve("out")).Length);
+
+        foreach (BackupResult result in results)
+        {
+            Assert.Equal(result.Sha256, Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(result.OutputPath, Token))));
+        }
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenItFails_LeavesAChecksumFileItDidNotWrite()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        string leftover = temp.WriteFile("out/Documents_2026-07-31_234506.tar.zst.sha256", "of an archive that was moved away");
+        using CancellationTokenSource cancellation = new();
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (report.Phase == BackupPhase.Archiving)
+            {
+                cancellation.Cancel();
+            }
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Pipeline.Backup(Clock()).RunAsync(Profile(temp), password: null, Strict(), progress, cancellation.Token));
+
+        Assert.Equal([leftover], Directory.GetFiles(temp.Resolve("out")));
+        Assert.Equal("of an archive that was moved away", await File.ReadAllTextAsync(leftover, Token));
+    }
+
+    [Fact]
     public async Task RunAsync_WritesASidecarThatSha256sumCanCheck()
     {
         using TempDirectory temp = new();
@@ -442,6 +486,26 @@ public sealed class BackupServiceTests
             temp.Resolve("out"),
             CompressionAlgorithm.Zstd,
             [temp.Resolve("source"), .. extraInputs ?? []]);
+
+    /// <summary>
+    /// A clock that holds everyone who asks for the time until all are asking — which a run does in the
+    /// moment before it looks for a free name, so all of them look at once.
+    /// </summary>
+    private sealed class MeetingClock(DateTimeOffset now, int participants) : TimeProvider, IDisposable
+    {
+        private readonly Barrier _meeting = new(participants);
+
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            _meeting.SignalAndWait(TimeSpan.FromSeconds(10));
+
+            return now;
+        }
+
+        public void Dispose() => _meeting.Dispose();
+    }
 
     private static TimeProvider Clock() => new FixedTimeProvider(RunTime);
 

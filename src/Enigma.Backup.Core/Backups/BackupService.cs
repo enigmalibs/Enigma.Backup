@@ -107,35 +107,44 @@ public sealed class BackupService : IBackupService
         string outputDirectory = Path.GetFullPath(profile.OutputDirectory);
         CreateOutputDirectory(outputDirectory);
 
-        string outputPath = ArchiveNaming.ResolveFreePath(
+        // From here on there is a file of this run's own: whatever happens, it is this one that is finished
+        // or deleted, and never one that was already there.
+        FileStream archive = CreateArchive(
             outputDirectory,
             ArchiveNaming.BuildStem(profile.Name, _timeProvider.GetLocalNow()),
             ArchiveNaming.BuildExtension(profile.Compression, profile.Encrypt));
+        string outputPath = archive.Name;
 
         List<SkippedEntry> skipped = [.. scan.Skipped];
         List<BackupWarning> warnings = [];
         string hashHex;
-        string sidecarPath;
+        string? sidecarPath = null;
 
         try
         {
-            hashHex = await WriteArchiveAsync(scan, profile, password, outputPath, reporter, policy, skipped, warnings, cancellationToken)
+            hashHex = await WriteArchiveAsync(archive, scan, profile, password, reporter, policy, skipped, warnings, cancellationToken)
                 .ConfigureAwait(false);
-            sidecarPath = await Sha256Sidecar.WriteAsync(outputPath, hashHex, cancellationToken).ConfigureAwait(false);
+
+            sidecarPath = Sha256Sidecar.GetPath(outputPath);
+            await Sha256Sidecar.WriteAsync(outputPath, hashHex, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
             // The streams are already disposed by the time this runs, so the file can be removed on
             // Windows too.
             TryDelete(outputPath);
-            TryDelete(Sha256Sidecar.GetPath(outputPath));
+
+            if (sidecarPath is not null)
+            {
+                TryDelete(sidecarPath);
+            }
 
             // A source that failed has said so itself, so what is left is the archive: the disk is full,
             // the drive is gone. Decided out here because closing the layers writes too, and on a full disk
             // it is that last write whose exception comes out.
             if (exception is (IOException or UnauthorizedAccessException) and not BackupFailedException)
             {
-                throw new BackupFailedException($"The archive '{outputPath}' could not be written: {exception.Message}", exception);
+                throw Unwritable(outputPath, exception);
             }
 
             throw;
@@ -159,22 +168,15 @@ public sealed class BackupService : IBackupService
         };
     }
 
-    /// <summary>Writes the whole archive and returns its SHA-256 digest as lowercase hex.</summary>
-    private async Task<string> WriteArchiveAsync(
-        ScanResult scan,
-        BackupProfile profile,
-        string? password,
-        string outputPath,
-        BackupProgressReporter reporter,
-        ErrorDecisionPolicy policy,
-        List<SkippedEntry> skipped,
-        List<BackupWarning> warnings,
-        CancellationToken cancellationToken)
+    /// <summary>Creates the archive's file under the first name nothing else has.</summary>
+    /// <remarks>
+    /// Finding a free name and taking it are two steps, and another backup may take it in between. Creating
+    /// the file is what decides: when the name turns out to be taken, the next free one is tried.
+    /// </remarks>
+    private static FileStream CreateArchive(string directory, string stem, string extension)
     {
-        FileStreamOptions output = new()
+        FileStreamOptions options = new()
         {
-            // CreateNew rather than Create: the name was resolved to a free one, and refusing to
-            // overwrite is the safer failure if that ever stops being true.
             Mode = FileMode.CreateNew,
             Access = FileAccess.Write,
             Share = FileShare.None,
@@ -182,7 +184,43 @@ public sealed class BackupService : IBackupService
             BufferSize = BufferSize,
         };
 
-        await using FileStream file = new(outputPath, output);
+        while (true)
+        {
+            string path = ArchiveNaming.ResolveFreePath(directory, stem, extension);
+
+            try
+            {
+                return new FileStream(path, options);
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                // Taken since it was found free. It exists now, so the next search goes past it.
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                throw Unwritable(path, exception);
+            }
+        }
+    }
+
+    private static BackupFailedException Unwritable(string archivePath, Exception cause) =>
+        new($"The archive '{archivePath}' could not be written: {cause.Message}", cause);
+
+    /// <summary>
+    /// Writes the whole archive, closes its file and returns its SHA-256 digest as lowercase hex.
+    /// </summary>
+    private async Task<string> WriteArchiveAsync(
+        FileStream archive,
+        ScanResult scan,
+        BackupProfile profile,
+        string? password,
+        BackupProgressReporter reporter,
+        ErrorDecisionPolicy policy,
+        List<SkippedEntry> skipped,
+        List<BackupWarning> warnings,
+        CancellationToken cancellationToken)
+    {
+        await using FileStream file = archive;
         await using HashingWriteStream hashing = new(file);
 
         // Null when the profile does not encrypt, in which case the compressor writes straight to the

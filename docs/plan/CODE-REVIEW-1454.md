@@ -1,6 +1,6 @@
 # CODE-REVIEW-1454 — [Medium] Delete only our own archive
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-1454-delete-own-archive`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
