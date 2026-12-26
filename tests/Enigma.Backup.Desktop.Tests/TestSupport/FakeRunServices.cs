@@ -117,11 +117,18 @@ internal sealed class FakeVerificationService : IVerificationService
     /// <summary>What a check does; a plain success when nothing is scripted.</summary>
     public VerificationBehaviour? Behaviour { get; set; }
 
-    /// <summary>How many checks were attempted, retries after a password prompt included.</summary>
+    /// <summary>Whether the archive answers that its check takes a password.</summary>
+    public bool NeedsPassword { get; set; }
+
+    /// <summary>How many checks were run; each one reads the whole archive.</summary>
     public int Attempts { get; private set; }
 
-    /// <summary>The password the last attempt was given.</summary>
+    /// <summary>The password the last check was given.</summary>
     public string? LastPassword { get; private set; }
+
+    /// <inheritdoc />
+    public Task<bool> NeedsPasswordAsync(string archivePath, CancellationToken cancellationToken = default) =>
+        Task.FromResult(NeedsPassword);
 
     /// <inheritdoc />
     public Task<VerificationResult> VerifyAsync(

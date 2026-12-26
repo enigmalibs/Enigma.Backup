@@ -48,6 +48,24 @@ public sealed class VerificationService : IVerificationService
     }
 
     /// <inheritdoc />
+    public async Task<bool> NeedsPasswordAsync(string archivePath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
+
+        ThrowIfMissing(archivePath);
+
+        string sidecarPath = Sha256Sidecar.GetPath(archivePath);
+        if (!File.Exists(sidecarPath) || await ReadExpectedDigestAsync(sidecarPath, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return false;
+        }
+
+        await using FileStream archive = OpenArchive(archivePath);
+
+        return await IsEncryptedAsync(archive, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<VerificationResult> VerifyAsync(
         string archivePath,
         string? password = null,
@@ -60,10 +78,7 @@ public sealed class VerificationService : IVerificationService
         string sidecarPath = Sha256Sidecar.GetPath(archivePath);
         string name = Path.GetFileName(archivePath);
 
-        if (!File.Exists(archivePath))
-        {
-            throw new FileNotFoundException($"The archive '{archivePath}' does not exist.", archivePath);
-        }
+        ThrowIfMissing(archivePath);
 
         if (!File.Exists(sidecarPath))
         {
@@ -78,8 +93,7 @@ public sealed class VerificationService : IVerificationService
                 $"There is no checksum file beside '{name}', so it cannot be verified.");
         }
 
-        string contents = await File.ReadAllTextAsync(sidecarPath, cancellationToken).ConfigureAwait(false);
-        if (!Sha256Sidecar.TryParse(contents, out string expected))
+        if (await ReadExpectedDigestAsync(sidecarPath, cancellationToken).ConfigureAwait(false) is not string expected)
         {
             return Build(
                 archivePath,
@@ -109,6 +123,33 @@ public sealed class VerificationService : IVerificationService
             reading.IsEncrypted,
             reading.Authenticated);
     }
+
+    private static void ThrowIfMissing(string archivePath)
+    {
+        if (!File.Exists(archivePath))
+        {
+            throw new FileNotFoundException($"The archive '{archivePath}' does not exist.", archivePath);
+        }
+    }
+
+    /// <summary>The digest a checksum file holds, or <see langword="null"/> when it holds none.</summary>
+    private static async Task<string?> ReadExpectedDigestAsync(string sidecarPath, CancellationToken cancellationToken)
+    {
+        string contents = await File.ReadAllTextAsync(sidecarPath, cancellationToken).ConfigureAwait(false);
+
+        return Sha256Sidecar.TryParse(contents, out string digest) ? digest : null;
+    }
+
+    private static FileStream OpenArchive(string archivePath) => new(
+        archivePath,
+        new FileStreamOptions
+        {
+            Mode = FileMode.Open,
+            Access = FileAccess.Read,
+            Share = FileShare.Read,
+            Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
+            BufferSize = BufferSize,
+        });
 
     /// <summary>Turns what the read found into an outcome and the sentence that explains it.</summary>
     private static (VerificationOutcome Outcome, string Message) Judge(string name, bool matches, ArchiveReading reading)
@@ -157,16 +198,7 @@ public sealed class VerificationService : IVerificationService
         IProgress<VerificationProgress>? progress,
         CancellationToken cancellationToken)
     {
-        FileStreamOptions options = new()
-        {
-            Mode = FileMode.Open,
-            Access = FileAccess.Read,
-            Share = FileShare.Read,
-            Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
-            BufferSize = BufferSize,
-        };
-
-        await using FileStream archive = new(archivePath, options);
+        await using FileStream archive = OpenArchive(archivePath);
 
         long total = archive.Length;
         long lastReported = 0;

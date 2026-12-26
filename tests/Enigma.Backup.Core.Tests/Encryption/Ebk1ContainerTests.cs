@@ -131,6 +131,41 @@ public sealed class Ebk1ContainerTests
     }
 
     [Fact]
+    public async Task NeedsPassword_IsAnsweredFromTheMarkerAlone()
+    {
+        using TempDirectory temp = new();
+        BackupResult backup = await BackupResultAsync(temp);
+
+        Assert.True(await Pipeline.Verification().NeedsPasswordAsync(backup.OutputPath, Token));
+
+        // Nothing after the marker matters: the question costs the same however large the archive is.
+        await File.WriteAllBytesAsync(backup.OutputPath, "EBK1"u8.ToArray(), Token);
+        Assert.True(await Pipeline.Verification().NeedsPasswordAsync(backup.OutputPath, Token));
+    }
+
+    [Fact]
+    public async Task NeedsPassword_IsNoWhereAPasswordWouldChangeNothing()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        BackupProfile plain = EncryptingProfile(temp);
+        plain.Encrypt = false;
+        BackupResult unencrypted = await Pipeline.Backup().RunAsync(plain, password: null, Strict(), progress: null, Token);
+        BackupResult encrypted = await BackupResultAsync(temp);
+
+        Assert.False(await Pipeline.Verification().NeedsPasswordAsync(unencrypted.OutputPath, Token));
+
+        // Without a digest to compare against, the check ends before the contents are looked at.
+        await File.WriteAllTextAsync(encrypted.SidecarPath, "not a digest", Token);
+        Assert.False(await Pipeline.Verification().NeedsPasswordAsync(encrypted.OutputPath, Token));
+        File.Delete(encrypted.SidecarPath);
+        Assert.False(await Pipeline.Verification().NeedsPasswordAsync(encrypted.OutputPath, Token));
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() =>
+            Pipeline.Verification().NeedsPasswordAsync(temp.Resolve("out/gone.tar.zst"), Token));
+    }
+
+    [Fact]
     public async Task Verify_WithoutAPassword_ChecksTheFileButNotItsContents()
     {
         using TempDirectory temp = new();
