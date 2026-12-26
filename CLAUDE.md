@@ -241,7 +241,11 @@ Invariants that are easy to violate and must be preserved:
 - **New extension methods use C# 14 `extension(...)` blocks**, not the legacy `this`-parameter form
   (the sibling repos Draw/HardCopy still use the old form — don't copy it across).
 - Tests are `tests/<Project>.Tests` (xUnit v3, `xunit.v3` package, MTP via `global.json`). Desktop
-  tests are headless ViewModel tests only — no UI automation.
+  tests are headless ViewModel tests only — no UI automation. The bare `.Tests` is this repository's
+  name on purpose, where the house one is `.UnitTests`: there is one test project per production project
+  and no `.IntegrationTests` beside it, so don't rename them or add one. A test that runs several real
+  parts together goes in the `Integration/` folder of the project whose container it builds, as
+  `WindowEndToEndTests` does.
 
 ## Workflow
 

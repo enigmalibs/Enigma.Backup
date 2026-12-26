@@ -1,6 +1,6 @@
 # CODE-REVIEW-1FF5 — [Low] Record the *.Tests naming
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-1ff5-tests-naming`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
