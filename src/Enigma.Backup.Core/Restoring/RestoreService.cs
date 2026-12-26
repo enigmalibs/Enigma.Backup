@@ -383,7 +383,8 @@ public sealed class RestoreService : IRestoreService
     /// <remarks>
     /// The real name therefore only ever holds a whole file: a restore that is cancelled, runs out of disk
     /// or reaches damaged data part-way leaves the file it was replacing exactly as it was. The timestamp
-    /// and the mode go on before the move, so the file is finished the moment it appears.
+    /// and the mode go on before the move, so the file is finished the moment it appears. Until then only
+    /// its owner can read it.
     /// </remarks>
     private static async Task WriteFileAsync(
         ArchivedEntry entry,
@@ -404,6 +405,13 @@ public sealed class RestoreService : IRestoreService
             Options = FileOptions.Asynchronous,
             BufferSize = BufferSize,
         };
+
+        // Its own mode only goes on at the end, and may be one that lets nobody else read it. An entry
+        // without a mode, as in a zip, keeps the default one, so it can have it from the start.
+        if (!OperatingSystem.IsWindows() && entry.Mode != UnixFileMode.None)
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
 
         try
         {

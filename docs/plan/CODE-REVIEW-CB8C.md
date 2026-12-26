@@ -1,6 +1,6 @@
 # CODE-REVIEW-CB8C — [Low] Restored files start private
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-cb8c-private-restore`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
