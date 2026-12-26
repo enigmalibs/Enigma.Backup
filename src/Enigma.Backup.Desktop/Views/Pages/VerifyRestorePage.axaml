@@ -23,7 +23,7 @@
         <controls:SettingsCard Header="Verify an archive"
                                Description="Re-reads an archive and checks it against the .sha256 file written beside it. For an encrypted archive, the password lets every block be checked too."
                                IconData="{ei:IconGeometry SealCheck}">
-          <Button Command="{Binding VerifyCommand}" MinWidth="130" Height="34">
+          <Button Command="{Binding VerifyCommand}" MinWidth="130" MinHeight="34">
             <StackPanel Classes="glyphrow">
               <ei:Icon Kind="SealCheck" />
               <TextBlock Text="Verify…" />
@@ -34,7 +34,7 @@
         <controls:SettingsCard Header="Restore an archive"
                                Description="Unpacks an archive into a folder you choose. A file that is already there is never overwritten without asking."
                                IconData="{ei:IconGeometry ArrowCounterClockwise}">
-          <Button Command="{Binding RestoreCommand}" MinWidth="130" Height="34">
+          <Button Command="{Binding RestoreCommand}" MinWidth="130" MinHeight="34">
             <StackPanel Classes="glyphrow">
               <ei:Icon Kind="ArrowCounterClockwise" />
               <TextBlock Text="Restore…" />

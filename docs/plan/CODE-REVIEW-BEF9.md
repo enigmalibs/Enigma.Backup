@@ -1,6 +1,6 @@
 # CODE-REVIEW-BEF9 — [Low] Buttons grow with their text
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-bef9-button-min-height`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

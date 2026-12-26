@@ -33,7 +33,7 @@
                 Command="{Binding BackupCommand}"
                 Classes="accent"
                 MinWidth="140"
-                Height="34">
+                MinHeight="34">
           <StackPanel Classes="glyphrow">
             <ei:Icon Kind="Archive" />
             <TextBlock Text="Back up" />

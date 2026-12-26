@@ -47,7 +47,7 @@
                                IconData="{ei:IconGeometry FolderOpen}">
           <Button Command="{Binding OpenStorageFolderCommand}"
                   MinWidth="120"
-                  Height="32"
+                  MinHeight="32"
                   AutomationProperties.Name="Open folder">
             <StackPanel Classes="glyphrow">
               <ei:Icon Kind="ArrowSquareOut" />
@@ -67,7 +67,7 @@
             <!-- The About dialog every Enigma app shows: the icon, the build and the copyright. -->
             <Button Command="{Binding OpenAboutCommand}"
                     Content="About Enigma Backup"
-                    Height="32"
+                    MinHeight="32"
                     AutomationProperties.Name="About Enigma Backup" />
           </StackPanel>
         </controls:SettingsCard>
