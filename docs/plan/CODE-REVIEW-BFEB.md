@@ -1,6 +1,6 @@
 # CODE-REVIEW-BFEB — [Low] Launcher creates the folder
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-bfeb-launcher-creates-folder`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

@@ -53,7 +53,9 @@ public sealed class ShellLauncher : IShellLauncher
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return LaunchAsync(launcher => launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path)), path);
+        // Made inside the launch, so that a folder that cannot be made ends in the same log line as one
+        // the desktop will not open.
+        return LaunchAsync(launcher => launcher.LaunchDirectoryInfoAsync(Directory.CreateDirectory(path)), path);
     }
 
     /// <summary>Runs one launch and turns everything that can go wrong into a log line.</summary>
