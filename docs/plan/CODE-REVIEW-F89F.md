@@ -1,6 +1,6 @@
 # CODE-REVIEW-F89F — [Low] Log levels of profile failures
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-f89f-profile-log-levels`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

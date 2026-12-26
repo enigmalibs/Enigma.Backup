@@ -89,6 +89,7 @@ public sealed class ProfileCatalog
                 }
                 catch (Exception exception) when (exception is ProfileFormatException or IOException or UnauthorizedAccessException)
                 {
+                    _logger.LogWarning(exception, "The profile {Profile} could not be read.", name);
                     unreadable.Add($"'{name}': {exception.Message}");
                 }
             }
@@ -132,7 +133,7 @@ public sealed class ProfileCatalog
     {
         ArgumentNullException.ThrowIfNull(profile);
 
-        if (!await TryStoreAsync(() => _store.SaveAsync(profile), "The profile could not be saved"))
+        if (!await TryStoreAsync(() => _store.SaveAsync(profile), "saved", profile.Name))
         {
             return false;
         }
@@ -149,7 +150,7 @@ public sealed class ProfileCatalog
     /// <returns>Whether it was renamed.</returns>
     public async Task<bool> RenameAsync(string name, string newName)
     {
-        if (!await TryStoreAsync(() => _store.RenameAsync(name, newName), "The profile could not be renamed"))
+        if (!await TryStoreAsync(() => _store.RenameAsync(name, newName), "renamed", name))
         {
             return false;
         }
@@ -165,7 +166,7 @@ public sealed class ProfileCatalog
     /// <returns>Whether it was deleted.</returns>
     public async Task<bool> DeleteAsync(string name)
     {
-        if (!await TryStoreAsync(() => _store.DeleteAsync(name), "The profile could not be deleted"))
+        if (!await TryStoreAsync(() => _store.DeleteAsync(name), "deleted", name))
         {
             return false;
         }
@@ -183,7 +184,7 @@ public sealed class ProfileCatalog
     {
         string? name = null;
 
-        if (!await TryStoreAsync(async () => name = (await _store.ImportAsync(path)).Name, "The profile could not be imported"))
+        if (!await TryStoreAsync(async () => name = (await _store.ImportAsync(path)).Name, "imported", path))
         {
             return null;
         }
@@ -200,7 +201,7 @@ public sealed class ProfileCatalog
     /// <returns>Whether it was exported.</returns>
     public async Task<bool> ExportAsync(string name, string path)
     {
-        if (!await TryStoreAsync(() => _store.ExportAsync(name, path), "The profile could not be exported"))
+        if (!await TryStoreAsync(() => _store.ExportAsync(name, path), "exported", name))
         {
             return false;
         }
@@ -211,7 +212,10 @@ public sealed class ProfileCatalog
     }
 
     /// <summary>Runs one change to the store, and says so when the store refuses it.</summary>
-    private async Task<bool> TryStoreAsync(Func<Task> operation, string failureTitle)
+    /// <param name="operation">The change.</param>
+    /// <param name="done">What it does to a profile, as "saved" or "renamed".</param>
+    /// <param name="profile">The profile's name, or the file it comes from when it has none yet.</param>
+    private async Task<bool> TryStoreAsync(Func<Task> operation, string done, string profile)
     {
         try
         {
@@ -227,8 +231,12 @@ public sealed class ProfileCatalog
             or IOException
             or UnauthorizedAccessException)
         {
-            _logger.LogError(exception, "A profile operation failed.");
-            await _dialogs.ShowMessageAsync(failureTitle, exception.Message, MessageSeverity.Error);
+            // A name already taken or a file that is no profile is an answer, not a fault; a disk that
+            // fails is one.
+            LogLevel level = exception is IOException or UnauthorizedAccessException ? LogLevel.Error : LogLevel.Warning;
+            _logger.Log(level, exception, "The profile {Profile} could not be {Operation}.", profile, done);
+
+            await _dialogs.ShowMessageAsync($"The profile could not be {done}", exception.Message, MessageSeverity.Error);
 
             return false;
         }

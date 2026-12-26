@@ -6,6 +6,7 @@ using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.Tests.TestSupport;
 using Enigma.Backup.Desktop.ViewModels;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Enigma.Backup.Desktop.Tests.ViewModels;
@@ -151,5 +152,33 @@ public sealed class ProfileCatalogTests
         Assert.Equal(0, reloads);
         Assert.Equal(["Documents"], harness.Catalog.Names);
         Assert.Equal(["The profile could not be saved", "The profile could not be imported"], harness.Dialogs.Messages.ConvertAll(static shown => shown.Title));
+    }
+
+    /// <remarks>
+    /// The log is read after the fact, by somebody who was not there: it has to say which profile, and an
+    /// error in it has to be one.
+    /// </remarks>
+    [Fact]
+    public async Task WhatFails_IsLoggedWithItsProfile_AndAsAnErrorOnlyWhenItIsOne()
+    {
+        FakeProfileStore store = new();
+        store.Seed(Harness.Profile("Documents"));
+        store.Seed(Harness.Profile("Photos"));
+        store.Unreadable.Add("Photos");
+        RecordingLogger<ProfileCatalog> log = new();
+        ProfileCatalog catalog = new(store, new FakeDialogService(), log);
+
+        await catalog.ReloadAsync();
+        await catalog.RenameAsync("Documents", "Photos");
+        store.FailNextWrite = new IOException("The disk is full.");
+        await catalog.SaveAsync(Harness.Profile("Music"));
+
+        Assert.Equal(
+            [
+                (LogLevel.Warning, typeof(ProfileFormatException), "The profile Photos could not be read."),
+                (LogLevel.Warning, typeof(ProfileAlreadyExistsException), "The profile Documents could not be renamed."),
+                (LogLevel.Error, typeof(IOException), "The profile Music could not be saved."),
+            ],
+            log.Entries.ConvertAll(static entry => (entry.Level, entry.Exception?.GetType(), entry.Message)));
     }
 }
