@@ -212,5 +212,7 @@ dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = suggestio
 # Kept at 'suggestion': build-time IDE0005 requires GenerateDocumentationFile=true, which the
 # app/test projects don't set (enabling it would demand XML docs everywhere under warnings-as-errors).
 dotnet_diagnostic.IDE0005.severity = suggestion
-# 'using' can be simplified — keep as guidance
-dotnet_diagnostic.IDE0055.severity = silent
+# Fix formatting: code that breaks the formatting rules above.
+# Kept at 'suggestion': shown in the IDE, but not a build gate. At 'warning',
+# TreatWarningsAsErrors would fail the build on any whitespace slip.
+dotnet_diagnostic.IDE0055.severity = suggestion

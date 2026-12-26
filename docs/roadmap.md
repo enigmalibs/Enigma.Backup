@@ -87,5 +87,5 @@
 | CODE-REVIEW-3AFA | [Low] Size limit on small files              | DONE   | docs/plan/CODE-REVIEW-3AFA.md |
 | CODE-REVIEW-80A8 | [Low] Split the two 500-line files           | DONE   | docs/plan/CODE-REVIEW-80A8.md |
 | CODE-REVIEW-F936 | [Low] Remove unexplained ! operators         | DONE   | docs/plan/CODE-REVIEW-F936.md |
-| CODE-REVIEW-894B | [Low] Stale root configuration lines         | TODO   | docs/plan/CODE-REVIEW-894B.md |
+| CODE-REVIEW-894B | [Low] Stale root configuration lines         | DONE   | docs/plan/CODE-REVIEW-894B.md |
 | CODE-REVIEW-1FF2 | [Low] Measure and trim glob matching         | TODO   | docs/plan/CODE-REVIEW-1FF2.md |

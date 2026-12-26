@@ -1,6 +1,6 @@
 # CODE-REVIEW-894B — [Low] Stale root configuration lines
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-894b-stale-config`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
