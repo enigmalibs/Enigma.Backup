@@ -58,7 +58,12 @@ public partial class App : Application
     /// <summary>Builds and starts the host, wires the main window to it, and shows it.</summary>
     private void Compose()
     {
-        HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+        // Beside the executable, not wherever the app was started from: the default content root is the
+        // working directory, whose appsettings.json would be read as this app's.
+        HostApplicationBuilder builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+        {
+            ContentRootPath = AppContext.BaseDirectory,
+        });
 
         // The console and the debugger while developing; the file for an installed app, whose console
         // nobody sees. Nothing is sent anywhere.
@@ -70,19 +75,20 @@ public partial class App : Application
         builder.Services.AddEnigmaBackupCore();
         builder.Services.AddEnigmaBackupDesktop();
 
-        _host = builder.Build();
-        _host.Start();
+        IHost host = builder.Build();
+        _host = host;
+        host.Start();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // Resolved from the container (with its view model injected), never new'd up here.
-            MainWindow window = _host.Services.GetRequiredService<MainWindow>();
+            IServiceProvider services = host.Services;
+            MainWindow window = services.GetRequiredService<MainWindow>();
 
             // The control library's services own no window: they are handed the host controls that
             // draw them, and the window's storage provider, once — here, and before the window is
             // shown, because each of them throws InvalidOperationException from its very first call
             // if this is skipped. The hosts' z-order is fixed in MainWindow.axaml, not here.
-            IServiceProvider services = _host.Services;
             services.GetRequiredService<IContentDialogService>().RegisterHost(window.HostDialog);
             services.GetRequiredService<IFileDialogService>().SetStorageProvider(window.StorageProvider);
             services.GetRequiredService<IFolderDialogService>().SetStorageProvider(window.StorageProvider);
@@ -111,7 +117,8 @@ public partial class App : Application
                 // Detached before the host stops, so a late report is traced rather than logged
                 // through a logger that is shutting down.
                 UnhandledExceptionHooks.Detach();
-                _host?.StopAsync().GetAwaiter().GetResult();
+                host.StopAsync().GetAwaiter().GetResult();
+                host.Dispose();
             };
         }
     }

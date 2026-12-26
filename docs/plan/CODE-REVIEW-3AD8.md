@@ -1,6 +1,6 @@
 # CODE-REVIEW-3AD8 — [Medium] Host content root and dispose
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-3ad8-host-content-root`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
