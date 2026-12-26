@@ -238,7 +238,7 @@ public sealed class BackupPageViewModelRunTests
         RunSummary summary = Assert.IsType<RunSummary>(harness.RunDialog.LastSummary);
 
         Assert.True(summary.IsFailure);
-        Assert.Equal("The backup failed: The output drive vanished.", summary.Headline);
+        Assert.Equal("The backup failed: Something unexpected happened. The log has the details.", summary.Headline);
         Assert.False(harness.BackupPage.IsBusy);
     }
 

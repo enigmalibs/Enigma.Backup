@@ -64,6 +64,9 @@ Two production projects (`src/`), both `net10.0` on purpose:
   *before* it is silently ignored. Colours are the library's `Enigma*` brush keys, **always `DynamicResource`** —
   `StaticResource` freezes the colour and the control stops following a theme switch. The window's own
   `Background` is ours to set (`EnigmaBackgroundBrush`): the theme paints controls, not windows.
+  A look that more than one view uses (`muted`, `section`, `validation`, `glyphrow`, `glyph`, `inline`, `mono`) is a
+  class in `Styles/Shared.axaml`, included in `Application.Styles` after `<FluentTheme />` so every window
+  has it; `MainWindow`'s own `Window.Styles` holds only what that window alone uses.
   Icons come from `Enigma.Icons.Phosphor` through `xmlns:ei="https://github.com/josueclement/Enigma.Icons"`.
 
 Invariants that are easy to violate and must be preserved:
@@ -105,19 +108,22 @@ Invariants that are easy to violate and must be preserved:
   by `Services/RunDialog` on `HostRunDialog`, its content `Views/RunView`) shows one `RunViewModel` per
   run: progress and Cancel while it runs, then — in the same dialog — the outcome and Close. The
   library's dialog closes itself on any button, Escape or a scrim click, so while `IsRunning` is true
-  `RunDialog` reopens it in the same call; only Cancel stops a run, and the dialog stays up to show it
-  stopping. That makes `RunCoordinator.RunAsync`'s `finally`, which always calls `run.Finish(...)`,
-  load-bearing: a run never finished is a dialog nobody can close. Progress reaches the dialog only
-  through `RunViewModel.Report`. The run dialog is deliberately *not* on `DialogService`'s gate (its
-  own questions must draw above it), and there is no outcome banner and no "Last run" panel — the
-  dialog is the outcome.
+  `RunDialog` reopens it in the same call (`ShownRun` holds that rule, without the control, so it is
+  tested); only Cancel stops a run, and the dialog stays up to show it stopping. That makes `RunCoordinator.RunAsync`'s `finally`, which always calls `run.Finish(...)`,
+  load-bearing: a run never finished is a dialog nobody can close. The operation itself runs in the
+  coordinator's `Task.Run`, because a scan is synchronous and would otherwise hold the UI thread, dialog
+  and Cancel button included. Progress reaches the dialog only through `RunViewModel.Report`. Core reports
+  twice per file, so `DispatchedProgress` keeps the latest report only and shows it below a click's priority:
+  queue every report and the window freezes until they are all shown, Cancel included. The run
+  dialog is deliberately *not* on `DialogService`'s gate (its own questions must draw above it), and there
+  is no outcome banner and no "Last run" panel — the dialog is the outcome.
 - **An in-window dialog has to be given the keyboard focus.** `ContentDialog` handles Escape itself and
   each dialog's content binds Enter, but both need the focus to be inside the dialog; a window used to
   grant that for free. Every dialog content takes it on attach (posted at `DispatcherPriority.Loaded`,
   because the content is attached while the host is still collapsed). Without it the keys reach the
   window *behind* the scrim. Note also that the dialog's own buttons ignore a command's `CanExecute`,
   so a question that validates input drives `IsPrimaryButtonEnabled` from its view model.
-- **The dialogs take turns.** `DialogService` holds a one-slot gate from the moment a dialog is raised
+- **The dialogs take turns.** `DialogService` holds a one-slot gate (`DialogTurns`) from the moment a dialog is raised
   until it has closed, because the question host replaces whatever it holds: a dialog asked for while another
   is open waits. So never show a dialog from inside another dialog's handler — it would wait on itself
   forever — and never put content on `IContentDialogService` around `DialogService`, which would bypass
@@ -143,12 +149,18 @@ Invariants that are easy to violate and must be preserved:
   reads as the defaults with a log line, so a hand-edited preference can never stop the app from
   opening. `System` is a value of its own (`ThemeVariant.Default`), not the absence of one: collapse it
   into "whatever we last saw" and "follow the OS" becomes unreachable after the first click.
+- **The log file is the only record of a run that outlives the app.** `Desktop/Logging/`'s
+  `RollingFileLoggerProvider` writes `Information` and above to `<config>/Enigma.Backup/logs/` (five files of
+  1 MiB at most), opening the file per entry so the last line before a crash is there. It never throws. A
+  start that fails is written by `App` itself, because the host's logging may be what failed.
 - **Passwords are parameters, never state.** They cross the API as a parameter, are prompted per run,
   and are never persisted, logged, or cached.
 - **The pipeline is single-pass and streaming.** No temp files, constant memory regardless of archive
   size; the SHA-256 sidecar is computed on the output bytes while writing. The one documented
   exception is zip's central directory, which is held until the archive closes — ~100 bytes per
-  *entry*, linear in entry count and still independent of archive size.
+  *entry*, linear in entry count and still independent of archive size. A restore writes each file once
+  too, under a temporary name in its own destination folder, and moves it into place when it is complete
+  — so a real name never holds half a file, and a failed overwrite never costs the user the old one.
 - **`Zip` is a sibling of the container, not a change to it, and it is never encrypted.** It sits in
   `CompressionAlgorithm` because the user's choice is "what kind of file do I get" — one control — but
   a zip is an archive, not a stream codec, so it does **not** go through `CompressionStreams`:
@@ -178,7 +190,8 @@ Invariants that are easy to violate and must be preserved:
   build are in people's hands, so **any** change to the layout bumps the version byte and is called
   out as breaking in `RELEASENOTES.md`. Every release since has carried the opposite claim — that the
   byte is unchanged and old archives still open — and `GoldenArchiveCompatibilityTests` is what backs
-  it.
+  it. The reader's limits (`Ebk1Options.Max…`) are not layout: they bound what somebody else's header can
+  make the app allocate and compute, and may move as long as they keep what every release has written.
 - **A profile is written as the lowest format version that can express it.**
   `BackupProfile.CurrentFormatVersion` is 2 and `MinimumFormatVersion` is 1; `ProfileSerializer` reads
   both and writes **2 only when the profile carries something version 1 has no field for, or names a
@@ -230,7 +243,11 @@ Invariants that are easy to violate and must be preserved:
 - **New extension methods use C# 14 `extension(...)` blocks**, not the legacy `this`-parameter form
   (the sibling repos Draw/HardCopy still use the old form — don't copy it across).
 - Tests are `tests/<Project>.Tests` (xUnit v3, `xunit.v3` package, MTP via `global.json`). Desktop
-  tests are headless ViewModel tests only — no UI automation.
+  tests are headless ViewModel tests only — no UI automation. The bare `.Tests` is this repository's
+  name on purpose, where the house one is `.UnitTests`: there is one test project per production project
+  and no `.IntegrationTests` beside it, so don't rename them or add one. A test that runs several real
+  parts together goes in the `Integration/` folder of the project whose container it builds, as
+  `WindowEndToEndTests` does.
 
 ## Workflow
 

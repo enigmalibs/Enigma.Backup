@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Enigma.Backup.Core.Profiles;
+using Enigma.Backup.Core.Scanning;
 using Enigma.Backup.Desktop.Services;
 
 namespace Enigma.Backup.Desktop.ViewModels;
@@ -274,8 +275,8 @@ public sealed class ProfileEditorViewModel : ObservableObject
             PatternInputs =
             [
                 .. Inputs
-                    .Where(static input => input.IsPattern)
-                    .Select(static input => new PatternInput(input.Path, input.Pattern!)),
+                    .Select(static input => input.Pattern is { } pattern ? new PatternInput(input.Path, pattern) : null)
+                    .OfType<PatternInput>(),
             ],
             OutputDirectory = OutputDirectory.Trim(),
             Compression = SelectedCompression.Value,
@@ -308,7 +309,7 @@ public sealed class ProfileEditorViewModel : ObservableObject
 
             // Only against the other *paths*: a folder listed as a pattern's base and the same folder
             // listed outright say different things, so neither hides the other.
-            if (Inputs.Any(existing => !existing.IsPattern && string.Equals(existing.Path, normalized, PathComparison)))
+            if (Inputs.Any(existing => !existing.IsPattern && string.Equals(existing.Path, normalized, PathUtilities.Comparison)))
             {
                 continue;
             }
@@ -341,8 +342,8 @@ public sealed class ProfileEditorViewModel : ObservableObject
 
         // The pattern compares the way the matcher does, which on this platform is the way paths do.
         if (Inputs.Any(existing => existing.IsPattern
-            && string.Equals(existing.Path, folder, PathComparison)
-            && string.Equals(existing.Pattern, glob, PathComparison)))
+            && string.Equals(existing.Path, folder, PathUtilities.Comparison)
+            && string.Equals(existing.Pattern, glob, PathUtilities.Comparison)))
         {
             return false;
         }
@@ -351,13 +352,6 @@ public sealed class ProfileEditorViewModel : ObservableObject
 
         return true;
     }
-
-    /// <summary>
-    /// How paths are compared on this platform. Two inputs differing only in case are the same
-    /// folder on Windows and two different ones on Linux, and the scan already merges what overlaps.
-    /// </summary>
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     /// <summary>Drops a trailing separator, so "C:\Docs\" and "C:\Docs" are not listed twice.</summary>
     private static string Normalize(string path)

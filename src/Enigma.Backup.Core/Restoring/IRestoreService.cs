@@ -28,6 +28,10 @@ public interface IRestoreService
     /// the user's own directory, not a file this restore owns.
     /// </param>
     /// <returns>The end-of-run summary.</returns>
+    /// <remarks>
+    /// A restore that ends early deletes the one file it had not finished. If that fails, the exception it
+    /// ends with says so in <c>LeftoverFile</c> (<see cref="Errors.LeftoverFileExtensions"/>).
+    /// </remarks>
     /// <exception cref="ArchiveFormatException">The file is not a readable archive, or contains an entry that would be written outside the destination.</exception>
     /// <exception cref="EncryptedArchiveException">The archive is encrypted and the password is missing or wrong, or the container is damaged.</exception>
     /// <exception cref="OperationCanceledException">The restore was cancelled.</exception>

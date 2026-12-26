@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Formats.Tar;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Enigma.Backup.Core.Backups;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Core.Scanning;
 
@@ -22,14 +24,18 @@ internal sealed class TarEntryWriter : IArchiveEntryWriter
 {
     private readonly Stream _compressor;
     private readonly TarWriter _tar;
+    private readonly ICollection<BackupWarning> _warnings;
 
     /// <summary>Creates a tar writer over a compressor over <paramref name="destination"/>.</summary>
     /// <param name="destination">The stream the compressed bytes are written to; not disposed here.</param>
     /// <param name="algorithm">The compression to apply.</param>
-    public TarEntryWriter(Stream destination, CompressionAlgorithm algorithm)
+    /// <param name="warnings">Where an entry whose mode could not be read is reported.</param>
+    public TarEntryWriter(Stream destination, CompressionAlgorithm algorithm, ICollection<BackupWarning> warnings)
     {
         ArgumentNullException.ThrowIfNull(destination);
+        ArgumentNullException.ThrowIfNull(warnings);
 
+        _warnings = warnings;
         _compressor = CompressionStreams.CreateCompressor(destination, algorithm);
 
         try
@@ -53,10 +59,7 @@ internal sealed class TarEntryWriter : IArchiveEntryWriter
             ModificationTime = entry.LastWriteTime,
         };
 
-        if (UnixPermissions.Read(entry.SourcePath) is UnixFileMode mode)
-        {
-            tarEntry.Mode = mode;
-        }
+        RecordMode(tarEntry, entry.SourcePath);
 
         await _tar.WriteEntryAsync(tarEntry, cancellationToken).ConfigureAwait(false);
     }
@@ -72,12 +75,28 @@ internal sealed class TarEntryWriter : IArchiveEntryWriter
             DataStream = data,
         };
 
-        if (UnixPermissions.Read(entry.SourcePath) is UnixFileMode mode)
-        {
-            tarEntry.Mode = mode;
-        }
+        RecordMode(tarEntry, entry.SourcePath);
 
         await _tar.WriteEntryAsync(tarEntry, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Copies the source's mode into its entry, which keeps tar's default when there is none to copy.</summary>
+    private void RecordMode(PaxTarEntry tarEntry, string sourcePath)
+    {
+        try
+        {
+            if (UnixPermissions.Read(sourcePath) is UnixFileMode mode)
+            {
+                tarEntry.Mode = mode;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _warnings.Add(new BackupWarning(
+                BackupWarningKind.ModeUnreadable,
+                sourcePath,
+                $"The permissions of '{sourcePath}' could not be read, so the archive records default ones: {exception.Message}"));
+        }
     }
 
     /// <inheritdoc />

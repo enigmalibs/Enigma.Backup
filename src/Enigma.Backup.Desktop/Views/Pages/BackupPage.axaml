@@ -5,22 +5,17 @@
              xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
              xmlns:views="using:Enigma.Backup.Desktop.Views"
              xmlns:controls="using:Enigma.Avalonia.Desktop.Controls"
+             xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
              x:Class="Enigma.Backup.Desktop.Views.Pages.BackupPage"
              x:DataType="vm:BackupPageViewModel">
 
   <DockPanel>
 
-    <!-- The page header every page has: what this page is for, in one sentence. -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Classes="pageHeader pageColumn">
-      <Border Grid.Column="0" Classes="pageIcon">
-        <PathIcon Data="{ei:IconGeometry Archive}" />
-      </Border>
-      <StackPanel Grid.Column="1" Classes="pageHeading">
-        <TextBlock Text="Backup" Classes="pageTitle" />
-        <TextBlock Text="Pack files and folders into one compressed archive, encrypted if you like."
-                   Classes="pageDescription" />
-      </StackPanel>
-    </Grid>
+    <pages:PageHeader DockPanel.Dock="Top"
+                      Classes="pageColumn"
+                      Icon="Archive"
+                      Title="Backup"
+                      Description="Pack files and folders into one compressed archive, encrypted if you like." />
 
     <!-- What the page is for, alone at its foot and always in view, however far the sections above are
          scrolled. Beside it, while it cannot be pressed, what it is still waiting for. How far a run
@@ -38,9 +33,9 @@
                 Command="{Binding BackupCommand}"
                 Classes="accent"
                 MinWidth="140"
-                Height="34">
+                MinHeight="34">
           <StackPanel Classes="glyphrow">
-            <PathIcon Data="{ei:IconGeometry Archive}" />
+            <ei:Icon Kind="Archive" />
             <TextBlock Text="Back up" />
           </StackPanel>
         </Button>

@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
 
 namespace Enigma.Backup.Desktop.ViewModels;
 
@@ -25,49 +26,46 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// <para>
 /// The editor is a working copy of a profile. The store is read on demand and written only when the
 /// user asks for it, so an edited profile that has not been saved is exactly that, and the profile bar
-/// says so. Every write is followed by a reload of the shared <see cref="ProfileCatalog"/>, so the other
+/// says so. The store is read and written through the shared <see cref="ProfileCatalog"/>, so the other
 /// pages list what was just written.
 /// </para>
 /// </remarks>
 public sealed class ProfilesPageViewModel : ObservableObject
 {
-    private readonly IProfileStore _profiles;
     private readonly ProfileCatalog _catalog;
     private readonly IFilePicker _filePicker;
     private readonly IDialogService _dialogs;
-    private readonly ILogger<ProfilesPageViewModel> _logger;
+
+    /// <summary>Cancelled as the app closes, so that a store that has stalled holds nothing up.</summary>
+    private readonly CancellationToken _closing;
 
     private bool _reloading;
 
     /// <summary>Creates the page's view model.</summary>
-    /// <param name="profiles">The store the profile bar writes.</param>
-    /// <param name="catalog">The profiles every page lists, reloaded after every write.</param>
-    /// <param name="editor">The working copy of the profile being edited.</param>
+    /// <param name="catalog">The profiles every page lists, which the profile bar changes.</param>
+    /// <param name="createEditor">Makes the page's editor: the working copy of the profile being edited.</param>
     /// <param name="filePicker">Chooses the file a profile is imported from or exported to.</param>
-    /// <param name="dialogs">Asks for names and confirmations, and reports what failed.</param>
-    /// <param name="logger">Records what the profile bar did, to the console and the debugger.</param>
+    /// <param name="dialogs">Asks for names and confirmations.</param>
+    /// <param name="lifetime">Says when the app closes, which stops whatever the store is still doing.</param>
     public ProfilesPageViewModel(
-        IProfileStore profiles,
         ProfileCatalog catalog,
-        ProfileEditorViewModel editor,
+        Func<ProfileEditorViewModel> createEditor,
         IFilePicker filePicker,
         IDialogService dialogs,
-        ILogger<ProfilesPageViewModel> logger)
+        IHostApplicationLifetime lifetime)
     {
-        ArgumentNullException.ThrowIfNull(profiles);
         ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(editor);
+        ArgumentNullException.ThrowIfNull(createEditor);
         ArgumentNullException.ThrowIfNull(filePicker);
         ArgumentNullException.ThrowIfNull(dialogs);
-        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(lifetime);
 
-        _profiles = profiles;
         _catalog = catalog;
         _filePicker = filePicker;
         _dialogs = dialogs;
-        _logger = logger;
+        _closing = lifetime.ApplicationStopping;
 
-        Editor = editor;
+        Editor = createEditor();
         Editor.Changed += OnEditorChanged;
         _catalog.Reloaded += OnCatalogReloaded;
 
@@ -203,7 +201,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
 
     private async Task OnRefreshProfilesAsync()
     {
-        if (!await _catalog.ReloadAsync())
+        if (!await _catalog.ReloadAsync(_closing))
         {
             return;
         }
@@ -268,20 +266,16 @@ public sealed class ProfilesPageViewModel : ObservableObject
 
     private async Task SaveUnderAsync(string name)
     {
-        BackupProfile profile = Editor.ToProfile(name);
-
-        if (!await TryStoreAsync(() => _profiles.SaveAsync(profile), "The profile could not be saved"))
+        if (!await _catalog.SaveAsync(Editor.ToProfile(name), _closing))
         {
             return;
         }
 
-        await _catalog.ReloadAsync();
         SelectProfile(name);
         Editor.MarkClean();
 
         OnPropertyChanged(nameof(ProfileStatus));
         StatusText = $"Saved the profile '{name}'.";
-        _logger.LogInformation("Saved the profile {Profile}.", name);
     }
 
     private async Task OnRenameProfileAsync()
@@ -302,15 +296,13 @@ public sealed class ProfilesPageViewModel : ObservableObject
             return;
         }
 
-        if (!await TryStoreAsync(() => _profiles.RenameAsync(current, name), "The profile could not be renamed"))
+        if (!await _catalog.RenameAsync(current, name, _closing))
         {
             return;
         }
 
-        await _catalog.ReloadAsync();
         SelectProfile(name);
         StatusText = $"Renamed '{current}' to '{name}'.";
-        _logger.LogInformation("Renamed the profile {OldProfile} to {NewProfile}.", current, name);
     }
 
     private async Task OnDeleteProfileAsync()
@@ -330,16 +322,14 @@ public sealed class ProfilesPageViewModel : ObservableObject
             return;
         }
 
-        if (!await TryStoreAsync(() => _profiles.DeleteAsync(name), "The profile could not be deleted"))
+        if (!await _catalog.DeleteAsync(name, _closing))
         {
             return;
         }
 
-        await _catalog.ReloadAsync();
         SelectedProfileName = null;
         Editor.Reset();
         StatusText = $"Deleted the profile '{name}'.";
-        _logger.LogInformation("Deleted the profile {Profile}.", name);
     }
 
     private async Task OnImportProfileAsync()
@@ -349,21 +339,13 @@ public sealed class ProfilesPageViewModel : ObservableObject
             return;
         }
 
-        BackupProfile? imported = null;
-
-        if (!await TryStoreAsync(async () => imported = await _profiles.ImportAsync(path), "The profile could not be imported"))
+        if (await _catalog.ImportAsync(path, _closing) is not string name)
         {
             return;
         }
 
-        await _catalog.ReloadAsync();
-
-        if (imported is not null)
-        {
-            SelectProfile(imported.Name);
-            StatusText = $"Imported '{Path.GetFileName(path)}' as the profile '{imported.Name}'.";
-            _logger.LogInformation("Imported the profile {Profile} from {Path}.", imported.Name, path);
-        }
+        SelectProfile(name);
+        StatusText = $"Imported '{Path.GetFileName(path)}' as the profile '{name}'.";
     }
 
     private async Task OnExportProfileAsync()
@@ -378,14 +360,13 @@ public sealed class ProfilesPageViewModel : ObservableObject
             return;
         }
 
-        if (!await TryStoreAsync(() => _profiles.ExportAsync(name, path), "The profile could not be exported"))
+        if (!await _catalog.ExportAsync(name, path, _closing))
         {
             return;
         }
 
         // What is written is the *stored* profile, so say so — the editor may have moved on since.
         StatusText = $"Exported the saved profile '{name}' to '{path}'.";
-        _logger.LogInformation("Exported the profile {Profile} to {Path}.", name, path);
     }
 
     private async Task<string?> AskForProfileNameAsync(string title, string prompt, string initialName, string? keepAvailable)
@@ -395,28 +376,5 @@ public sealed class ProfilesPageViewModel : ObservableObject
             : [.. ProfileNames.Where(name => !string.Equals(name, keepAvailable, StringComparison.OrdinalIgnoreCase))];
 
         return await _dialogs.RequestProfileNameAsync(new ProfileNameRequest(title, prompt, initialName, taken));
-    }
-
-    private async Task<bool> TryStoreAsync(Func<Task> operation, string failureTitle)
-    {
-        try
-        {
-            await operation();
-
-            return true;
-        }
-        catch (Exception exception) when (exception
-            is ProfileNotFoundException
-            or ProfileAlreadyExistsException
-            or ProfileFormatException
-            or ArgumentException
-            or IOException
-            or UnauthorizedAccessException)
-        {
-            _logger.LogError(exception, "A profile operation failed.");
-            await _dialogs.ShowMessageAsync(failureTitle, exception.Message, MessageSeverity.Error);
-
-            return false;
-        }
     }
 }

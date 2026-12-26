@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Enigma.Backup.Desktop.Services;
@@ -18,7 +19,12 @@ namespace Enigma.Backup.Desktop.Services;
 /// </remarks>
 public interface IShellLauncher
 {
-    /// <summary>Shows a folder in the desktop's file manager.</summary>
-    /// <param name="path">The folder, which the caller has already made sure exists.</param>
-    Task OpenFolderAsync(string path);
+    /// <summary>Shows a folder in the desktop's file manager, making it first if it is not there.</summary>
+    /// <remarks>
+    /// A fresh install has none of the app's folders yet, and "show me where my files go" is a reasonable
+    /// thing to ask before there are any.
+    /// </remarks>
+    /// <param name="path">The folder.</param>
+    /// <param name="cancellationToken">Gives up before the desktop is asked; once it has been, the folder opens.</param>
+    Task OpenFolderAsync(string path, CancellationToken cancellationToken = default);
 }

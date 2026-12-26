@@ -139,7 +139,7 @@ public sealed class VerifyRestorePageViewModelTests
     }
 
     [Fact]
-    public async Task Verify_ChecksWithoutAPasswordFirst()
+    public async Task Verify_AsksForNothingWhenTheArchiveIsNotEncrypted()
     {
         Harness harness = new();
         harness.FilePicker.Archives.Enqueue("/backups/x.tar.zst");
@@ -148,15 +148,17 @@ public sealed class VerifyRestorePageViewModelTests
 
         Assert.Equal(1, harness.Verifications.Attempts);
         Assert.Null(harness.Verifications.LastPassword);
+        Assert.Empty(harness.Dialogs.PasswordRequests);
         Assert.True(harness.RunDialog.LastSummary?.IsSuccess);
     }
 
     [Fact]
-    public async Task Verify_AsksForThePasswordWhenOnlyHalfTheCheckCouldBeDone()
+    public async Task Verify_AsksForThePasswordFirstAndReadsTheArchiveOnce()
     {
         Harness harness = new();
         harness.FilePicker.Archives.Enqueue("/backups/x.tar.zst.enc");
         harness.Dialogs.Passwords.Enqueue("s3cret");
+        harness.Verifications.NeedsPassword = true;
 
         harness.Verifications.Behaviour = (archive, password, _, _) => Task.FromResult(password is null
             ? Results.Verification(archive, VerificationOutcome.PasswordRequired, "It is encrypted; the password is needed.", isEncrypted: true)
@@ -166,7 +168,7 @@ public sealed class VerifyRestorePageViewModelTests
 
         RunSummary summary = Assert.IsType<RunSummary>(harness.RunDialog.LastSummary);
 
-        Assert.Equal(2, harness.Verifications.Attempts);
+        Assert.Equal(1, harness.Verifications.Attempts);
         Assert.Equal("s3cret", harness.Verifications.LastPassword);
         Assert.True(summary.IsSuccess);
         Assert.Contains(summary.Details, detail => detail.Label == "Encrypted contents");
@@ -177,6 +179,7 @@ public sealed class VerifyRestorePageViewModelTests
     {
         Harness harness = new();
         harness.FilePicker.Archives.Enqueue("/backups/x.tar.zst.enc");
+        harness.Verifications.NeedsPassword = true;
 
         harness.Verifications.Behaviour = (archive, _, _, _) => Task.FromResult(
             Results.Verification(archive, VerificationOutcome.PasswordRequired, "It is encrypted; the password is needed.", isEncrypted: true));
@@ -186,6 +189,8 @@ public sealed class VerifyRestorePageViewModelTests
         RunSummary summary = Assert.IsType<RunSummary>(harness.RunDialog.LastSummary);
 
         Assert.Equal(1, harness.Verifications.Attempts);
+        Assert.Single(harness.Dialogs.PasswordRequests);
+        Assert.Null(harness.Verifications.LastPassword);
         Assert.True(summary.IsWarning);
         Assert.Equal("It is encrypted; the password is needed.", summary.Headline);
     }

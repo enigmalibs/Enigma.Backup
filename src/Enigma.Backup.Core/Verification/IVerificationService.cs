@@ -11,6 +11,22 @@ namespace Enigma.Backup.Core.Verification;
 /// </summary>
 public interface IVerificationService
 {
+    /// <summary>
+    /// Tells, from the first bytes of <paramref name="archivePath"/>, whether checking all of it takes a
+    /// password.
+    /// </summary>
+    /// <remarks>
+    /// Asked first, it saves a caller who can prompt from reading a large archive twice: once to hear that
+    /// a password is needed, and again with it. An encrypted archive with no usable checksum file answers
+    /// <see langword="false"/>, because there <see cref="VerifyAsync"/> stops before a password matters.
+    /// </remarks>
+    /// <param name="archivePath">The archive to look at.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns><see langword="true"/> when <see cref="VerifyAsync"/> would use a password.</returns>
+    /// <exception cref="FileNotFoundException">The archive does not exist.</exception>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
+    Task<bool> NeedsPasswordAsync(string archivePath, CancellationToken cancellationToken = default);
+
     /// <summary>Verifies <paramref name="archivePath"/>.</summary>
     /// <param name="archivePath">The archive to check.</param>
     /// <param name="password">

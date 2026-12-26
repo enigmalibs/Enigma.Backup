@@ -19,6 +19,10 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// a run always ends closable.
 /// </para>
 /// <para>
+/// It is also the one place a run leaves the UI thread: <c>RunAsync</c> is called on it, runs the operation
+/// on the thread pool, and comes back to it to show the outcome.
+/// </para>
+/// <para>
 /// Nothing here knows about Avalonia. A test drives it through a fake <see cref="IRunDialog"/> and reads
 /// what each run was shown.
 /// </para>
@@ -26,17 +30,21 @@ namespace Enigma.Backup.Desktop.ViewModels;
 public sealed class RunCoordinator : ObservableObject
 {
     private readonly IRunDialog _runDialog;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<RunCoordinator> _logger;
 
     /// <summary>Creates the coordinator.</summary>
     /// <param name="runDialog">Shows each run, its Cancel button and then its outcome.</param>
-    /// <param name="logger">Records what each run did, to the console and the debugger.</param>
-    public RunCoordinator(IRunDialog runDialog, ILogger<RunCoordinator> logger)
+    /// <param name="dispatcher">The UI thread each run's progress is shown on.</param>
+    /// <param name="logger">Records what each run did.</param>
+    public RunCoordinator(IRunDialog runDialog, IUiDispatcher dispatcher, ILogger<RunCoordinator> logger)
     {
         ArgumentNullException.ThrowIfNull(runDialog);
+        ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(logger);
 
         _runDialog = runDialog;
+        _dispatcher = dispatcher;
         _logger = logger;
     }
 
@@ -56,7 +64,8 @@ public sealed class RunCoordinator : ObservableObject
     /// <param name="title">The same thing as the run dialog's heading — "Backing up", "Restoring", …</param>
     /// <param name="discardsOutput">Whether cancelling it also deletes a partial output file.</param>
     /// <param name="operation">
-    /// The operation, handed the run its progress is reported on, which returns the summary of what it did.
+    /// The operation, which returns the summary of what it did. It runs on a thread-pool thread, and shows
+    /// its progress through the <see cref="RunContext"/> it is handed.
     /// </param>
     /// <returns>
     /// What the run left behind, or <see langword="null"/> when it did not start because another one was
@@ -66,7 +75,7 @@ public sealed class RunCoordinator : ObservableObject
         string what,
         string title,
         bool discardsOutput,
-        Func<RunViewModel, CancellationToken, Task<RunSummary>> operation)
+        Func<RunContext, CancellationToken, Task<RunSummary>> operation)
     {
         ArgumentNullException.ThrowIfNull(what);
         ArgumentNullException.ThrowIfNull(title);
@@ -82,35 +91,39 @@ public sealed class RunCoordinator : ObservableObject
         // The run can only be cancelled while it is going, and it stops going in the finally below —
         // before this source is disposed at the end of the method.
         RunViewModel run = new(title, cancellation.Cancel);
+        RunContext context = new(run, _dispatcher);
         RunSummary? summary = null;
 
         IsBusy = true;
 
         try
         {
-            await _runDialog.ShowAsync(run);
+            await _runDialog.ShowAsync(run, cancellation.Token);
 
             run.Report($"Starting the {what}…", currentItem: null, percent: 0, isIndeterminate: true);
             _logger.LogInformation("Starting the {Operation}.", what);
 
-            summary = await operation(run, cancellation.Token);
+            // Off the UI thread from its first step: a scan enumerates the file system synchronously, and
+            // on this thread it would hold back the dialog, its progress and its Cancel button until it
+            // was done. What the operation shows or asks comes back through the dispatcher.
+            summary = await Task.Run(() => operation(context, cancellation.Token), cancellation.Token);
             _logger.LogInformation("The {Operation} finished: {Headline}", what, summary.Headline);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
         {
-            summary = RunSummary.Cancelled(what, discardsOutput);
+            summary = RunSummary.Cancelled(what, discardsOutput, exception.LeftoverFile);
             _logger.LogInformation("The {Operation} was cancelled.", what);
         }
         catch (BackupAbortedException exception)
         {
             // The failure that was aborted on, not the wrapper's own "the run was aborted:" prefix.
-            summary = RunSummary.Aborted(exception.Error?.Message ?? exception.Message);
+            summary = RunSummary.Aborted(exception.Error?.Message ?? exception.Message, exception.LeftoverFile);
             _logger.LogWarning(exception, "The {Operation} was stopped by an Abort answer.", what);
         }
         catch (Exception exception)
         {
             // A run must not take the window down with it: whatever went wrong becomes the summary.
-            summary = RunSummary.Failed(what, exception.Message);
+            summary = RunSummary.Failed(what, exception.UserMessage, exception.LeftoverFile);
             _logger.LogError(exception, "The {Operation} failed.", what);
         }
         finally

@@ -1,9 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ei="https://github.com/josueclement/Enigma.Icons"
         xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
         xmlns:contentDialog="using:Enigma.Avalonia.Desktop.Controls.ContentDialog"
-        xmlns:editors="using:Enigma.Avalonia.Desktop.Controls.Editors"
         xmlns:nav="using:Enigma.Avalonia.Desktop.Controls.Navigation"
         xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
         x:Class="Enigma.Backup.Desktop.Views.MainWindow"
@@ -37,6 +35,7 @@
     </ControlTheme>
   </Window.Resources>
 
+  <!-- What only this window uses. The looks every window shares are in Styles/Shared.axaml. -->
   <Window.Styles>
     <!-- A page's column: its header, its cards and its action bar's contents. Cards read badly stretched
          across a wide window, so the column has a ceiling; an element held below the width it is given
@@ -46,41 +45,6 @@
       <Setter Property="MaxWidth" Value="900" />
     </Style>
 
-    <!-- The page header, as Enigma.Launchpad's: an icon tile, the page's name and one sentence. -->
-    <Style Selector="Grid.pageHeader">
-      <Setter Property="Margin" Value="24,20,24,16" />
-    </Style>
-    <Style Selector="Border.pageIcon">
-      <Setter Property="Width" Value="44" />
-      <Setter Property="Height" Value="44" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Background" Value="{DynamicResource EnigmaSurfaceBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource EnigmaBorderSubtleBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-    </Style>
-    <Style Selector="Border.pageIcon > PathIcon">
-      <Setter Property="Width" Value="22" />
-      <Setter Property="Height" Value="22" />
-      <Setter Property="HorizontalAlignment" Value="Center" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Foreground" Value="{DynamicResource EnigmaAccentBrush}" />
-    </Style>
-    <Style Selector="StackPanel.pageHeading">
-      <Setter Property="Spacing" Value="2" />
-      <Setter Property="Margin" Value="14,0,0,0" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="TextBlock.pageTitle">
-      <Setter Property="FontSize" Value="24" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundBrush}" />
-    </Style>
-    <Style Selector="TextBlock.pageDescription">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-      <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundSecondaryBrush}" />
-    </Style>
     <!-- The strip at the foot of a page that holds the page's one action, always in view. -->
     <Style Selector="Border.actionBar">
       <Setter Property="Background" Value="{DynamicResource EnigmaSurfaceBrush}" />
@@ -97,29 +61,6 @@
       <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundBrush}" />
     </Style>
 
-    <Style Selector="TextBlock.section">
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundSecondaryBrush}" />
-    </Style>
-
-    <!-- A glyph beside a label, in a button or above a section. PathIcon, not a bare Path, so the glyph
-         takes the Foreground it inherits — the accent button's white, a hover state's, the theme's —
-         because the markup extension supplies the geometry and never the brush. -->
-    <Style Selector="StackPanel.glyphrow">
-      <Setter Property="Orientation" Value="Horizontal" />
-      <Setter Property="Spacing" Value="6" />
-    </Style>
-    <Style Selector="StackPanel.glyphrow > PathIcon">
-      <Setter Property="Width" Value="15" />
-      <Setter Property="Height" Value="15" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="StackPanel.glyphrow > TextBlock">
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-
     <!-- Rows of actions wrap rather than overflow: a button pushed past the edge at the window's minimum
          width is a button nobody can press. -->
     <Style Selector="WrapPanel.actions > Button">
@@ -132,12 +73,6 @@
       <Setter Property="BorderBrush" Value="{DynamicResource EnigmaBorderSubtleBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="4" />
-    </Style>
-
-    <!-- The button inside an editor's action slot: small enough to sit within the border. -->
-    <Style Selector=":is(editors|BaseEditor) Button.inline">
-      <Setter Property="Padding" Value="8,3" />
-      <Setter Property="FontSize" Value="12" />
     </Style>
   </Window.Styles>
 

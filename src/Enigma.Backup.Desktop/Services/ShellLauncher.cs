@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
@@ -49,11 +50,18 @@ public sealed class ShellLauncher : IShellLauncher
     }
 
     /// <inheritdoc />
-    public Task OpenFolderAsync(string path)
+    public Task OpenFolderAsync(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return LaunchAsync(launcher => launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path)), path);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
+
+        // Made inside the launch, so that a folder that cannot be made ends in the same log line as one
+        // the desktop will not open.
+        return LaunchAsync(launcher => launcher.LaunchDirectoryInfoAsync(Directory.CreateDirectory(path)), path);
     }
 
     /// <summary>Runs one launch and turns everything that can go wrong into a log line.</summary>
@@ -71,7 +79,7 @@ public sealed class ShellLauncher : IShellLauncher
 
         try
         {
-            if (!await launch(topLevel.Launcher).ConfigureAwait(true))
+            if (!await launch(topLevel.Launcher))
             {
                 _logger.LogWarning("The desktop declined to open {Subject}.", subject);
             }

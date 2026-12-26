@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Microsoft.Extensions.FileSystemGlobbing;
 
 namespace Enigma.Backup.Core.Scanning;
 
@@ -18,9 +17,9 @@ internal sealed class GlobExcluder
 
     private static readonly GlobExcluder EmptyExcluder = new(null);
 
-    private readonly Matcher? _matcher;
+    private readonly GlobMatcher? _matcher;
 
-    private GlobExcluder(Matcher? matcher) => _matcher = matcher;
+    private GlobExcluder(GlobMatcher? matcher) => _matcher = matcher;
 
     /// <summary>Builds an excluder from a profile's patterns.</summary>
     /// <param name="globs">The patterns; blank entries are ignored, <c>\</c> is accepted for <c>/</c>.</param>
@@ -32,8 +31,7 @@ internal sealed class GlobExcluder
             return EmptyExcluder;
         }
 
-        Matcher matcher = new(PathUtilities.Comparison);
-        bool any = false;
+        List<string> patterns = [];
 
         foreach (string glob in globs)
         {
@@ -43,19 +41,18 @@ internal sealed class GlobExcluder
             }
 
             string pattern = glob.Trim().Replace('\\', '/');
-            matcher.AddInclude(pattern);
-            any = true;
+            patterns.Add(pattern);
 
             if (pattern.Length > RecursiveSuffix.Length && pattern.EndsWith(RecursiveSuffix, StringComparison.Ordinal))
             {
-                matcher.AddInclude(pattern[..^RecursiveSuffix.Length]);
+                patterns.Add(pattern[..^RecursiveSuffix.Length]);
             }
         }
 
-        return any ? new GlobExcluder(matcher) : EmptyExcluder;
+        return patterns.Count > 0 ? new GlobExcluder(new GlobMatcher(patterns, PathUtilities.Comparison)) : EmptyExcluder;
     }
 
     /// <summary>Tells whether an entry is excluded.</summary>
     /// <param name="relativePath">The entry's path relative to its input root, with <c>/</c> separators.</param>
-    public bool IsExcluded(string relativePath) => _matcher is not null && _matcher.Match(relativePath).HasMatches;
+    public bool IsExcluded(string relativePath) => _matcher is not null && _matcher.IsMatch(relativePath);
 }

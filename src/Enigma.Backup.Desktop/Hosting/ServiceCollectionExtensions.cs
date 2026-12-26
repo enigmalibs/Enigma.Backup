@@ -65,6 +65,12 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton<RunCoordinator>();
             services.TryAddSingleton<ProfileCatalog>();
 
+            // An editor is one page's working copy, never shared: the Backup page holds two and the
+            // Profiles page one. So the container hands out the way to make one, not an editor — a page
+            // says "a new one" itself, instead of relying on how the editor happens to be registered.
+            services.TryAddSingleton<Func<ProfileEditorViewModel>>(static provider =>
+                () => ActivatorUtilities.CreateInstance<ProfileEditorViewModel>(provider));
+
             // The pages' view models live as long as the app: the window only hides a page it is not
             // showing, and a page has to come back as it was left.
             services.TryAddSingleton<BackupPageViewModel>();
@@ -72,11 +78,9 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton<ProfilesPageViewModel>();
             services.TryAddSingleton<SettingsPageViewModel>();
 
-            // Transient: the window, its view model and an editor are cheap and per-consumer (see
-            // dotnet-di-design) — the Backup page's one-off editor and the Profiles page's are two.
-            services.AddTransient<ProfileEditorViewModel>();
-            services.AddTransient<MainWindowViewModel>();
-            services.AddTransient<MainWindow>();
+            // The shell: one window and one view model for the app's lifetime.
+            services.TryAddSingleton<MainWindowViewModel>();
+            services.TryAddSingleton<MainWindow>();
 
             return services;
         }

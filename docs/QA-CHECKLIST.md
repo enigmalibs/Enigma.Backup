@@ -50,6 +50,10 @@ beside the executable (§1).
 **Since 1.5.0 the icon fills its frame**: the same tile-less page and zip, a third larger. §1.1, §1.4,
 8.13 and 11.2–11.3 should show the larger drawing, and the Linux launcher entry too.
 
+**Since 1.7.0 a run works away from the window**, so the window answers throughout (4.12). A restore writes
+each file under a temporary name and swaps it in when it is complete (5.7), checking an encrypted archive
+asks for the password before reading it (6.2), and the app keeps a log (8.16).
+
 ## 1. The artifact itself
 
 | # | Check | L | W |
@@ -112,6 +116,7 @@ beside the executable (§1).
 | 4.9 | The outcome's title and icon say how it went: **Done** with a green check for a clean run | ☐ | ☐ |
 | 4.10 | The outcome lists the counts, the duration and the output path, labels aligned in one column | ☐ | ☐ |
 | 4.11 | Pointing the output folder *inside* an input folder still works (it excludes itself) | ☐ | ☐ |
+| 4.12 | On a folder of tens of thousands of small files, the run dialog appears at once, its bar moves, and `Cancel` answers at once — during the scan and during the archiving alike | ☐ | ☐ |
 
 ## 5. Restore
 
@@ -123,13 +128,14 @@ beside the executable (§1).
 | 5.4 | Restoring twice over the same destination raises Skip / Overwrite / Abort **above the run dialog**, and it is clickable | ☐ | ☐ |
 | 5.5 | *Apply to all* on that dialog stops it reappearing for the remaining files | ☐ | ☐ |
 | 5.6 | The run dialog says `Restoring` (not `Backing up`) and its `Cancel` stops the restore | ☐ | ☐ |
+| 5.7 | Restoring a large file over an existing one with **Overwrite**, and pressing `Cancel` part-way, leaves the existing file as it was, and no `.….restoring` file beside it | ☐ | ☐ |
 
 ## 6. Verify
 
 | # | Check | L | W |
 |---|-------|---|---|
 | 6.1 | Verifying a fresh archive succeeds — **Done**, green | ☐ | ☐ |
-| 6.2 | Verifying the encrypted archive prompts in-window for the password and authenticates every block | ☐ | ☐ |
+| 6.2 | Verifying the encrypted archive prompts in-window for the password **before** it starts reading, and authenticates every block; dismissing the prompt still compares the checksum, and the outcome says what was left out | ☐ | ☐ |
 | 6.3 | Flipping one byte in the archive makes verify fail — **Something went wrong**, red, with the reason in the outcome | ☐ | ☐ |
 | 6.4 | Editing the `.sha256` sidecar makes verify fail | ☐ | ☐ |
 | 6.5 | The run dialog says `Checking the archive`, and each run opens a dialog of its own — nothing of the previous run is left on screen | ☐ | ☐ |
@@ -171,9 +177,10 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.10 | A **Storage** card names the config folder and carries an **Open folder** button | ☐ | ☐ |
 | 8.11 | `Open folder` shows that folder in the desktop's file manager, with `settings.json` and `profiles/` in it | ☐ | ☐ |
 | 8.12 | On a fresh config — nothing written yet — `Open folder` **creates** the folder and opens it rather than reporting an error | ☐ | ☐ |
-| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.6.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.6.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
+| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.7.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.7.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
 | 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
+| 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
 
 ## 9. Pattern inputs
 
@@ -226,6 +233,38 @@ machine that has the **.NET 10 runtime** (the MSI is the framework-dependent pub
 | 11.3 | *Apps & features* lists **Enigma Backup**, version `X.Y.Z`, publisher `Josué Clément`, with the app icon | — | ☐ |
 | 11.4 | Installing a later MSI over an earlier one replaces it: *Apps & features* lists one **Enigma Backup**, at the new version | — | ☐ |
 | 11.5 | Uninstalling removes the folder and both shortcuts, and leaves `%APPDATA%\Enigma.Backup` (profiles and preferences) as it was | — | ☐ |
+
+---
+
+## What was verified for 1.7.0
+
+**Against the Linux x64 zip** (`Enigma.Backup-1.7.0-linux-x64.zip`, built here with `./publish.sh` and
+extracted to a scratch folder), on a KDE Wayland desktop. The app was driven through the **accessibility
+tree** (AT-SPI): its buttons were pressed and its texts read. It had a config folder of its own and
+throwaway data. The Windows zip was built and inspected, not run.
+
+| # | Check | Result |
+|---|-------|--------|
+| 1.1 | Each zip extracts to exactly two files, the executable and `app.ico` | Pass — `Enigma.Backup.Desktop` and `Enigma.Backup.Desktop.exe`, with `app.ico` (11,382 bytes, identical to the asset) in both |
+| 1.2 | The Linux binary has its executable bit | Pass |
+| 1.3 | It launches without a .NET runtime | Pass on Linux, **with the machine's only .NET folder hidden from the app**; a machine that never had one is still the maintainer's check |
+| 1.4 | The window's title is `Enigma Backup` | Pass by automation |
+| 1.5, 1.6 | Closing the window, and `kill -TERM`, end the process | Pass — nothing left running |
+| 1.7 | The Windows exe's *Details* | Pass by its resources: `Enigma Backup`, 1.7.0. Task Manager was not seen |
+| 3.12 | Backup opens on **A profile**, with its summary | Pass by automation |
+| 4.1, 4.5, 4.6 | A Zstandard backup and its checksum file; the exclude; the empty folder | Pass — `sha256sum -c` agrees, and `tar --zstd` unpacks the same files, without `build/` and with `empty/` |
+| 4.8–4.10 | The outcome and its `Close` | Pass by automation |
+| 4.12, 7.6 | `Cancel` during a backup of 60,000 files | Pass — the cancelled outcome was up in 0.09 s, and no archive was left |
+| 8.13 | About shows `Enigma Backup`, `Version 1.7.0`, a `Build` line and the copyright | Pass by automation. Not seen by eye |
+| 8.16 | The log says when a backup started and how it finished | Pass — a finished run and a cancelled one |
+
+**What was *not* exercised.**
+- The **Windows x64 zip** beyond its contents, and with it every **W** column; §11 (the MSI, which only
+  Windows can build).
+- Everything that goes through a file picker or a password: 5.x, 6.x and 4.3–4.4 by hand. The automated suite
+  covers them (725 tests, with an end-to-end one that drives the real pipeline).
+- **Known:** closing the window during a backup leaves the unfinished archive, without its checksum file.
+  Seen here, and in the release notes.
 
 ---
 

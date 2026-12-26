@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.ViewModels;
@@ -17,7 +18,7 @@ internal sealed class FakeRunDialog : IRunDialog
     /// <summary>What the last run left behind, or <see langword="null"/> when none ran or it has not finished.</summary>
     public RunSummary? LastSummary => Last?.Summary;
 
-    public Task ShowAsync(RunViewModel run)
+    public Task ShowAsync(RunViewModel run, CancellationToken cancellationToken = default)
     {
         Runs.Add(run);
 

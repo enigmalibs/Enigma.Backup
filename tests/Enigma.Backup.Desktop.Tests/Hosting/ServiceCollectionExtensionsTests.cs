@@ -1,10 +1,10 @@
 using System;
-using System.Linq;
 using Enigma.Avalonia.Desktop.Services;
 using Enigma.Backup.Core.Hosting;
 using Enigma.Backup.Desktop.Hosting;
 using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.Settings;
+using Enigma.Backup.Desktop.Tests.TestSupport;
 using Enigma.Backup.Desktop.ViewModels;
 using Enigma.Backup.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +35,7 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.NotNull(viewModel.ProfilesPage.Editor);
         Assert.NotSame(viewModel.BackupPage.Single, viewModel.ProfilesPage.Editor);
         Assert.NotSame(viewModel.BackupPage.Single, viewModel.BackupPage.FromProfile);
+        Assert.NotSame(viewModel.BackupPage.FromProfile, viewModel.ProfilesPage.Editor);
         Assert.NotNull(viewModel.VerifyRestorePage);
         Assert.NotNull(viewModel.SettingsPage);
         Assert.Equal(AppPage.Backup, viewModel.CurrentPage);
@@ -196,20 +197,36 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.Same(TimeProvider.System, provider.GetRequiredService<TimeProvider>());
     }
 
+    /// <remarks>
+    /// The window is checked by its registration, because creating one needs a running Avalonia.
+    /// </remarks>
     [Fact]
-    public void ViewsAndViewModelsArePerConsumer()
+    public void TheShellIsOneWindowWithOneViewModel()
     {
         ServiceCollection services = [];
         services.AddEnigmaBackupDesktop();
 
-        Assert.All(
-            services.Where(descriptor =>
-                descriptor.ServiceType == typeof(MainWindow)
-                || descriptor.ServiceType == typeof(MainWindowViewModel)
-                || descriptor.ServiceType == typeof(ProfileEditorViewModel)),
-            descriptor => Assert.Equal(ServiceLifetime.Transient, descriptor.Lifetime));
+        using ServiceProvider provider = Build();
 
-        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(MainWindow));
+        Assert.Equal(
+            ServiceLifetime.Singleton,
+            Assert.Single(services, static descriptor => descriptor.ServiceType == typeof(MainWindow)).Lifetime);
+        Assert.Same(provider.GetRequiredService<MainWindowViewModel>(), provider.GetRequiredService<MainWindowViewModel>());
+    }
+
+    /// <remarks>
+    /// An editor is a page's own working copy. Two pages holding the same one would write each other's
+    /// edits, so the container only offers a way to make one, and offers no editor to share.
+    /// </remarks>
+    [Fact]
+    public void EveryEditorIsANewOne()
+    {
+        using ServiceProvider provider = Build();
+
+        Func<ProfileEditorViewModel> createEditor = provider.GetRequiredService<Func<ProfileEditorViewModel>>();
+
+        Assert.NotSame(createEditor(), createEditor());
+        Assert.Null(provider.GetService<ProfileEditorViewModel>());
     }
 
     [Fact]
@@ -229,7 +246,9 @@ public sealed class ServiceCollectionExtensionsTests
     {
         ServiceCollection services = [];
 
+        // What the host brings by itself.
         services.AddLogging();
+        services.AddSingleton<IHostApplicationLifetime>(new FakeAppLifetime());
         services.AddEnigmaBackupCore();
         services.AddEnigmaBackupDesktop();
 

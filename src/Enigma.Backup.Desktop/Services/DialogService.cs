@@ -13,6 +13,7 @@ using Enigma.Backup.Core.Restoring;
 using Enigma.Backup.Desktop.ViewModels;
 using Enigma.Backup.Desktop.Views;
 using Enigma.Icons.Phosphor;
+using Microsoft.Extensions.Logging;
 
 namespace Enigma.Backup.Desktop.Services;
 
@@ -32,9 +33,9 @@ namespace Enigma.Backup.Desktop.Services;
 /// </para>
 /// <para>
 /// There is one host for the whole app, and showing a dialog on it replaces whatever it held. So the
-/// dialogs take turns: one asked for while another is open waits for it to close. Nothing in the
-/// workflow asks two questions at once; the safety net's dialog is what can arrive in the middle of
-/// one, and it must wait rather than take the question's place.
+/// dialogs take turns (<see cref="DialogTurns"/>): one asked for while another is open waits for it to
+/// close. Nothing in the workflow asks two questions at once; the safety net's dialog is what can arrive
+/// in the middle of one, and it must wait rather than take the question's place.
 /// </para>
 /// <para>
 /// This is one of the two places allowed to name the control library's services — the view models
@@ -43,12 +44,11 @@ namespace Enigma.Backup.Desktop.Services;
 /// </remarks>
 public sealed class DialogService : IDialogService
 {
-    /// <summary>The host's turn: held from the moment a dialog is raised until it has closed.</summary>
-    private readonly SemaphoreSlim _turn = new(1, 1);
-
+    private readonly DialogTurns _turns = new();
     private readonly IContentDialogService _dialogs;
     private readonly IUiDispatcher _dispatcher;
     private readonly IFilePicker _filePicker;
+    private readonly ILogger<DialogService> _logger;
 
     /// <summary>Creates a dialog service.</summary>
     /// <param name="dialogs">The library's dialog host, registered by <see cref="App"/> at startup.</param>
@@ -57,15 +57,18 @@ public sealed class DialogService : IDialogService
     /// The folder picker the pattern prompt puts behind its Choose button — held here because this is
     /// where each dialog's view model is built.
     /// </param>
-    public DialogService(IContentDialogService dialogs, IUiDispatcher dispatcher, IFilePicker filePicker)
+    /// <param name="logger">Records what a dialog could not do.</param>
+    public DialogService(IContentDialogService dialogs, IUiDispatcher dispatcher, IFilePicker filePicker, ILogger<DialogService> logger)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(filePicker);
+        ArgumentNullException.ThrowIfNull(logger);
 
         _dialogs = dialogs;
         _dispatcher = dispatcher;
         _filePicker = filePicker;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -215,7 +218,7 @@ public sealed class DialogService : IDialogService
 
         await ShowAsync(
             new UnhandledErrorDialogViewModel(errors),
-            static viewModel => new UnhandledErrorDialog(viewModel),
+            viewModel => new UnhandledErrorDialog(viewModel, _logger),
             static (_, dialog, _) =>
             {
                 dialog.Title = "Something went wrong";
@@ -302,35 +305,12 @@ public sealed class DialogService : IDialogService
         CancellationToken cancellationToken,
         Func<TViewModel, bool>? isPrimaryEnabled = null)
         where TViewModel : DialogViewModel =>
-        _dispatcher.InvokeAsync(async () =>
-        {
-            // A run that has already been stopped does not get to ask: the view model's own default
-            // stands in, which for every decision dialog is the cautious answer.
-            if (cancellationToken.IsCancellationRequested)
-            {
-                return readResult(viewModel);
-            }
-
-            // Wait for the host: a dialog already open keeps it until it closes. A run stopped while its
-            // question waits here gets the same answer as one stopped before asking.
-            try
-            {
-                await _turn.WaitAsync(cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return readResult(viewModel);
-            }
-
-            try
-            {
-                return await ShowOnHostAsync(viewModel, createContent, configure, readResult, cancellationToken, isPrimaryEnabled);
-            }
-            finally
-            {
-                _turn.Release();
-            }
-        });
+        // A run stopped before its question could be asked gets the view model's own default, which for
+        // every decision dialog is the cautious answer.
+        _dispatcher.InvokeAsync(() => _turns.TakeAsync(
+            () => ShowOnHostAsync(viewModel, createContent, configure, readResult, cancellationToken, isPrimaryEnabled),
+            () => readResult(viewModel),
+            cancellationToken));
 
     /// <summary>Raises one dialog on the host, which the caller holds the turn for, and reads its answer back.</summary>
     /// <typeparam name="TViewModel">The dialog's view model.</typeparam>
@@ -360,7 +340,7 @@ public sealed class DialogService : IDialogService
         {
             if (!closingItself && !closed)
             {
-                _ = _dialogs.HideAsync();
+                _dialogs.HideAsync().ReportFault();
             }
         }
 
@@ -389,7 +369,7 @@ public sealed class DialogService : IDialogService
             {
                 if (!closed)
                 {
-                    _ = _dialogs.HideAsync();
+                    _dialogs.HideAsync().ReportFault();
                 }
             }));
 

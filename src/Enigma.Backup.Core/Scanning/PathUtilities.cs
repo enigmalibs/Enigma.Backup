@@ -7,7 +7,11 @@ namespace Enigma.Backup.Core.Scanning;
 /// Path arithmetic the scan needs: comparing paths the way the running file system does, deciding
 /// containment, and deriving an archive-safe top-level name from an input path.
 /// </summary>
-internal static class PathUtilities
+/// <remarks>
+/// Public for <see cref="Comparison"/> alone: a caller that lists inputs has to agree with the scan on
+/// which of them are the same one. The rest is the scan's own.
+/// </remarks>
+public static class PathUtilities
 {
     private static readonly char[] Separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
 
@@ -21,7 +25,7 @@ internal static class PathUtilities
     /// <summary>Tells whether two normalized paths point at the same place.</summary>
     /// <param name="left">The first path.</param>
     /// <param name="right">The second path.</param>
-    public static bool AreEqual(string left, string right) => string.Equals(left, right, Comparison);
+    internal static bool AreEqual(string left, string right) => string.Equals(left, right, Comparison);
 
     /// <summary>
     /// Tells whether <paramref name="path"/> is <paramref name="parent"/> itself or lies inside it.
@@ -29,7 +33,7 @@ internal static class PathUtilities
     /// </summary>
     /// <param name="path">The candidate descendant.</param>
     /// <param name="parent">The candidate ancestor.</param>
-    public static bool IsSameOrUnder(string path, string parent)
+    internal static bool IsSameOrUnder(string path, string parent)
     {
         if (AreEqual(path, parent))
         {
@@ -54,7 +58,7 @@ internal static class PathUtilities
     /// <param name="path">The path to canonicalize.</param>
     /// <param name="normalized">The canonical path, or <paramref name="path"/> unchanged on failure.</param>
     /// <returns><see langword="true"/> when the path could be canonicalized.</returns>
-    public static bool TryNormalize(string path, out string normalized)
+    internal static bool TryNormalize(string path, out string normalized)
     {
         try
         {
@@ -75,7 +79,7 @@ internal static class PathUtilities
     /// <param name="path">The normalized input path.</param>
     /// <param name="sanitized">Whether characters had to be replaced to make the name portable.</param>
     /// <returns>A name usable as a top-level archive entry.</returns>
-    public static string DeriveRootName(string path, out bool sanitized)
+    internal static string DeriveRootName(string path, out bool sanitized)
     {
         string name = Path.GetFileName(path);
 

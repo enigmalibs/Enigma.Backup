@@ -1,5 +1,5 @@
 using System;
-using System.ComponentModel;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Avalonia.Desktop.Controls.ContentDialog;
 using Enigma.Backup.Desktop.ViewModels;
@@ -20,9 +20,9 @@ namespace Enigma.Backup.Desktop.Services;
 /// The library's dialog closes itself on any footer button, on Escape and on a click on its scrim, and
 /// offers no way to refuse. While the run is going none of those may end it — a stray click must not
 /// abandon a long backup's progress, and only Cancel may stop it — so a close that arrives while the run
-/// is still going is undone at once: the dialog is reopened in the same call that closed it, before
-/// anything is drawn. Cancel's own close is undone the same way; the dialog stays up to show the run
-/// stopping, and then how it ended.
+/// is still going (<see cref="ShownRun"/> decides) is undone at once: the dialog is reopened in the same
+/// call that closed it, before anything is drawn. Cancel's own close is undone the same way; the dialog
+/// stays up to show the run stopping, and then how it ended.
 /// </para>
 /// <para>
 /// Every call arrives on the UI thread already: a run is started by a command, and the core's progress
@@ -31,8 +31,22 @@ namespace Enigma.Backup.Desktop.Services;
 /// </remarks>
 public sealed class RunDialog : IRunDialog
 {
+    private readonly ShownRun _shown;
     private ContentDialog? _host;
-    private RunViewModel? _run;
+
+    /// <summary>Creates a run dialog, which needs a host before it can show anything.</summary>
+    public RunDialog()
+    {
+        _shown = new ShownRun(
+            run =>
+            {
+                if (_host is ContentDialog host)
+                {
+                    Configure(host, run);
+                }
+            },
+            () => _host?.HideAsync().ReportFault());
+    }
 
     /// <summary>
     /// Hands the dialog the control it draws on. <see cref="App"/> calls this once, before the window
@@ -53,21 +67,20 @@ public sealed class RunDialog : IRunDialog
     }
 
     /// <inheritdoc />
-    public Task ShowAsync(RunViewModel run)
+    public Task ShowAsync(RunViewModel run, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(run);
 
         ContentDialog host = _host
             ?? throw new InvalidOperationException("The run dialog has no host. Call SetHost first.");
 
-        Release();
-
-        _run = run;
-        run.PropertyChanged += OnRunChanged;
-        run.CloseRequested += OnCloseRequested;
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
 
         host.Content = new RunView(run);
-        Configure(host, run);
+        _shown.Show(run);
         host.IsOpen = true;
 
         return Task.CompletedTask;
@@ -109,52 +122,20 @@ public sealed class RunDialog : IRunDialog
         host.DefaultButton = DefaultButton.Close;
     }
 
-    private void OnRunChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (_host is ContentDialog host && ReferenceEquals(sender, _run) && _run is RunViewModel run
-            && e.PropertyName is nameof(RunViewModel.IsRunning) or nameof(RunViewModel.IsCancelling) or nameof(RunViewModel.DialogTitle))
-        {
-            Configure(host, run);
-        }
-    }
-
-    /// <summary>Enter, once the run is over: the content asks, and the host closes.</summary>
-    private void OnCloseRequested(object? sender, EventArgs e)
-    {
-        if (_host is ContentDialog host && ReferenceEquals(sender, _run) && _run is { IsRunning: false })
-        {
-            _ = host.HideAsync();
-        }
-    }
-
     private void OnClosed(object? sender, DialogResult result)
     {
-        if (_run is not RunViewModel run || sender is not ContentDialog host)
+        if (sender is not ContentDialog host)
         {
             return;
         }
 
-        if (run.IsRunning)
+        if (_shown.MustReopen())
         {
-            // Escape, the scrim, or Cancel's own close: none of them ends a run that is still going.
             host.IsOpen = true;
 
             return;
         }
 
-        Release();
         host.Content = null;
-    }
-
-    /// <summary>Stops following the run the dialog showed, if any.</summary>
-    private void Release()
-    {
-        if (_run is RunViewModel run)
-        {
-            run.PropertyChanged -= OnRunChanged;
-            run.CloseRequested -= OnCloseRequested;
-        }
-
-        _run = null;
     }
 }

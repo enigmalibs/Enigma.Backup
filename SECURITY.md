@@ -14,7 +14,8 @@ newest release.
 
 | Version | Supported          |
 |---------|--------------------|
-| 1.6.x   | :white_check_mark: |
+| 1.7.x   | :white_check_mark: |
+| 1.6.x   | :x:                |
 | 1.5.x   | :x:                |
 | 1.4.x   | :x:                |
 | 1.3.x   | :x:                |
@@ -57,6 +58,11 @@ Because the cryptography is provided by [Enigma.Core](https://www.nuget.org/pack
 which in turn builds on BouncyCastle, an issue rooted in the AES-256-GCM or Argon2id primitives
 themselves should also be reported upstream to those projects. How Enigma.Backup *uses* them — the
 container framing, the nonce and AAD construction, the KDF parameters — is in scope here.
+
+**What an encrypted archive may ask for is bounded.** Its header says how the key is derived, and an
+archive can come from someone else, so a header asking for more than 1 GiB of memory, 64 passes, 16 lanes
+or 64 MiB chunks is refused before anything is computed. Within those limits the derivation can still take
+a while, and Cancel leaves it at once. Every release has written 64 MiB, 3 passes, 4 lanes and 1 MiB.
 
 **A `.zip` archive is never encrypted, and the app refuses to pretend otherwise.** Zip exists as a
 format that opens anywhere, which is incompatible with the protection this app offers: choosing it

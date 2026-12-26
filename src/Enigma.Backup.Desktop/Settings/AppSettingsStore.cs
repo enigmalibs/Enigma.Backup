@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Enigma.Backup.Core;
 using Microsoft.Extensions.Logging;
 
 namespace Enigma.Backup.Desktop.Settings;
@@ -69,10 +70,16 @@ public sealed class AppSettingsStore : IAppSettingsStore
     }
 
     /// <summary>
+    /// The per-user folder everything the app keeps is in: <c>%APPDATA%\Enigma.Backup</c> on Windows,
+    /// <c>~/.config/Enigma.Backup</c> on Linux.
+    /// </summary>
+    public static string DefaultDirectory { get; } = ResolveDefaultDirectory();
+
+    /// <summary>
     /// The per-user settings file: <c>%APPDATA%\Enigma.Backup\settings.json</c> on Windows,
     /// <c>~/.config/Enigma.Backup/settings.json</c> on Linux.
     /// </summary>
-    public static string DefaultPath { get; } = ResolveDefaultPath();
+    public static string DefaultPath { get; } = Path.Combine(DefaultDirectory, "settings.json");
 
     /// <inheritdoc />
     public string FilePath { get; }
@@ -90,6 +97,13 @@ public sealed class AppSettingsStore : IAppSettingsStore
 
         try
         {
+            if (new FileInfo(FilePath).IsTooLargeToReadWhole)
+            {
+                _logger.LogWarning("The settings file {Path} is too large to be one; the defaults apply.", FilePath);
+
+                return new AppSettings();
+            }
+
             return Parse(File.ReadAllText(FilePath));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -130,7 +144,7 @@ public sealed class AppSettingsStore : IAppSettingsStore
         }
     }
 
-    private static string ResolveDefaultPath()
+    private static string ResolveDefaultDirectory()
     {
         // ApplicationData is %APPDATA% on Windows and $XDG_CONFIG_HOME (or ~/.config) on Linux — the
         // same root ProfileStore resolves, which is what puts settings.json beside profiles/.
@@ -140,7 +154,7 @@ public sealed class AppSettingsStore : IAppSettingsStore
             configurationRoot = Path.Combine(AppContext.BaseDirectory, "config");
         }
 
-        return Path.Combine(configurationRoot, "Enigma.Backup", "settings.json");
+        return Path.Combine(configurationRoot, "Enigma.Backup");
     }
 
     private static void TryDelete(string path)

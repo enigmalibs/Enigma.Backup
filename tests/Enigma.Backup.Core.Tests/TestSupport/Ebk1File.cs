@@ -26,6 +26,12 @@ public static class Ebk1File
     /// <summary>Offset of the Argon2id memory cost, in kibibytes.</summary>
     public const int MemoryKiBOffset = 6;
 
+    /// <summary>Offset of the number of Argon2id passes.</summary>
+    public const int IterationsOffset = 10;
+
+    /// <summary>Offset of the number of Argon2id lanes.</summary>
+    public const int ParallelismOffset = 14;
+
     /// <summary>Offset of the salt-length byte.</summary>
     public const int SaltLengthOffset = 18;
 

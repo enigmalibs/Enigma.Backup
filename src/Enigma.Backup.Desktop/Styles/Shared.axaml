@@ -1,0 +1,59 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ei="https://github.com/josueclement/Enigma.Icons"
+        xmlns:editors="using:Enigma.Avalonia.Desktop.Controls.Editors">
+
+  <!-- The looks more than one view uses, for every window: App.axaml includes this after FluentTheme. A
+       style only the main window needs — its pages' column and header, its lists — is in MainWindow.axaml,
+       and one only a single view needs is in that view. -->
+
+  <!-- A label above a group. -->
+  <Style Selector="TextBlock.section">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- Secondary text. :is, because a SelectableTextBlock is not matched by its base type's name. -->
+  <Style Selector=":is(TextBlock).muted">
+    <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+  </Style>
+
+  <!-- Paths and stack traces. By platform rather than as one list of fallbacks: "monospace" is the
+       system's own choice on Linux and no font at all on Windows, and it is only understood alone. In a
+       list, Avalonia looks for the installed names and takes a proportional font when it finds none. -->
+  <Style Selector=":is(Control).mono">
+    <Setter Property="TextElement.FontFamily">
+      <OnPlatform x:TypeArguments="FontFamily" Default="monospace" Windows="Cascadia Mono, Consolas" />
+    </Setter>
+  </Style>
+
+  <!-- What is wrong with what was typed. It takes no room while it has nothing to say. -->
+  <Style Selector="TextBlock.validation">
+    <Setter Property="Foreground" Value="{DynamicResource EnigmaErrorBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+  </Style>
+
+  <!-- A glyph beside a label, in a button or above a section. It takes the Foreground it inherits: the
+       accent button's white, a hover state's, the theme's. -->
+  <Style Selector="StackPanel.glyphrow">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+  <Style Selector="StackPanel.glyphrow > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The glyph itself; the class is for one that stands alone, as at the start of an editor. The size is
+       that of the square the icon was drawn in, whose margin is part of it, which is what keeps a minus
+       and a folder in proportion. -->
+  <Style Selector="StackPanel.glyphrow > ei|Icon, ei|Icon.glyph">
+    <Setter Property="Size" Value="18" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The button inside an editor's action slot: small enough to sit within the border. -->
+  <Style Selector=":is(editors|BaseEditor) Button.inline">
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+</Styles>

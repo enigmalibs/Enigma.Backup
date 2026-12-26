@@ -58,6 +58,50 @@ public sealed class BackupServiceTests
     }
 
     [Fact]
+    public async Task RunAsync_SeveralAtOnceUnderOneName_LeavesEveryoneTheirOwnArchive()
+    {
+        const int Runs = 4;
+
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        using MeetingClock clock = new(RunTime, Runs);
+
+        BackupResult[] results = await Task.WhenAll(Enumerable.Range(0, Runs).Select(_ => Task.Run(
+            () => Pipeline.Backup(clock).RunAsync(Profile(temp), password: null, Strict(), progress: null, Token),
+            Token)));
+
+        Assert.Equal(Runs, results.Select(static result => result.OutputPath).Distinct().Count());
+        Assert.Equal(Runs * 2, Directory.GetFiles(temp.Resolve("out")).Length);
+
+        foreach (BackupResult result in results)
+        {
+            Assert.Equal(result.Sha256, Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(result.OutputPath, Token))));
+        }
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenItFails_LeavesAChecksumFileItDidNotWrite()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        string leftover = temp.WriteFile("out/Documents_2026-07-31_234506.tar.zst.sha256", "of an archive that was moved away");
+        using CancellationTokenSource cancellation = new();
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (report.Phase == BackupPhase.Archiving)
+            {
+                cancellation.Cancel();
+            }
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Pipeline.Backup(Clock()).RunAsync(Profile(temp), password: null, Strict(), progress, cancellation.Token));
+
+        Assert.Equal([leftover], Directory.GetFiles(temp.Resolve("out")));
+        Assert.Equal("of an archive that was moved away", await File.ReadAllTextAsync(leftover, Token));
+    }
+
+    [Fact]
     public async Task RunAsync_WritesASidecarThatSha256sumCanCheck()
     {
         using TempDirectory temp = new();
@@ -169,6 +213,84 @@ public sealed class BackupServiceTests
             Pipeline.Backup(Clock()).RunAsync(profile, password: null, Strict(), progress, cancellation.Token));
 
         Assert.Empty(Directory.GetFiles(temp.Resolve("out")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_WhenThePartialArchiveCannotBeDeleted_SaysWhereItIs(bool diskFillsUp)
+    {
+        using TempDirectory temp = new();
+        WriteNoise(temp, "source/a.bin");
+        string output = temp.CreateDirectory("out");
+        using CancellationTokenSource cancellation = new();
+        string? archive = null;
+
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (archive is not null || report.Phase != BackupPhase.Archiving)
+            {
+                return;
+            }
+
+            archive = Assert.Single(Directory.GetFiles(output));
+
+            if (!AccessDenial.TryLockFolder(output) || (diskFillsUp && !OpenFile.CanBreak))
+            {
+                Assert.Skip("This machine cannot keep this user from deleting a file.");
+            }
+
+            if (diskFillsUp)
+            {
+                OpenFile.Break(archive);
+            }
+            else
+            {
+                cancellation.Cancel();
+            }
+        });
+
+        try
+        {
+            Task<BackupResult> run = Pipeline.Backup(Clock()).RunAsync(Profile(temp), password: null, Strict(), progress, cancellation.Token);
+            Exception exception = diskFillsUp
+                ? await Assert.ThrowsAsync<BackupFailedException>(() => run)
+                : await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+            Assert.Equal(archive, exception.LeftoverFile);
+            Assert.True(File.Exists(archive));
+        }
+        finally
+        {
+            AccessDenial.UnlockFolder(output);
+        }
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenAFoldersModeCannotBeRead_ArchivesItAndWarns()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows has no mode to read.");
+        }
+
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a/first.txt", "hello");
+        string vanishing = temp.CreateDirectory("source/b");
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (report.Phase == BackupPhase.Archiving && Directory.Exists(vanishing))
+            {
+                Directory.Delete(vanishing);
+            }
+        });
+
+        BackupResult result = await RunAsync(temp, progress: progress);
+
+        BackupWarning warning = Assert.Single(result.Warnings);
+        Assert.Equal(BackupWarningKind.ModeUnreadable, warning.Kind);
+        Assert.Equal(vanishing, warning.Path);
+        Assert.Equal(3, result.DirectoryCount);
     }
 
     [Fact]
@@ -292,6 +414,52 @@ public sealed class BackupServiceTests
         Assert.Equal(4 * 1024 * 1024, result.BytesProcessed);
     }
 
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd)]
+    [InlineData(CompressionAlgorithm.Zip)]
+    public async Task RunAsync_WhenASourceFailsMidEntry_NamesTheSource(CompressionAlgorithm compression)
+    {
+        using TempDirectory temp = new();
+        string path = WriteNoise(temp, "source/failing.bin");
+
+        BackupFailedException exception = await FailAsync(temp, compression, report => report.CurrentPath == path ? path : null);
+
+        Assert.StartsWith($"'{path}' became unreadable", exception.Message, StringComparison.Ordinal);
+        Assert.NotNull(exception.InnerException);
+        Assert.Empty(Directory.GetFiles(temp.Resolve("out")));
+    }
+
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd)]
+    [InlineData(CompressionAlgorithm.Zip)]
+    public async Task RunAsync_WhenTheDiskFillsUp_NamesTheArchiveAndNotTheFileInFlight(CompressionAlgorithm compression)
+    {
+        using TempDirectory temp = new();
+        string path = WriteNoise(temp, "source/innocent.bin");
+
+        BackupFailedException exception = await FailAsync(
+            temp,
+            compression,
+            report => report.CurrentPath == path ? Assert.Single(Directory.GetFiles(temp.Resolve("out"))) : null);
+
+        Assert.StartsWith($"The archive '{temp.Resolve("out/Documents_2026-07-31_234506")}", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("innocent.bin", exception.Message, StringComparison.Ordinal);
+        Assert.NotNull(exception.InnerException);
+        Assert.Empty(Directory.GetFiles(temp.Resolve("out")));
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenTheOutputFolderCannotBeMade_SaysSo()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        temp.WriteFile("out", "a file where the folder should be");
+
+        BackupFailedException exception = await Assert.ThrowsAsync<BackupFailedException>(() => RunAsync(temp));
+
+        Assert.StartsWith($"The output folder '{temp.Resolve("out")}' could not be created", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task RunAsync_WithAnEncryptingProfile_WritesAnEbk1Container()
     {
@@ -338,6 +506,46 @@ public sealed class BackupServiceTests
             Pipeline.Backup(Clock()).RunAsync(Profile(temp), password: null, null!, progress: null, Token));
     }
 
+    /// <summary>Writes a file that does not compress, large enough to reach the disk before it is finished.</summary>
+    private static string WriteNoise(TempDirectory temp, string relativePath)
+    {
+        string path = temp.WriteFile(relativePath, string.Empty);
+        File.WriteAllBytes(path, RandomNumberGenerator.GetBytes(4 * 1024 * 1024));
+
+        return path;
+    }
+
+    /// <summary>Runs a backup during which one open file stops working, and returns the failure.</summary>
+    /// <param name="temp">Where the run reads and writes.</param>
+    /// <param name="compression">The archive to write.</param>
+    /// <param name="fileToBreak">The open file to break at this point of the run, or null to go on.</param>
+    private static async Task<BackupFailedException> FailAsync(
+        TempDirectory temp,
+        CompressionAlgorithm compression,
+        Func<BackupProgress, string?> fileToBreak)
+    {
+        if (!OpenFile.CanBreak)
+        {
+            Assert.Skip("A file can only be broken while it is open on Linux.");
+        }
+
+        bool broken = false;
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (!broken && fileToBreak(report) is string path)
+            {
+                broken = true;
+                OpenFile.Break(path);
+            }
+        });
+
+        BackupProfile profile = Profile(temp);
+        profile.Compression = compression;
+
+        return await Assert.ThrowsAsync<BackupFailedException>(() =>
+            Pipeline.Backup(Clock()).RunAsync(profile, password: null, Strict(), progress, Token));
+    }
+
     private static Task<BackupResult> RunAsync(
         TempDirectory temp,
         string profileName = "Documents",
@@ -356,6 +564,26 @@ public sealed class BackupServiceTests
             temp.Resolve("out"),
             CompressionAlgorithm.Zstd,
             [temp.Resolve("source"), .. extraInputs ?? []]);
+
+    /// <summary>
+    /// A clock that holds everyone who asks for the time until all are asking — which a run does in the
+    /// moment before it looks for a free name, so all of them look at once.
+    /// </summary>
+    private sealed class MeetingClock(DateTimeOffset now, int participants) : TimeProvider, IDisposable
+    {
+        private readonly Barrier _meeting = new(participants);
+
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            _meeting.SignalAndWait(TimeSpan.FromSeconds(10));
+
+            return now;
+        }
+
+        public void Dispose() => _meeting.Dispose();
+    }
 
     private static TimeProvider Clock() => new FixedTimeProvider(RunTime);
 
