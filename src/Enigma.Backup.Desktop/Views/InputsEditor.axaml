@@ -12,7 +12,7 @@
   <StackPanel Spacing="6">
 
     <StackPanel Classes="glyphrow">
-      <PathIcon Data="{ei:IconGeometry Files}" />
+      <ei:Icon Kind="Files" />
       <TextBlock Text="Files, folders and patterns to back up" Classes="section" />
     </StackPanel>
 
@@ -33,31 +33,31 @@
     <WrapPanel Classes="actions">
       <Button Command="{Binding AddFilesCommand}">
         <StackPanel Classes="glyphrow">
-          <PathIcon Data="{ei:IconGeometry FilePlus}" />
+          <ei:Icon Kind="FilePlus" />
           <TextBlock Text="Add files…" />
         </StackPanel>
       </Button>
       <Button Command="{Binding AddFolderCommand}">
         <StackPanel Classes="glyphrow">
-          <PathIcon Data="{ei:IconGeometry FolderPlus}" />
+          <ei:Icon Kind="FolderPlus" />
           <TextBlock Text="Add folder…" />
         </StackPanel>
       </Button>
       <Button Command="{Binding AddPatternCommand}" ToolTip.Tip="A folder plus a pattern, re-read on every run">
         <StackPanel Classes="glyphrow">
-          <PathIcon Data="{ei:IconGeometry Asterisk}" />
+          <ei:Icon Kind="Asterisk" />
           <TextBlock Text="Add pattern…" />
         </StackPanel>
       </Button>
       <Button Command="{Binding RemoveInputCommand}">
         <StackPanel Classes="glyphrow">
-          <PathIcon Data="{ei:IconGeometry Minus}" />
+          <ei:Icon Kind="Minus" />
           <TextBlock Text="Remove" />
         </StackPanel>
       </Button>
       <Button Command="{Binding ClearInputsCommand}">
         <StackPanel Classes="glyphrow">
-          <PathIcon Data="{ei:IconGeometry Broom}" />
+          <ei:Icon Kind="Broom" />
           <TextBlock Text="Remove all" />
         </StackPanel>
       </Button>
@@ -69,7 +69,7 @@
                TextTrimming="CharacterEllipsis" />
 
     <StackPanel Classes="glyphrow" Margin="0,8,0,0">
-      <PathIcon Data="{ei:IconGeometry Funnel}" />
+      <ei:Icon Kind="Funnel" />
       <TextBlock Text="Exclude patterns" Classes="section" />
     </StackPanel>
 
@@ -83,7 +83,7 @@
         <editors:TextEditor.ActionContent>
           <Button Classes="inline" Command="{Binding AddExcludeCommand}">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry Plus}" />
+              <ei:Icon Kind="Plus" />
               <TextBlock Text="Add" />
             </StackPanel>
           </Button>
@@ -91,7 +91,7 @@
       </editors:TextEditor>
       <Button Grid.Column="1" Command="{Binding RemoveExcludeCommand}" VerticalAlignment="Center">
         <StackPanel Classes="glyphrow">
-          <PathIcon Data="{ei:IconGeometry Minus}" />
+          <ei:Icon Kind="Minus" />
           <TextBlock Text="Remove" />
         </StackPanel>
       </Button>

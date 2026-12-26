@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.Primitives;
-using Avalonia.Media;
+using Enigma.Icons.Phosphor;
 
 namespace Enigma.Backup.Desktop.Views.Pages;
 
@@ -11,9 +11,9 @@ namespace Enigma.Backup.Desktop.Views.Pages;
 /// <remarks>Its look is the control theme in <c>Styles/PageHeader.axaml</c>.</remarks>
 public sealed class PageHeader : TemplatedControl
 {
-    /// <summary>Identifies <see cref="IconData"/>.</summary>
-    public static readonly StyledProperty<Geometry?> IconDataProperty =
-        AvaloniaProperty.Register<PageHeader, Geometry?>(nameof(IconData));
+    /// <summary>Identifies <see cref="Icon"/>.</summary>
+    public static readonly StyledProperty<PhosphorIcon> IconProperty =
+        AvaloniaProperty.Register<PageHeader, PhosphorIcon>(nameof(Icon));
 
     /// <summary>Identifies <see cref="Title"/>.</summary>
     public static readonly StyledProperty<string?> TitleProperty =
@@ -24,10 +24,10 @@ public sealed class PageHeader : TemplatedControl
         AvaloniaProperty.Register<PageHeader, string?>(nameof(Description));
 
     /// <summary>The page's icon: the one the rail shows for it.</summary>
-    public Geometry? IconData
+    public PhosphorIcon Icon
     {
-        get => GetValue(IconDataProperty);
-        set => SetValue(IconDataProperty, value);
+        get => GetValue(IconProperty);
+        set => SetValue(IconProperty, value);
     }
 
     /// <summary>The page's name.</summary>

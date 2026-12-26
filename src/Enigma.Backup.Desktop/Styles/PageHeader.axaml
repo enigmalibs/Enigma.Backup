@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ei="https://github.com/josueclement/Enigma.Icons"
                     xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages">
 
   <ControlTheme x:Key="{x:Type pages:PageHeader}" TargetType="pages:PageHeader">
@@ -15,12 +16,11 @@
                   Background="{DynamicResource EnigmaSurfaceBrush}"
                   BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
                   BorderThickness="1">
-            <PathIcon Data="{TemplateBinding IconData}"
-                      Width="22"
-                      Height="22"
-                      HorizontalAlignment="Center"
-                      VerticalAlignment="Center"
-                      Foreground="{DynamicResource EnigmaAccentBrush}" />
+            <ei:Icon Kind="{TemplateBinding Icon}"
+                     Size="26"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"
+                     Foreground="{DynamicResource EnigmaAccentBrush}" />
           </Border>
           <StackPanel Grid.Column="1" Spacing="2" Margin="14,0,0,0" VerticalAlignment="Center">
             <TextBlock Text="{TemplateBinding Title}"

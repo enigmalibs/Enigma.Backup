@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ei="https://github.com/josueclement/Enigma.Icons"
         xmlns:editors="using:Enigma.Avalonia.Desktop.Controls.Editors">
 
   <!-- The looks more than one view uses, for every window: App.axaml includes this after FluentTheme. A
@@ -23,20 +24,20 @@
     <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
   </Style>
 
-  <!-- A glyph beside a label, in a button or above a section. PathIcon, not a bare Path, so the glyph
-       takes the Foreground it inherits — the accent button's white, a hover state's, the theme's —
-       because the markup extension supplies the geometry and never the brush. -->
+  <!-- A glyph beside a label, in a button or above a section. It takes the Foreground it inherits: the
+       accent button's white, a hover state's, the theme's. -->
   <Style Selector="StackPanel.glyphrow">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="6" />
+    <Setter Property="Spacing" Value="4" />
   </Style>
   <Style Selector="StackPanel.glyphrow > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- The glyph itself; the class is for one that stands alone, as at the start of an editor. -->
-  <Style Selector="StackPanel.glyphrow > PathIcon, PathIcon.glyph">
-    <Setter Property="Width" Value="15" />
-    <Setter Property="Height" Value="15" />
+  <!-- The glyph itself; the class is for one that stands alone, as at the start of an editor. The size is
+       that of the square the icon was drawn in, whose margin is part of it, which is what keeps a minus
+       and a folder in proportion. -->
+  <Style Selector="StackPanel.glyphrow > ei|Icon, ei|Icon.glyph">
+    <Setter Property="Size" Value="18" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 

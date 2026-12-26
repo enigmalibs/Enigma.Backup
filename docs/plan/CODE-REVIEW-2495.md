@@ -1,6 +1,6 @@
 # CODE-REVIEW-2495 — [Low] ei:Icon in the app's markup
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-2495-ei-icon`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

@@ -12,7 +12,7 @@
 
     <pages:PageHeader DockPanel.Dock="Top"
                       Classes="pageColumn"
-                      IconData="{ei:IconGeometry Gear}"
+                      Icon="Gear"
                       Title="Settings"
                       Description="How Enigma Backup looks, and where it keeps your profiles." />
 
@@ -50,7 +50,7 @@
                   Height="32"
                   AutomationProperties.Name="Open folder">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry ArrowSquareOut}" />
+              <ei:Icon Kind="ArrowSquareOut" />
               <TextBlock Text="Open folder" />
             </StackPanel>
           </Button>

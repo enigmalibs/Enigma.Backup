@@ -13,7 +13,7 @@
 
     <pages:PageHeader DockPanel.Dock="Top"
                       Classes="pageColumn"
-                      IconData="{ei:IconGeometry Archive}"
+                      Icon="Archive"
                       Title="Backup"
                       Description="Pack files and folders into one compressed archive, encrypted if you like." />
 
@@ -35,7 +35,7 @@
                 MinWidth="140"
                 Height="34">
           <StackPanel Classes="glyphrow">
-            <PathIcon Data="{ei:IconGeometry Archive}" />
+            <ei:Icon Kind="Archive" />
             <TextBlock Text="Back up" />
           </StackPanel>
         </Button>

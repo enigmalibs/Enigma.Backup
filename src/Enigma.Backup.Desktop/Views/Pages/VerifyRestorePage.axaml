@@ -11,7 +11,7 @@
 
     <pages:PageHeader DockPanel.Dock="Top"
                       Classes="pageColumn"
-                      IconData="{ei:IconGeometry ClockCounterClockwise}"
+                      Icon="ClockCounterClockwise"
                       Title="Verify &amp; Restore"
                       Description="Check that an archive is intact, or unpack it into a folder." />
 
@@ -25,7 +25,7 @@
                                IconData="{ei:IconGeometry SealCheck}">
           <Button Command="{Binding VerifyCommand}" MinWidth="130" Height="34">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry SealCheck}" />
+              <ei:Icon Kind="SealCheck" />
               <TextBlock Text="Verify…" />
             </StackPanel>
           </Button>
@@ -36,7 +36,7 @@
                                IconData="{ei:IconGeometry ArrowCounterClockwise}">
           <Button Command="{Binding RestoreCommand}" MinWidth="130" Height="34">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry ArrowCounterClockwise}" />
+              <ei:Icon Kind="ArrowCounterClockwise" />
               <TextBlock Text="Restore…" />
             </StackPanel>
           </Button>

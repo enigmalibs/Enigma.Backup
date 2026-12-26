@@ -12,7 +12,7 @@
 
     <pages:PageHeader DockPanel.Dock="Top"
                       Classes="pageColumn"
-                      IconData="{ei:IconGeometry FileText}"
+                      Icon="FileText"
                       Title="Profiles"
                       Description="Save what you back up and where it goes, under a name you can run again." />
 
@@ -35,43 +35,43 @@
         <WrapPanel Classes="actions">
           <Button Command="{Binding NewProfileCommand}">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry NoteBlank}" />
+              <ei:Icon Kind="NoteBlank" />
               <TextBlock Text="New" />
             </StackPanel>
           </Button>
           <Button Command="{Binding SaveProfileCommand}">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry FloppyDisk}" />
+              <ei:Icon Kind="FloppyDisk" />
               <TextBlock Text="Save" />
             </StackPanel>
           </Button>
           <Button Command="{Binding SaveProfileAsCommand}">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry FloppyDiskBack}" />
+              <ei:Icon Kind="FloppyDiskBack" />
               <TextBlock Text="Save as…" />
             </StackPanel>
           </Button>
           <Button Command="{Binding RenameProfileCommand}">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry PencilSimple}" />
+              <ei:Icon Kind="PencilSimple" />
               <TextBlock Text="Rename…" />
             </StackPanel>
           </Button>
           <Button Command="{Binding DeleteProfileCommand}">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry Trash}" />
+              <ei:Icon Kind="Trash" />
               <TextBlock Text="Delete…" />
             </StackPanel>
           </Button>
           <Button Command="{Binding ImportProfileCommand}">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry DownloadSimple}" />
+              <ei:Icon Kind="DownloadSimple" />
               <TextBlock Text="Import…" />
             </StackPanel>
           </Button>
           <Button Command="{Binding ExportProfileCommand}">
             <StackPanel Classes="glyphrow">
-              <PathIcon Data="{ei:IconGeometry UploadSimple}" />
+              <ei:Icon Kind="UploadSimple" />
               <TextBlock Text="Export…" />
             </StackPanel>
           </Button>

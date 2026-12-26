@@ -15,12 +15,12 @@
                         Text="{Binding OutputDirectory}"
                         PlaceholderText="Choose the folder the archives are written to">
       <editors:TextEditor.LeadingContent>
-        <PathIcon Data="{ei:IconGeometry HardDrives}" Classes="glyph" />
+        <ei:Icon Kind="HardDrives" Classes="glyph" />
       </editors:TextEditor.LeadingContent>
       <editors:TextEditor.ActionContent>
         <Button Classes="inline" Command="{Binding BrowseOutputCommand}">
           <StackPanel Classes="glyphrow">
-            <PathIcon Data="{ei:IconGeometry FolderOpen}" />
+            <ei:Icon Kind="FolderOpen" />
             <TextBlock Text="Browse…" />
           </StackPanel>
         </Button>

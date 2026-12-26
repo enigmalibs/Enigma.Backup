@@ -23,12 +23,12 @@
                         IsReadOnly="True"
                         PlaceholderText="No folder chosen yet">
       <editors:TextEditor.LeadingContent>
-        <PathIcon Data="{ei:IconGeometry Folder}" Classes="glyph" />
+        <ei:Icon Kind="Folder" Classes="glyph" />
       </editors:TextEditor.LeadingContent>
       <editors:TextEditor.ActionContent>
         <Button Classes="inline" Command="{Binding ChooseBaseDirectoryCommand}">
           <StackPanel Classes="glyphrow">
-            <PathIcon Data="{ei:IconGeometry FolderOpen}" />
+            <ei:Icon Kind="FolderOpen" />
             <TextBlock Text="Choose…" />
           </StackPanel>
         </Button>
@@ -40,7 +40,7 @@
                         Text="{Binding Pattern}"
                         PlaceholderText="e.g. *.log or DirPrefix*">
       <editors:TextEditor.LeadingContent>
-        <PathIcon Data="{ei:IconGeometry Asterisk}" Classes="glyph" />
+        <ei:Icon Kind="Asterisk" Classes="glyph" />
       </editors:TextEditor.LeadingContent>
     </editors:TextEditor>
 
