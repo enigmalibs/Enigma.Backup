@@ -320,6 +320,46 @@ public sealed class RestoreServiceTests
         Assert.Equal(existing, Assert.Single(Directory.GetFiles(temp.Resolve("restored/source"))));
     }
 
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd)]
+    [InlineData(CompressionAlgorithm.Zip)]
+    public async Task RestoreAsync_WhenTheDiskFillsUpInTheMiddleOfAFile_LeavesTheOneItWasReplacingAsItWas(CompressionAlgorithm compression)
+    {
+        if (!OpenFile.CanBreak)
+        {
+            Assert.Skip("A file can only be broken while it is open on Linux.");
+        }
+
+        using TempDirectory temp = new();
+        WriteLargeFile(temp, "source/big.bin");
+        string archive = await BackupAsync(temp, compression);
+        string existing = temp.WriteFile("restored/source/big.bin", "the version on disk");
+        string folder = Path.GetDirectoryName(existing)!;
+        bool broken = false;
+
+        SynchronousProgress<RestoreProgress> progress = new(report =>
+        {
+            if (!broken && report.BytesRestored > 0)
+            {
+                broken = true;
+                OpenFile.Break(Assert.Single(Directory.GetFiles(folder), file => file != existing));
+            }
+        });
+
+        // An archive that is fine must not be called damaged because the disk is full.
+        IOException exception = await Assert.ThrowsAnyAsync<IOException>(() => Pipeline.Restore().RestoreAsync(
+            archive,
+            temp.Resolve("restored"),
+            password: null,
+            new ScriptedConflictHandler(RestoreConflictDecision.Overwrite()),
+            progress,
+            Token));
+
+        Assert.DoesNotContain("damaged", exception.Message, StringComparison.Ordinal);
+        Assert.Equal([existing], Directory.GetFiles(folder));
+        Assert.Equal("the version on disk", await File.ReadAllTextAsync(existing, Token));
+    }
+
     [Fact]
     public async Task RestoreAsync_CancelledInTheMiddleOfANewFile_LeavesNothingUnderItsName()
     {

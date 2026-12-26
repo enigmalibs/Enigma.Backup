@@ -1,6 +1,6 @@
 # CODE-REVIEW-9E30 — [Medium] Destination failure tests
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-9e30-destination-failure-tests`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
