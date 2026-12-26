@@ -1,6 +1,6 @@
 # BUG-91FE — Progress floods the window
 
-**Status:** TODO
+**Status:** DONE
 **Type:** BUG
 **Branch:** `bugfix/bug-91fe-coalesce-progress`
 **Run:** feature/2026-12-26-release-1-7-0

@@ -112,7 +112,9 @@ Invariants that are easy to violate and must be preserved:
   tested); only Cancel stops a run, and the dialog stays up to show it stopping. That makes `RunCoordinator.RunAsync`'s `finally`, which always calls `run.Finish(...)`,
   load-bearing: a run never finished is a dialog nobody can close. The operation itself runs in the
   coordinator's `Task.Run`, because a scan is synchronous and would otherwise hold the UI thread, dialog
-  and Cancel button included. Progress reaches the dialog only through `RunViewModel.Report`. The run
+  and Cancel button included. Progress reaches the dialog only through `RunViewModel.Report`. Core reports
+  twice per file, so `DispatchedProgress` keeps the latest report only and shows it below a click's priority:
+  queue every report and the window freezes until they are all shown, Cancel included. The run
   dialog is deliberately *not* on `DialogService`'s gate (its own questions must draw above it), and there
   is no outcome banner and no "Last run" panel — the dialog is the outcome.
 - **An in-window dialog has to be given the keyboard focus.** `ContentDialog` handles Escape itself and

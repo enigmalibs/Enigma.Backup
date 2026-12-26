@@ -18,6 +18,13 @@ public interface IUiDispatcher
     /// <param name="action">The work to run.</param>
     void Post(Action action);
 
+    /// <summary>
+    /// Runs <paramref name="action"/> on the UI thread, without waiting for it, once that thread has nothing
+    /// more pressing to do: a click and a repaint both go first.
+    /// </summary>
+    /// <param name="action">The work to run.</param>
+    void PostWhenIdle(Action action);
+
     /// <summary>Runs <paramref name="operation"/> on the UI thread and waits for its result.</summary>
     /// <typeparam name="T">What the operation produces.</typeparam>
     /// <param name="operation">The work to run.</param>
