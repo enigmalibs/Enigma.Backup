@@ -79,7 +79,7 @@
 | CODE-REVIEW-F89F | [Low] Log levels of profile failures         | DONE   | docs/plan/CODE-REVIEW-F89F.md |
 | CODE-REVIEW-9504 | [Low] No raw exception messages shown        | DONE   | docs/plan/CODE-REVIEW-9504.md |
 | CODE-REVIEW-E70E | [Low] Observe discarded HideAsync            | DONE   | docs/plan/CODE-REVIEW-E70E.md |
-| CODE-REVIEW-6559 | [Low] async void handlers delegate           | TODO   | docs/plan/CODE-REVIEW-6559.md |
+| CODE-REVIEW-6559 | [Low] async void handlers delegate           | DONE   | docs/plan/CODE-REVIEW-6559.md |
 | CODE-REVIEW-78F2 | [Low] Async zip calls                        | TODO   | docs/plan/CODE-REVIEW-78F2.md |
 | CODE-REVIEW-4E59 | [Low] Cancellation tokens in the Desktop     | TODO   | docs/plan/CODE-REVIEW-4E59.md |
 | CODE-REVIEW-1FF5 | [Low] Record the *.Tests naming              | TODO   | docs/plan/CODE-REVIEW-1FF5.md |

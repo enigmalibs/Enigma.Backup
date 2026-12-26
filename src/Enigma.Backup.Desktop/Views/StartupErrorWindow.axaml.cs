@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -7,6 +8,8 @@ using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.ViewModels;
 using Enigma.Icons.Avalonia;
 using Enigma.Icons.Phosphor;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Enigma.Backup.Desktop.Views;
 
@@ -19,12 +22,14 @@ namespace Enigma.Backup.Desktop.Views;
 /// the app: it is the only window there is.
 /// </para>
 /// <para>
-/// Nothing in here may fail on its own account: a failure in the fallback has nowhere left to go.
+/// A failure in here has nowhere left to go but the log: the window closes then too, rather than stay open
+/// with nothing in it.
 /// </para>
 /// </remarks>
 public partial class StartupErrorWindow : Window
 {
     private readonly UnhandledErrorDialogViewModel? _viewModel;
+    private readonly ILogger _logger = NullLogger.Instance;
 
     // Parameterless constructor for the XAML previewer/designer.
     public StartupErrorWindow()
@@ -34,11 +39,14 @@ public partial class StartupErrorWindow : Window
 
     /// <summary>Creates the window for a failed start.</summary>
     /// <param name="exception">What failed.</param>
-    public StartupErrorWindow(Exception exception)
+    /// <param name="logger">Records a failure of this window's own.</param>
+    public StartupErrorWindow(Exception exception, ILogger logger)
         : this()
     {
         ArgumentNullException.ThrowIfNull(exception);
+        ArgumentNullException.ThrowIfNull(logger);
 
+        _logger = logger;
         _viewModel = UnhandledErrorDialogViewModel.ForStartupFailure(exception);
     }
 
@@ -47,29 +55,39 @@ public partial class StartupErrorWindow : Window
     {
         base.OnOpened(e);
 
-        if (_viewModel is not { } viewModel)
+        if (_viewModel is { } viewModel)
         {
-            return;
+            await ShowFailureAsync(viewModel);
         }
+    }
 
-        ContentDialog host = HostDialog;
-
-        // Enter is the content's key binding; it asks to close, and here closing is the host's job.
-        viewModel.CloseRequested += (_, _) => host.HideAsync().ReportFault();
-
-        host.Title = "Something went wrong";
-        host.Content = new UnhandledErrorDialog(viewModel);
-        host.IconData = PhosphorIconSet.Instance.GetGlyph(PhosphorIcon.Warning, PhosphorWeight.Regular).ToGeometry();
-
-        if (Application.Current?.TryFindResource("EnigmaWarningBrush", out object? brush) == true && brush is IBrush warning)
+    private async Task ShowFailureAsync(UnhandledErrorDialogViewModel viewModel)
+    {
+        try
         {
-            host.IconBrush = warning;
+            ContentDialog host = HostDialog;
+
+            // Enter is the content's key binding; it asks to close, and here closing is the host's job.
+            viewModel.CloseRequested += (_, _) => host.HideAsync().ReportFault();
+
+            host.Title = "Something went wrong";
+            host.Content = new UnhandledErrorDialog(viewModel, _logger);
+            host.IconData = PhosphorIconSet.Instance.GetGlyph(PhosphorIcon.Warning, PhosphorWeight.Regular).ToGeometry();
+
+            if (Application.Current?.TryFindResource("EnigmaWarningBrush", out object? brush) == true && brush is IBrush warning)
+            {
+                host.IconBrush = warning;
+            }
+
+            host.CloseButtonText = "Close";
+            host.DefaultButton = DefaultButton.Close;
+
+            await host.ShowAsync();
         }
-
-        host.CloseButtonText = "Close";
-        host.DefaultButton = DefaultButton.Close;
-
-        await host.ShowAsync().ConfigureAwait(true);
+        catch (Exception exception)
+        {
+            _logger.LogCritical(exception, "The failed start could not be shown.");
+        }
 
         Close();
     }

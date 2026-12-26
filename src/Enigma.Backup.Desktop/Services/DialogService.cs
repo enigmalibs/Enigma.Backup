@@ -13,6 +13,7 @@ using Enigma.Backup.Core.Restoring;
 using Enigma.Backup.Desktop.ViewModels;
 using Enigma.Backup.Desktop.Views;
 using Enigma.Icons.Phosphor;
+using Microsoft.Extensions.Logging;
 
 namespace Enigma.Backup.Desktop.Services;
 
@@ -47,6 +48,7 @@ public sealed class DialogService : IDialogService
     private readonly IContentDialogService _dialogs;
     private readonly IUiDispatcher _dispatcher;
     private readonly IFilePicker _filePicker;
+    private readonly ILogger<DialogService> _logger;
 
     /// <summary>Creates a dialog service.</summary>
     /// <param name="dialogs">The library's dialog host, registered by <see cref="App"/> at startup.</param>
@@ -55,15 +57,18 @@ public sealed class DialogService : IDialogService
     /// The folder picker the pattern prompt puts behind its Choose button — held here because this is
     /// where each dialog's view model is built.
     /// </param>
-    public DialogService(IContentDialogService dialogs, IUiDispatcher dispatcher, IFilePicker filePicker)
+    /// <param name="logger">Records what a dialog could not do.</param>
+    public DialogService(IContentDialogService dialogs, IUiDispatcher dispatcher, IFilePicker filePicker, ILogger<DialogService> logger)
     {
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(filePicker);
+        ArgumentNullException.ThrowIfNull(logger);
 
         _dialogs = dialogs;
         _dispatcher = dispatcher;
         _filePicker = filePicker;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -213,7 +218,7 @@ public sealed class DialogService : IDialogService
 
         await ShowAsync(
             new UnhandledErrorDialogViewModel(errors),
-            static viewModel => new UnhandledErrorDialog(viewModel),
+            viewModel => new UnhandledErrorDialog(viewModel, _logger),
             static (_, dialog, _) =>
             {
                 dialog.Title = "Something went wrong";

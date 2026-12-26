@@ -73,7 +73,7 @@ public sealed class ShellLauncher : IShellLauncher
 
         try
         {
-            if (!await launch(topLevel.Launcher).ConfigureAwait(true))
+            if (!await launch(topLevel.Launcher))
             {
                 _logger.LogWarning("The desktop declined to open {Subject}.", subject);
             }

@@ -1,6 +1,6 @@
 # CODE-REVIEW-6559 — [Low] async void handlers delegate
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-6559-async-void-handlers`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

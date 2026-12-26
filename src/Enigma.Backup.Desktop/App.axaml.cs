@@ -40,13 +40,14 @@ public partial class App : Application
             UnhandledExceptionHooks.Report(exception, UnhandledErrorSource.Startup);
 
             // Written here, because the host whose logging would have done it may be what failed.
-            CreateLogFile().CreateLogger(typeof(App).FullName ?? nameof(App)).LogCritical(exception, "The app could not start.");
+            ILogger log = CreateLogFile().CreateLogger(typeof(App).FullName ?? nameof(App));
+            log.LogCritical(exception, "The app could not start.");
 
             IHost? host = _host;
             _host = null;
             host?.Dispose();
 
-            desktop.MainWindow = new StartupErrorWindow(exception);
+            desktop.MainWindow = new StartupErrorWindow(exception, log);
         }
 
         base.OnFrameworkInitializationCompleted();

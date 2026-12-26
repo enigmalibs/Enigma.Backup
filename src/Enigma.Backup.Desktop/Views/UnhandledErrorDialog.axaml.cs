@@ -1,10 +1,13 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Enigma.Backup.Desktop.ViewModels;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Enigma.Backup.Desktop.Views;
 
@@ -14,6 +17,8 @@ namespace Enigma.Backup.Desktop.Views;
 /// </remarks>
 public partial class UnhandledErrorDialog : UserControl
 {
+    private readonly ILogger _logger = NullLogger.Instance;
+
     // Parameterless constructor for the XAML previewer/designer.
     public UnhandledErrorDialog()
     {
@@ -22,11 +27,14 @@ public partial class UnhandledErrorDialog : UserControl
 
     /// <summary>Creates the dialog's content around its view model.</summary>
     /// <param name="viewModel">The errors to show.</param>
-    public UnhandledErrorDialog(UnhandledErrorDialogViewModel viewModel)
+    /// <param name="logger">Records details that could not be copied.</param>
+    public UnhandledErrorDialog(UnhandledErrorDialogViewModel viewModel, ILogger logger)
         : this()
     {
         ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(logger);
 
+        _logger = logger;
         DataContext = viewModel;
     }
 
@@ -47,7 +55,23 @@ public partial class UnhandledErrorDialog : UserControl
     {
         if (DataContext is UnhandledErrorDialogViewModel viewModel && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            await clipboard.SetTextAsync(viewModel.Details).ConfigureAwait(true);
+            await CopyAsync(viewModel.Details, clipboard);
+        }
+    }
+
+    // A clipboard can be held by another program. That is said on the button and logged, and is not one
+    // more error for the dialog that is already showing one.
+    private async Task CopyAsync(string details, IClipboard clipboard)
+    {
+        try
+        {
+            await clipboard.SetTextAsync(details);
+            CopyDetailsText.Text = "Copy details";
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "The details of the error could not be copied.");
+            CopyDetailsText.Text = "The details could not be copied";
         }
     }
 }

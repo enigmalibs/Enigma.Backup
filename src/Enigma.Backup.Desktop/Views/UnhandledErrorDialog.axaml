@@ -64,7 +64,7 @@
                 Click="OnCopyDetailsClick"
                 ToolTip.Tip="Copy the details, to paste them into a bug report"
                 AutomationProperties.Name="Copy details">
-          <TextBlock Text="Copy details" />
+          <TextBlock Name="CopyDetailsText" Text="Copy details" />
         </Button>
       </StackPanel>
     </Expander>
