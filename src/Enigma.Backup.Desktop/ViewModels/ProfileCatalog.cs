@@ -90,7 +90,7 @@ public sealed class ProfileCatalog
                 catch (Exception exception) when (exception is ProfileFormatException or IOException or UnauthorizedAccessException)
                 {
                     _logger.LogWarning(exception, "The profile {Profile} could not be read.", name);
-                    unreadable.Add($"'{name}': {exception.Message}");
+                    unreadable.Add($"'{name}': {exception.UserMessage}");
                 }
             }
         }
@@ -99,7 +99,7 @@ public sealed class ProfileCatalog
             _logger.LogError(exception, "The profile folder could not be listed.");
             await _dialogs.ShowMessageAsync(
                 "Profiles",
-                $"The profile folder '{_store.DirectoryPath}' could not be read: {exception.Message}",
+                $"The profile folder '{_store.DirectoryPath}' could not be read: {exception.UserMessage}",
                 MessageSeverity.Error);
 
             return false;
@@ -236,7 +236,7 @@ public sealed class ProfileCatalog
             LogLevel level = exception is IOException or UnauthorizedAccessException ? LogLevel.Error : LogLevel.Warning;
             _logger.Log(level, exception, "The profile {Profile} could not be {Operation}.", profile, done);
 
-            await _dialogs.ShowMessageAsync($"The profile could not be {done}", exception.Message, MessageSeverity.Error);
+            await _dialogs.ShowMessageAsync($"The profile could not be {done}", exception.UserMessage, MessageSeverity.Error);
 
             return false;
         }

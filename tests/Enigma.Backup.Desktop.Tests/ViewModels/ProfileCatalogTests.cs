@@ -69,7 +69,9 @@ public sealed class ProfileCatalogTests
         Assert.Equal(["Documents"], harness.Catalog.Names);
         Assert.True(harness.Catalog.Contains("Documents"));
         Assert.Equal(0, reloads);
-        Assert.Equal(MessageSeverity.Error, Assert.Single(harness.Dialogs.Messages).Severity);
+        (string _, string message, MessageSeverity severity) = Assert.Single(harness.Dialogs.Messages);
+        Assert.Equal(MessageSeverity.Error, severity);
+        Assert.DoesNotContain("The disk went away.", message, System.StringComparison.Ordinal);
     }
 
     /// <remarks>

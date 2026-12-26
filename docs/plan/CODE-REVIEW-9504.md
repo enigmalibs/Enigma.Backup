@@ -1,6 +1,6 @@
 # CODE-REVIEW-9504 — [Low] No raw exception messages shown
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-9504-app-worded-errors`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

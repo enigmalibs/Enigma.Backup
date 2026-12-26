@@ -123,7 +123,7 @@ public sealed class RunCoordinator : ObservableObject
         catch (Exception exception)
         {
             // A run must not take the window down with it: whatever went wrong becomes the summary.
-            summary = RunSummary.Failed(what, exception.Message, exception.LeftoverFile);
+            summary = RunSummary.Failed(what, exception.UserMessage, exception.LeftoverFile);
             _logger.LogError(exception, "The {Operation} failed.", what);
         }
         finally

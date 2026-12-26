@@ -281,14 +281,14 @@ public sealed class ProfilesPageViewModelTests
         Harness harness = new();
         harness.FillProfileEditor();
         harness.Dialogs.ProfileNames.Enqueue("Documents");
-        harness.Profiles.FailNextWrite = new IOException("The disk is full.");
+        harness.Profiles.FailNextWrite = new IOException("No space left on device", 28);
 
         await harness.ProfilesPage.SaveProfileCommand.ExecuteAsync(null);
 
         (string title, string message, MessageSeverity severity) = Assert.Single(harness.Dialogs.Messages);
 
         Assert.Equal("The profile could not be saved", title);
-        Assert.Equal("The disk is full.", message);
+        Assert.Equal("There is no space left on the disk.", message);
         Assert.Equal(MessageSeverity.Error, severity);
         Assert.Equal(0, harness.Profiles.Count);
         Assert.Null(harness.ProfilesPage.SelectedProfileName);
