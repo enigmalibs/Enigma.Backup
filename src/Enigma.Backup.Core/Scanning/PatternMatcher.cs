@@ -1,5 +1,4 @@
 using System;
-using Microsoft.Extensions.FileSystemGlobbing;
 
 namespace Enigma.Backup.Core.Scanning;
 
@@ -23,9 +22,9 @@ namespace Enigma.Backup.Core.Scanning;
 /// </remarks>
 internal sealed class PatternMatcher
 {
-    private readonly Matcher? _matcher;
+    private readonly GlobMatcher? _matcher;
 
-    private PatternMatcher(Matcher? matcher) => _matcher = matcher;
+    private PatternMatcher(GlobMatcher? matcher) => _matcher = matcher;
 
     /// <summary>
     /// Whether the pattern can match anything at all. A blank pattern cannot, and is reported as a
@@ -43,13 +42,10 @@ internal sealed class PatternMatcher
             return new PatternMatcher(null);
         }
 
-        Matcher matcher = new(PathUtilities.Comparison);
-        matcher.AddInclude(pattern.Trim().Replace('\\', '/'));
-
-        return new PatternMatcher(matcher);
+        return new PatternMatcher(new GlobMatcher([pattern.Trim().Replace('\\', '/')], PathUtilities.Comparison));
     }
 
     /// <summary>Tells whether an entry is one the pattern asks for.</summary>
     /// <param name="relativePath">The entry's path relative to the base folder, with <c>/</c> separators.</param>
-    public bool Matches(string relativePath) => _matcher is not null && _matcher.Match(relativePath).HasMatches;
+    public bool Matches(string relativePath) => _matcher is not null && _matcher.IsMatch(relativePath);
 }

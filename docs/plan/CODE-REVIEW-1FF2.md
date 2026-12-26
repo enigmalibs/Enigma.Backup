@@ -1,6 +1,6 @@
 # CODE-REVIEW-1FF2 — [Low] Measure and trim glob matching
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-1ff2-glob-matching`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
