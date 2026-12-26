@@ -12,7 +12,7 @@
 
   <StackPanel Spacing="14">
 
-    <SelectableTextBlock Text="{Binding Path}" TextWrapping="Wrap" FontFamily="monospace" />
+    <SelectableTextBlock Text="{Binding Path}" TextWrapping="Wrap" Classes="mono" />
 
     <TextBlock Text="{Binding Message}"
                Classes="muted"

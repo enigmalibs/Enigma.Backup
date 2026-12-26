@@ -18,7 +18,7 @@
                FontWeight="SemiBold"
                Foreground="{DynamicResource EnigmaWarningBrush}" />
 
-    <SelectableTextBlock Text="{Binding DestinationPath}" TextWrapping="Wrap" FontFamily="monospace" />
+    <SelectableTextBlock Text="{Binding DestinationPath}" TextWrapping="Wrap" Classes="mono" />
 
     <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto">
       <TextBlock Grid.Row="0" Grid.Column="0" Text="In the archive" Classes="muted" />

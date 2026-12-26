@@ -73,7 +73,7 @@
 | CODE-REVIEW-BFEB | [Low] Launcher creates the folder            | DONE   | docs/plan/CODE-REVIEW-BFEB.md |
 | CODE-REVIEW-57A9 | [Low] PageHeader control                     | DONE   | docs/plan/CODE-REVIEW-57A9.md |
 | CODE-REVIEW-2495 | [Low] ei:Icon in the app's markup            | DONE   | docs/plan/CODE-REVIEW-2495.md |
-| CODE-REVIEW-7E9E | [Low] One monospace font resource            | TODO   | docs/plan/CODE-REVIEW-7E9E.md |
+| CODE-REVIEW-7E9E | [Low] One monospace font resource            | DONE   | docs/plan/CODE-REVIEW-7E9E.md |
 | CODE-REVIEW-BEF9 | [Low] Buttons grow with their text           | TODO   | docs/plan/CODE-REVIEW-BEF9.md |
 | CODE-REVIEW-6F38 | [Low] Unused prefix in MainWindow            | TODO   | docs/plan/CODE-REVIEW-6F38.md |
 | CODE-REVIEW-F89F | [Low] Log levels of profile failures         | TODO   | docs/plan/CODE-REVIEW-F89F.md |

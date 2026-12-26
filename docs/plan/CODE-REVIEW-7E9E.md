@@ -1,6 +1,6 @@
 # CODE-REVIEW-7E9E — [Low] One monospace font resource
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-7e9e-monospace-font`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

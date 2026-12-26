@@ -55,7 +55,7 @@
                  MaxHeight="220"
                  MaxWidth="560"
                  FontSize="12"
-                 FontFamily="monospace"
+                 Classes="mono"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                  AutomationProperties.Name="The details of the error" />

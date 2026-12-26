@@ -17,6 +17,15 @@
     <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundSecondaryBrush}" />
   </Style>
 
+  <!-- Paths and stack traces. By platform rather than as one list of fallbacks: "monospace" is the
+       system's own choice on Linux and no font at all on Windows, and it is only understood alone. In a
+       list, Avalonia looks for the installed names and takes a proportional font when it finds none. -->
+  <Style Selector=":is(Control).mono">
+    <Setter Property="TextElement.FontFamily">
+      <OnPlatform x:TypeArguments="FontFamily" Default="monospace" Windows="Cascadia Mono, Consolas" />
+    </Setter>
+  </Style>
+
   <!-- What is wrong with what was typed. It takes no room while it has nothing to say. -->
   <Style Selector="TextBlock.validation">
     <Setter Property="Foreground" Value="{DynamicResource EnigmaErrorBrush}" />
