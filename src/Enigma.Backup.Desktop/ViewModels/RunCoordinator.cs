@@ -19,6 +19,10 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// a run always ends closable.
 /// </para>
 /// <para>
+/// It is also the one place a run leaves the UI thread: <c>RunAsync</c> is called on it, runs the operation
+/// on the thread pool, and comes back to it to show the outcome.
+/// </para>
+/// <para>
 /// Nothing here knows about Avalonia. A test drives it through a fake <see cref="IRunDialog"/> and reads
 /// what each run was shown.
 /// </para>
@@ -57,6 +61,7 @@ public sealed class RunCoordinator : ObservableObject
     /// <param name="discardsOutput">Whether cancelling it also deletes a partial output file.</param>
     /// <param name="operation">
     /// The operation, handed the run its progress is reported on, which returns the summary of what it did.
+    /// It runs on a thread-pool thread, so anything it shows goes through <see cref="IUiDispatcher"/>.
     /// </param>
     /// <returns>
     /// What the run left behind, or <see langword="null"/> when it did not start because another one was
@@ -93,7 +98,10 @@ public sealed class RunCoordinator : ObservableObject
             run.Report($"Starting the {what}…", currentItem: null, percent: 0, isIndeterminate: true);
             _logger.LogInformation("Starting the {Operation}.", what);
 
-            summary = await operation(run, cancellation.Token);
+            // Off the UI thread from its first step: a scan enumerates the file system synchronously, and
+            // on this thread it would hold back the dialog, its progress and its Cancel button until it
+            // was done. What the operation shows or asks comes back through IUiDispatcher.
+            summary = await Task.Run(() => operation(run, cancellation.Token), cancellation.Token);
             _logger.LogInformation("The {Operation} finished: {Headline}", what, summary.Headline);
         }
         catch (OperationCanceledException)

@@ -107,8 +107,9 @@ Invariants that are easy to violate and must be preserved:
   library's dialog closes itself on any button, Escape or a scrim click, so while `IsRunning` is true
   `RunDialog` reopens it in the same call; only Cancel stops a run, and the dialog stays up to show it
   stopping. That makes `RunCoordinator.RunAsync`'s `finally`, which always calls `run.Finish(...)`,
-  load-bearing: a run never finished is a dialog nobody can close. Progress reaches the dialog only
-  through `RunViewModel.Report`. The run dialog is deliberately *not* on `DialogService`'s gate (its
+  load-bearing: a run never finished is a dialog nobody can close. The operation itself runs in the
+  coordinator's `Task.Run`, because a scan is synchronous and would otherwise hold the UI thread, dialog and
+  Cancel button included. Progress reaches the dialog only through `RunViewModel.Report`. The run dialog is deliberately *not* on `DialogService`'s gate (its
   own questions must draw above it), and there is no outcome banner and no "Last run" panel — the
   dialog is the outcome.
 - **An in-window dialog has to be given the keyboard focus.** `ContentDialog` handles Escape itself and

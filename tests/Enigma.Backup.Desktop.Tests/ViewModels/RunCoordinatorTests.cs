@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Backups;
 using Enigma.Backup.Core.Errors;
@@ -49,6 +50,55 @@ public sealed class RunCoordinatorTests
         Assert.False(run.IsRunning);
         Assert.True(run.Summary?.IsFailure);
         Assert.Equal("Something went wrong", run.DialogTitle);
+    }
+
+    [Fact]
+    public async Task ARun_GivesTheCallersThreadBackWhileTheOperationIsStillWorking()
+    {
+        Harness harness = new();
+        using ManualResetEventSlim release = new();
+        int caller = Environment.CurrentManagedThreadId;
+        int? worker = null;
+
+        // A scan does not await anything: it holds whatever thread it is given until it is done.
+        Task<RunSummary?> run = harness.Runs.RunAsync("backup", "Backing up", discardsOutput: true, (_, token) =>
+        {
+            worker = Environment.CurrentManagedThreadId;
+            release.Wait(token);
+
+            return Task.FromResult(RunSummary.FromBackup(Results.Backup()));
+        });
+
+        // Reached at all only because the operation is not running here.
+        Assert.False(run.IsCompleted);
+        Assert.True(harness.RunDialog.Last?.IsRunning);
+
+        release.Set();
+        RunSummary? summary = await run;
+
+        Assert.True(summary?.IsSuccess);
+        Assert.NotNull(worker);
+        Assert.NotEqual(caller, worker);
+    }
+
+    [Fact]
+    public async Task ARun_CanBeCancelledWhileTheOperationHoldsItsThread()
+    {
+        Harness harness = new();
+
+        Task<RunSummary?> run = harness.Runs.RunAsync("backup", "Backing up", discardsOutput: true, (_, token) =>
+        {
+            token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+            token.ThrowIfCancellationRequested();
+
+            return Task.FromResult(RunSummary.FromBackup(Results.Backup()));
+        });
+
+        harness.RunDialog.Last!.CancelCommand.Execute(null);
+        RunSummary? summary = await run;
+
+        Assert.Equal("The backup was cancelled; the partial archive was deleted.", summary?.Headline);
+        Assert.False(harness.RunDialog.Last!.IsRunning);
     }
 
     [Fact]

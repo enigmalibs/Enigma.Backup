@@ -1,6 +1,6 @@
 # CODE-REVIEW-7262 — [High] Runs off the UI thread
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-7262-runs-off-ui-thread`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
