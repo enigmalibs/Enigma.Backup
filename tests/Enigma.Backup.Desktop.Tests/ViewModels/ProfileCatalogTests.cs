@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
@@ -17,6 +18,8 @@ namespace Enigma.Backup.Desktop.Tests.ViewModels;
 /// </summary>
 public sealed class ProfileCatalogTests
 {
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
     [Fact]
     public async Task Reload_ListsEveryProfileInNameOrder_AndKeepsWhatEachHolds()
     {
@@ -27,7 +30,7 @@ public sealed class ProfileCatalogTests
         int reloads = 0;
         harness.Catalog.Reloaded += (_, _) => reloads++;
 
-        Assert.True(await harness.Catalog.ReloadAsync());
+        Assert.True(await harness.Catalog.ReloadAsync(Token));
 
         Assert.Equal(["archive", "Documents", "photos"], harness.Catalog.Names);
         Assert.True(harness.Catalog.TryGet("DOCUMENTS", out BackupProfile? documents));
@@ -45,7 +48,7 @@ public sealed class ProfileCatalogTests
         harness.Profiles.Seed(Harness.Profile("Broken"));
         harness.Profiles.Unreadable.Add("Broken");
 
-        Assert.True(await harness.Catalog.ReloadAsync());
+        Assert.True(await harness.Catalog.ReloadAsync(Token));
 
         Assert.Equal(["Documents"], harness.Catalog.Names);
         (string _, string message, MessageSeverity severity) = Assert.Single(harness.Dialogs.Messages);
@@ -58,13 +61,13 @@ public sealed class ProfileCatalogTests
     {
         Harness harness = new();
         harness.Profiles.Seed(Harness.Profile("Documents"));
-        await harness.Catalog.ReloadAsync();
+        await harness.Catalog.ReloadAsync(Token);
         int reloads = 0;
         harness.Catalog.Reloaded += (_, _) => reloads++;
 
         harness.Profiles.FailNextList = new IOException("The disk went away.");
 
-        Assert.False(await harness.Catalog.ReloadAsync());
+        Assert.False(await harness.Catalog.ReloadAsync(Token));
 
         Assert.Equal(["Documents"], harness.Catalog.Names);
         Assert.True(harness.Catalog.Contains("Documents"));
@@ -85,20 +88,20 @@ public sealed class ProfileCatalogTests
         Harness harness = new();
         harness.Profiles.Seed(Harness.Profile("Documents"));
         harness.Profiles.Seed(Harness.Profile("Photos"));
-        await harness.Catalog.ReloadAsync();
+        await harness.Catalog.ReloadAsync(Token);
 
         List<NotifyCollectionChangedAction> changes = [];
         harness.Catalog.Names.CollectionChanged += (_, e) => changes.Add(e.Action);
 
         harness.Profiles.Seed(Harness.Profile("Music"));
-        await harness.Catalog.ReloadAsync();
+        await harness.Catalog.ReloadAsync(Token);
 
         Assert.Equal([NotifyCollectionChangedAction.Add], changes);
         Assert.Equal(["Documents", "Music", "Photos"], harness.Catalog.Names);
 
         changes.Clear();
-        await harness.Profiles.DeleteAsync("Documents", TestContext.Current.CancellationToken);
-        await harness.Catalog.ReloadAsync();
+        await harness.Profiles.DeleteAsync("Documents", Token);
+        await harness.Catalog.ReloadAsync(Token);
 
         Assert.Equal([NotifyCollectionChangedAction.Remove], changes);
         Assert.Equal(["Music", "Photos"], harness.Catalog.Names);
@@ -109,10 +112,10 @@ public sealed class ProfileCatalogTests
     {
         Harness harness = new();
         harness.Profiles.Seed(Harness.Profile("docs"));
-        await harness.Catalog.ReloadAsync();
+        await harness.Catalog.ReloadAsync(Token);
 
-        await harness.Profiles.RenameAsync("docs", "Docs", TestContext.Current.CancellationToken);
-        await harness.Catalog.ReloadAsync();
+        await harness.Profiles.RenameAsync("docs", "Docs", Token);
+        await harness.Catalog.ReloadAsync(Token);
 
         Assert.Equal(["Docs"], harness.Catalog.Names);
     }
@@ -124,15 +127,15 @@ public sealed class ProfileCatalogTests
         int reloads = 0;
         harness.Catalog.Reloaded += (_, _) => reloads++;
 
-        Assert.True(await harness.Catalog.SaveAsync(Harness.Profile("Documents")));
-        Assert.True(await harness.Catalog.RenameAsync("Documents", "Papers"));
+        Assert.True(await harness.Catalog.SaveAsync(Harness.Profile("Documents"), Token));
+        Assert.True(await harness.Catalog.RenameAsync("Documents", "Papers", Token));
         Assert.Equal(["Papers"], harness.Catalog.Names);
         Assert.Equal(2, reloads);
 
-        Assert.True(await harness.Catalog.ExportAsync("Papers", "/exports/Papers.json"));
+        Assert.True(await harness.Catalog.ExportAsync("Papers", "/exports/Papers.json", Token));
         Assert.Equal(2, reloads);
 
-        Assert.True(await harness.Catalog.DeleteAsync("Papers"));
+        Assert.True(await harness.Catalog.DeleteAsync("Papers", Token));
         Assert.Empty(harness.Catalog.Names);
         Assert.Equal(3, reloads);
     }
@@ -142,14 +145,14 @@ public sealed class ProfileCatalogTests
     {
         Harness harness = new();
         harness.Profiles.Seed(Harness.Profile("Documents"));
-        await harness.Catalog.ReloadAsync();
+        await harness.Catalog.ReloadAsync(Token);
         int reloads = 0;
         harness.Catalog.Reloaded += (_, _) => reloads++;
 
         harness.Profiles.FailNextWrite = new IOException("The disk is full.");
 
-        Assert.False(await harness.Catalog.SaveAsync(Harness.Profile("Photos")));
-        Assert.Null(await harness.Catalog.ImportAsync("/downloads/notes.txt"));
+        Assert.False(await harness.Catalog.SaveAsync(Harness.Profile("Photos"), Token));
+        Assert.Null(await harness.Catalog.ImportAsync("/downloads/notes.txt", Token));
 
         Assert.Equal(0, reloads);
         Assert.Equal(["Documents"], harness.Catalog.Names);
@@ -170,10 +173,10 @@ public sealed class ProfileCatalogTests
         RecordingLogger<ProfileCatalog> log = new();
         ProfileCatalog catalog = new(store, new FakeDialogService(), log);
 
-        await catalog.ReloadAsync();
-        await catalog.RenameAsync("Documents", "Photos");
+        await catalog.ReloadAsync(Token);
+        await catalog.RenameAsync("Documents", "Photos", Token);
         store.FailNextWrite = new IOException("The disk is full.");
-        await catalog.SaveAsync(Harness.Profile("Music"));
+        await catalog.SaveAsync(Harness.Profile("Music"), Token);
 
         Assert.Equal(
             [

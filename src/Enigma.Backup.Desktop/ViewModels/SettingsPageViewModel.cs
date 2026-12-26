@@ -55,7 +55,7 @@ public sealed class SettingsPageViewModel : ObservableObject
         // then on it is the only thing that writes the file.
         _stored = store.Load();
 
-        OpenStorageFolderCommand = new AsyncRelayCommand(() => launcher.OpenFolderAsync(StorageFolder));
+        OpenStorageFolderCommand = new AsyncRelayCommand(cancellationToken => launcher.OpenFolderAsync(StorageFolder, cancellationToken));
         OpenAboutCommand = new AsyncRelayCommand(() => dialogs.ShowAboutAsync());
 
         SelectedTheme = ThemeOption.For(_stored.Theme);

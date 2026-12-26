@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Avalonia.Desktop.Controls.ContentDialog;
 using Enigma.Backup.Desktop.ViewModels;
@@ -66,12 +67,17 @@ public sealed class RunDialog : IRunDialog
     }
 
     /// <inheritdoc />
-    public Task ShowAsync(RunViewModel run)
+    public Task ShowAsync(RunViewModel run, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(run);
 
         ContentDialog host = _host
             ?? throw new InvalidOperationException("The run dialog has no host. Call SetHost first.");
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled(cancellationToken);
+        }
 
         host.Content = new RunView(run);
         _shown.Show(run);

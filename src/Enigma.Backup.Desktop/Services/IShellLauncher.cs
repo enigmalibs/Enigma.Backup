@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Enigma.Backup.Desktop.Services;
@@ -24,5 +25,6 @@ public interface IShellLauncher
     /// thing to ask before there are any.
     /// </remarks>
     /// <param name="path">The folder.</param>
-    Task OpenFolderAsync(string path);
+    /// <param name="cancellationToken">Gives up before the desktop is asked; once it has been, the folder opens.</param>
+    Task OpenFolderAsync(string path, CancellationToken cancellationToken = default);
 }

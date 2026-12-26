@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
@@ -12,6 +13,8 @@ namespace Enigma.Backup.Desktop.Tests.ViewModels;
 /// <summary>The profile bar: what it lists, what it loads, and what it writes.</summary>
 public sealed class ProfilesPageViewModelTests
 {
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
     [Fact]
     public void Status_SaysNothingIsLoaded_BeforeAnythingIs()
     {
@@ -294,6 +297,42 @@ public sealed class ProfilesPageViewModelTests
         Assert.Null(harness.ProfilesPage.SelectedProfileName);
     }
 
+    /// <remarks>
+    /// Closing the app is not a failure of the store: whatever it was still doing stops, and nothing is
+    /// said to a user who has already left.
+    /// </remarks>
+    [Fact]
+    public async Task ClosingTheApp_StopsEveryCallToTheStore_WithoutAWord()
+    {
+        Harness harness = new();
+        harness.Profiles.Seed(Harness.Profile("Documents"));
+        await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
+        harness.Dialogs.ProfileNames.Enqueue("Papers");
+        harness.Dialogs.Confirmations.Enqueue(true);
+        harness.FilePicker.ProfileImports.Enqueue("/downloads/Photos.json");
+        harness.FilePicker.ProfileExports.Enqueue("/exports/Documents.json");
+        harness.Profiles.Calls.Clear();
+        string status = harness.ProfilesPage.StatusText;
+
+        harness.Lifetime.StopApplication();
+
+        await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
+        await harness.ProfilesPage.SaveProfileCommand.ExecuteAsync(null);
+        await harness.ProfilesPage.RenameProfileCommand.ExecuteAsync(null);
+        await harness.ProfilesPage.ExportProfileCommand.ExecuteAsync(null);
+        await harness.ProfilesPage.ImportProfileCommand.ExecuteAsync(null);
+        await harness.ProfilesPage.DeleteProfileCommand.ExecuteAsync(null);
+
+        // Each was asked for with the token, and gave up on it.
+        Assert.Equal(
+            ["List", "Save:Documents", "Rename:Documents->Papers", "Export:Documents->/exports/Documents.json", "Import:/downloads/Photos.json", "Delete:Documents"],
+            harness.Profiles.Calls);
+        Assert.True(harness.Profiles.Contains("Documents"));
+        Assert.Equal(["Documents"], harness.ProfilesPage.ProfileNames);
+        Assert.Equal(status, harness.ProfilesPage.StatusText);
+        Assert.Empty(harness.Dialogs.Messages);
+    }
+
     [Fact]
     public async Task NewProfile_ClearsTheSelectionAndTheEditor()
     {
@@ -375,8 +414,8 @@ public sealed class ProfilesPageViewModelTests
         await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
         harness.ProfileEditor.AddInputs(["/more"]);
 
-        await harness.Profiles.DeleteAsync("Documents", TestContext.Current.CancellationToken);
-        await harness.Catalog.ReloadAsync();
+        await harness.Profiles.DeleteAsync("Documents", Token);
+        await harness.Catalog.ReloadAsync(Token);
 
         Assert.Null(harness.ProfilesPage.SelectedProfileName);
         Assert.Equal(2, harness.ProfileEditor.Inputs.Count);

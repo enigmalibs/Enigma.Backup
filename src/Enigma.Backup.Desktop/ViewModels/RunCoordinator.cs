@@ -98,7 +98,7 @@ public sealed class RunCoordinator : ObservableObject
 
         try
         {
-            await _runDialog.ShowAsync(run);
+            await _runDialog.ShowAsync(run, cancellation.Token);
 
             run.Report($"Starting the {what}…", currentItem: null, percent: 0, isIndeterminate: true);
             _logger.LogInformation("Starting the {Operation}.", what);

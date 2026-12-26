@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
@@ -69,23 +70,24 @@ public sealed class ProfileCatalog
     public bool TryGet(string name, [NotNullWhen(true)] out BackupProfile? profile) => _profiles.TryGetValue(name, out profile);
 
     /// <summary>Reads the store again.</summary>
+    /// <param name="cancellationToken">Stops reading, which leaves everything as it was and says nothing.</param>
     /// <returns><see langword="false"/> when the store itself could not be read, which leaves everything as it was.</returns>
     /// <remarks>
     /// A profile file that cannot be read is left out and named in one warning; one bad file must not
     /// hide every other profile.
     /// </remarks>
-    public async Task<bool> ReloadAsync()
+    public async Task<bool> ReloadAsync(CancellationToken cancellationToken = default)
     {
         Dictionary<string, BackupProfile> loaded = new(StringComparer.OrdinalIgnoreCase);
         List<string> unreadable = [];
 
         try
         {
-            foreach (string name in await _store.ListAsync())
+            foreach (string name in await _store.ListAsync(cancellationToken))
             {
                 try
                 {
-                    loaded[name] = await _store.LoadAsync(name);
+                    loaded[name] = await _store.LoadAsync(name, cancellationToken);
                 }
                 catch (Exception exception) when (exception is ProfileFormatException or IOException or UnauthorizedAccessException)
                 {
@@ -93,6 +95,10 @@ public sealed class ProfileCatalog
                     unreadable.Add($"'{name}': {exception.UserMessage}");
                 }
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -128,18 +134,19 @@ public sealed class ProfileCatalog
 
     /// <summary>Writes a profile under its own name, replacing the one that was there, and reads the store again.</summary>
     /// <param name="profile">The profile to write.</param>
+    /// <param name="cancellationToken">Stops the change.</param>
     /// <returns>Whether it was saved.</returns>
-    public async Task<bool> SaveAsync(BackupProfile profile)
+    public async Task<bool> SaveAsync(BackupProfile profile, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
-        if (!await TryStoreAsync(() => _store.SaveAsync(profile), "saved", profile.Name))
+        if (!await TryStoreAsync(() => _store.SaveAsync(profile, cancellationToken), "saved", profile.Name, cancellationToken))
         {
             return false;
         }
 
         _logger.LogInformation("Saved the profile {Profile}.", profile.Name);
-        await ReloadAsync();
+        await ReloadAsync(cancellationToken);
 
         return true;
     }
@@ -147,50 +154,53 @@ public sealed class ProfileCatalog
     /// <summary>Gives a profile another name, and reads the store again.</summary>
     /// <param name="name">The profile's current name.</param>
     /// <param name="newName">The name to give it.</param>
+    /// <param name="cancellationToken">Stops the change.</param>
     /// <returns>Whether it was renamed.</returns>
-    public async Task<bool> RenameAsync(string name, string newName)
+    public async Task<bool> RenameAsync(string name, string newName, CancellationToken cancellationToken = default)
     {
-        if (!await TryStoreAsync(() => _store.RenameAsync(name, newName), "renamed", name))
+        if (!await TryStoreAsync(() => _store.RenameAsync(name, newName, cancellationToken), "renamed", name, cancellationToken))
         {
             return false;
         }
 
         _logger.LogInformation("Renamed the profile {OldProfile} to {NewProfile}.", name, newName);
-        await ReloadAsync();
+        await ReloadAsync(cancellationToken);
 
         return true;
     }
 
     /// <summary>Deletes a profile, and reads the store again.</summary>
     /// <param name="name">The profile's name.</param>
+    /// <param name="cancellationToken">Stops the change.</param>
     /// <returns>Whether it was deleted.</returns>
-    public async Task<bool> DeleteAsync(string name)
+    public async Task<bool> DeleteAsync(string name, CancellationToken cancellationToken = default)
     {
-        if (!await TryStoreAsync(() => _store.DeleteAsync(name), "deleted", name))
+        if (!await TryStoreAsync(() => _store.DeleteAsync(name, cancellationToken), "deleted", name, cancellationToken))
         {
             return false;
         }
 
         _logger.LogInformation("Deleted the profile {Profile}.", name);
-        await ReloadAsync();
+        await ReloadAsync(cancellationToken);
 
         return true;
     }
 
     /// <summary>Copies a profile file from anywhere on disk into the store, and reads the store again.</summary>
     /// <param name="path">The file to import.</param>
+    /// <param name="cancellationToken">Stops the import.</param>
     /// <returns>The name the profile was stored under, or <see langword="null"/> when it was not imported.</returns>
-    public async Task<string?> ImportAsync(string path)
+    public async Task<string?> ImportAsync(string path, CancellationToken cancellationToken = default)
     {
         string? name = null;
 
-        if (!await TryStoreAsync(async () => name = (await _store.ImportAsync(path)).Name, "imported", path))
+        if (!await TryStoreAsync(async () => name = (await _store.ImportAsync(path, cancellationToken)).Name, "imported", path, cancellationToken))
         {
             return null;
         }
 
         _logger.LogInformation("Imported the profile {Profile} from {Path}.", name, path);
-        await ReloadAsync();
+        await ReloadAsync(cancellationToken);
 
         return name;
     }
@@ -198,10 +208,11 @@ public sealed class ProfileCatalog
     /// <summary>Writes a profile, as last saved, to a file anywhere on disk.</summary>
     /// <param name="name">The profile's name.</param>
     /// <param name="path">The file to write.</param>
+    /// <param name="cancellationToken">Stops the export.</param>
     /// <returns>Whether it was exported.</returns>
-    public async Task<bool> ExportAsync(string name, string path)
+    public async Task<bool> ExportAsync(string name, string path, CancellationToken cancellationToken = default)
     {
-        if (!await TryStoreAsync(() => _store.ExportAsync(name, path), "exported", name))
+        if (!await TryStoreAsync(() => _store.ExportAsync(name, path, cancellationToken), "exported", name, cancellationToken))
         {
             return false;
         }
@@ -215,13 +226,18 @@ public sealed class ProfileCatalog
     /// <param name="operation">The change.</param>
     /// <param name="done">What it does to a profile, as "saved" or "renamed".</param>
     /// <param name="profile">The profile's name, or the file it comes from when it has none yet.</param>
-    private async Task<bool> TryStoreAsync(Func<Task> operation, string done, string profile)
+    /// <param name="cancellationToken">What the change was started with: stopped by it, it is not made, and that is not said.</param>
+    private async Task<bool> TryStoreAsync(Func<Task> operation, string done, string profile, CancellationToken cancellationToken)
     {
         try
         {
             await operation();
 
             return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
         }
         catch (Exception exception) when (exception
             is ProfileNotFoundException

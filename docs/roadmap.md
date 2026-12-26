@@ -81,7 +81,7 @@
 | CODE-REVIEW-E70E | [Low] Observe discarded HideAsync            | DONE   | docs/plan/CODE-REVIEW-E70E.md |
 | CODE-REVIEW-6559 | [Low] async void handlers delegate           | DONE   | docs/plan/CODE-REVIEW-6559.md |
 | CODE-REVIEW-78F2 | [Low] Async zip calls                        | DONE   | docs/plan/CODE-REVIEW-78F2.md |
-| CODE-REVIEW-4E59 | [Low] Cancellation tokens in the Desktop     | TODO   | docs/plan/CODE-REVIEW-4E59.md |
+| CODE-REVIEW-4E59 | [Low] Cancellation tokens in the Desktop     | DONE   | docs/plan/CODE-REVIEW-4E59.md |
 | CODE-REVIEW-1FF5 | [Low] Record the *.Tests naming              | TODO   | docs/plan/CODE-REVIEW-1FF5.md |
 | CODE-REVIEW-CB8C | [Low] Restored files start private           | TODO   | docs/plan/CODE-REVIEW-CB8C.md |
 | CODE-REVIEW-3AFA | [Low] Size limit on small files              | TODO   | docs/plan/CODE-REVIEW-3AFA.md |

@@ -4,6 +4,7 @@ using Enigma.Backup.Core.Hosting;
 using Enigma.Backup.Desktop.Hosting;
 using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.Settings;
+using Enigma.Backup.Desktop.Tests.TestSupport;
 using Enigma.Backup.Desktop.ViewModels;
 using Enigma.Backup.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -245,7 +246,9 @@ public sealed class ServiceCollectionExtensionsTests
     {
         ServiceCollection services = [];
 
+        // What the host brings by itself.
         services.AddLogging();
+        services.AddSingleton<IHostApplicationLifetime>(new FakeAppLifetime());
         services.AddEnigmaBackupCore();
         services.AddEnigmaBackupDesktop();
 

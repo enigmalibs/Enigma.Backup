@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
+using Microsoft.Extensions.Hosting;
 
 namespace Enigma.Backup.Desktop.ViewModels;
 
@@ -34,6 +36,9 @@ public sealed class ProfilesPageViewModel : ObservableObject
     private readonly IFilePicker _filePicker;
     private readonly IDialogService _dialogs;
 
+    /// <summary>Cancelled as the app closes, so that a store that has stalled holds nothing up.</summary>
+    private readonly CancellationToken _closing;
+
     private bool _reloading;
 
     /// <summary>Creates the page's view model.</summary>
@@ -41,20 +46,24 @@ public sealed class ProfilesPageViewModel : ObservableObject
     /// <param name="createEditor">Makes the page's editor: the working copy of the profile being edited.</param>
     /// <param name="filePicker">Chooses the file a profile is imported from or exported to.</param>
     /// <param name="dialogs">Asks for names and confirmations.</param>
+    /// <param name="lifetime">Says when the app closes, which stops whatever the store is still doing.</param>
     public ProfilesPageViewModel(
         ProfileCatalog catalog,
         Func<ProfileEditorViewModel> createEditor,
         IFilePicker filePicker,
-        IDialogService dialogs)
+        IDialogService dialogs,
+        IHostApplicationLifetime lifetime)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(createEditor);
         ArgumentNullException.ThrowIfNull(filePicker);
         ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(lifetime);
 
         _catalog = catalog;
         _filePicker = filePicker;
         _dialogs = dialogs;
+        _closing = lifetime.ApplicationStopping;
 
         Editor = createEditor();
         Editor.Changed += OnEditorChanged;
@@ -192,7 +201,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
 
     private async Task OnRefreshProfilesAsync()
     {
-        if (!await _catalog.ReloadAsync())
+        if (!await _catalog.ReloadAsync(_closing))
         {
             return;
         }
@@ -257,7 +266,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
 
     private async Task SaveUnderAsync(string name)
     {
-        if (!await _catalog.SaveAsync(Editor.ToProfile(name)))
+        if (!await _catalog.SaveAsync(Editor.ToProfile(name), _closing))
         {
             return;
         }
@@ -287,7 +296,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
             return;
         }
 
-        if (!await _catalog.RenameAsync(current, name))
+        if (!await _catalog.RenameAsync(current, name, _closing))
         {
             return;
         }
@@ -313,7 +322,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
             return;
         }
 
-        if (!await _catalog.DeleteAsync(name))
+        if (!await _catalog.DeleteAsync(name, _closing))
         {
             return;
         }
@@ -330,7 +339,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
             return;
         }
 
-        if (await _catalog.ImportAsync(path) is not string name)
+        if (await _catalog.ImportAsync(path, _closing) is not string name)
         {
             return;
         }
@@ -351,7 +360,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
             return;
         }
 
-        if (!await _catalog.ExportAsync(name, path))
+        if (!await _catalog.ExportAsync(name, path, _closing))
         {
             return;
         }

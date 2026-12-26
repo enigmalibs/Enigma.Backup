@@ -1,6 +1,6 @@
 # CODE-REVIEW-4E59 — [Low] Cancellation tokens in the Desktop
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-4e59-desktop-tokens`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
