@@ -65,7 +65,7 @@
 | CODE-REVIEW-9EBC | [Medium] Report failed best-effort steps     | DONE   | docs/plan/CODE-REVIEW-9EBC.md |
 | CODE-REVIEW-9E30 | [Medium] Destination failure tests           | DONE   | docs/plan/CODE-REVIEW-9E30.md |
 | CODE-REVIEW-C042 | [Medium] Test the dialog plumbing            | DONE   | docs/plan/CODE-REVIEW-C042.md |
-| CODE-REVIEW-D0F9 | [Medium] Bound and cancel the KDF            | TODO   | docs/plan/CODE-REVIEW-D0F9.md |
+| CODE-REVIEW-D0F9 | [Medium] Bound and cancel the KDF            | DONE   | docs/plan/CODE-REVIEW-D0F9.md |
 | CODE-REVIEW-3AD8 | [Medium] Host content root and dispose       | TODO   | docs/plan/CODE-REVIEW-3AD8.md |
 | CODE-REVIEW-7045 | [Medium] Verify reads the file once          | TODO   | docs/plan/CODE-REVIEW-7045.md |
 | CODE-REVIEW-90D0 | [Medium] Virtualise the outcome lists        | TODO   | docs/plan/CODE-REVIEW-90D0.md |

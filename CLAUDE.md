@@ -188,7 +188,8 @@ Invariants that are easy to violate and must be preserved:
   build are in people's hands, so **any** change to the layout bumps the version byte and is called
   out as breaking in `RELEASENOTES.md`. Every release since has carried the opposite claim — that the
   byte is unchanged and old archives still open — and `GoldenArchiveCompatibilityTests` is what backs
-  it.
+  it. The reader's limits (`Ebk1Options.Max…`) are not layout: they bound what somebody else's header can
+  make the app allocate and compute, and may move as long as they keep what every release has written.
 - **A profile is written as the lowest format version that can express it.**
   `BackupProfile.CurrentFormatVersion` is 2 and `MinimumFormatVersion` is 1; `ProfileSerializer` reads
   both and writes **2 only when the profile carries something version 1 has no field for, or names a

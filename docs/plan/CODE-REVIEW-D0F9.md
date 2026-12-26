@@ -1,6 +1,6 @@
 # CODE-REVIEW-D0F9 — [Medium] Bound and cancel the KDF
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-d0f9-bound-kdf`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

@@ -9,8 +9,13 @@ namespace Enigma.Backup.Core.Encryption;
 /// <remarks>
 /// <para>
 /// Reading never consults this type — every value that matters is recorded in the file's own header,
-/// so an archive written by any build, with any settings, stays readable. Only the bounds below apply
-/// on the way in, as a guard against a header that asks for an impossible allocation.
+/// so an archive written by any build stays readable. Only the bounds below apply on the way in. They
+/// are there because a header is somebody else's word: one asking for gigabytes, or for hours of
+/// computing, would otherwise get them as soon as a password is typed.
+/// </para>
+/// <para>
+/// The bounds are this build's, not the format's: they can move without a new container version, as long
+/// as they keep what a released build has written. Every release so far has written the defaults.
 /// </para>
 /// <para>
 /// Registered as a singleton by <c>AddEnigmaBackupCore</c>. The defaults are RFC 9106's second
@@ -45,8 +50,8 @@ public sealed class Ebk1Options
     /// <summary>Smallest chunk size this build writes or reads.</summary>
     public const int MinChunkSize = 1024;
 
-    /// <summary>Largest chunk size this build writes or reads: 256 MiB.</summary>
-    public const int MaxChunkSize = 256 * 1024 * 1024;
+    /// <summary>Largest chunk size this build writes or reads: 64 MiB.</summary>
+    public const int MaxChunkSize = 64 * 1024 * 1024;
 
     /// <summary>Smallest salt Argon2 accepts.</summary>
     public const int MinSaltLength = 8;
@@ -57,14 +62,14 @@ public sealed class Ebk1Options
     /// <summary>Smallest Argon2id memory cost, in kibibytes.</summary>
     public const int MinMemoryKiB = 8;
 
-    /// <summary>Largest Argon2id memory cost this build will attempt: 4 GiB.</summary>
-    public const int MaxMemoryKiB = 4 * 1024 * 1024;
+    /// <summary>Largest Argon2id memory cost this build will attempt: 1 GiB.</summary>
+    public const int MaxMemoryKiB = 1024 * 1024;
 
     /// <summary>Largest number of Argon2id passes this build will attempt.</summary>
-    public const int MaxIterations = 10_000;
+    public const int MaxIterations = 64;
 
     /// <summary>Largest number of Argon2id lanes this build will attempt.</summary>
-    public const int MaxParallelism = 1024;
+    public const int MaxParallelism = 16;
 
     /// <summary>Argon2id memory cost, in kibibytes.</summary>
     public int MemoryKiB

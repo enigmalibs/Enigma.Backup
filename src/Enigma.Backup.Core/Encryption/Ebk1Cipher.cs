@@ -56,10 +56,16 @@ internal sealed class Ebk1Cipher : IDisposable
     /// <summary>Derives the container's key from a password.</summary>
     /// <param name="header">The header holding the salt and the Argon2id cost parameters.</param>
     /// <param name="password">The password, used for this call only.</param>
-    /// <param name="cancellationToken">Cancels before the derivation starts.</param>
+    /// <param name="cancellationToken">Stops waiting for the key.</param>
     /// <remarks>
+    /// <para>
     /// Argon2id is deliberately expensive — hundreds of milliseconds at the default cost — so it runs
     /// off the calling thread: a caller on a UI thread must not freeze while a key is stretched.
+    /// </para>
+    /// <para>
+    /// It cannot be interrupted once it has started, and a header may ask for far more than the default. So
+    /// a cancellation leaves it behind: the caller is free at once, and the key it still produces is wiped.
+    /// </para>
     /// </remarks>
     public static async Task<Ebk1Cipher> CreateAsync(Ebk1Header header, string password, CancellationToken cancellationToken = default)
     {
@@ -68,31 +74,52 @@ internal sealed class Ebk1Cipher : IDisposable
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        byte[] key = await Task.Run(
-            () =>
-            {
-                byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
+        Task<byte[]> derivation = Task.Run(() => DeriveKey(header, password), CancellationToken.None);
 
-                try
+        try
+        {
+            return new Ebk1Cipher(header, await derivation.WaitAsync(cancellationToken).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException)
+        {
+            _ = derivation.ContinueWith(
+                static abandoned =>
                 {
-                    return new Argon2ServiceFactory().CreateArgon2Service().DeriveKey(
-                        passwordBytes,
-                        header.Salt,
-                        header.Iterations,
-                        header.MemoryKiB,
-                        header.Parallelism,
-                        KeyLength,
-                        Argon2Variant.Argon2id,
-                        Argon2Version.Version13);
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(passwordBytes);
-                }
-            },
-            cancellationToken).ConfigureAwait(false);
+                    // Reading Exception is what keeps a failure nobody waits for from being reported as an
+                    // unobserved one.
+                    if (abandoned.Exception is null)
+                    {
+                        CryptographicOperations.ZeroMemory(abandoned.Result);
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
 
-        return new Ebk1Cipher(header, key);
+            throw;
+        }
+    }
+
+    private static byte[] DeriveKey(Ebk1Header header, string password)
+    {
+        byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
+
+        try
+        {
+            return new Argon2ServiceFactory().CreateArgon2Service().DeriveKey(
+                passwordBytes,
+                header.Salt,
+                header.Iterations,
+                header.MemoryKiB,
+                header.Parallelism,
+                KeyLength,
+                Argon2Variant.Argon2id,
+                Argon2Version.Version13);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(passwordBytes);
+        }
     }
 
     /// <summary>Seals one chunk.</summary>
