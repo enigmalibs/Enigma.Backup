@@ -1,6 +1,6 @@
 # CODE-REVIEW-2FC3 — [Medium] Name the side that failed
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-2fc3-name-failing-side`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

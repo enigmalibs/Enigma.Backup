@@ -56,6 +56,7 @@ public sealed class RunCoordinatorTests
     public async Task ARun_GivesTheCallersThreadBackWhileTheOperationIsStillWorking()
     {
         Harness harness = new();
+        using ManualResetEventSlim started = new();
         using ManualResetEventSlim release = new();
         int caller = Environment.CurrentManagedThreadId;
         int? worker = null;
@@ -64,12 +65,15 @@ public sealed class RunCoordinatorTests
         Task<RunSummary?> run = harness.Runs.RunAsync("backup", "Backing up", discardsOutput: true, (_, token) =>
         {
             worker = Environment.CurrentManagedThreadId;
+            started.Set();
             release.Wait(token);
 
             return Task.FromResult(RunSummary.FromBackup(Results.Backup()));
         });
 
-        // Reached at all only because the operation is not running here.
+        // Reached at all only because the operation is not running here. Blocking until it has started keeps
+        // hold of this thread, which the pool could otherwise hand to the operation once the test awaits.
+        started.Wait(TestContext.Current.CancellationToken);
         Assert.False(run.IsCompleted);
         Assert.True(harness.RunDialog.Last?.IsRunning);
 

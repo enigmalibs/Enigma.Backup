@@ -292,6 +292,52 @@ public sealed class BackupServiceTests
         Assert.Equal(4 * 1024 * 1024, result.BytesProcessed);
     }
 
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd)]
+    [InlineData(CompressionAlgorithm.Zip)]
+    public async Task RunAsync_WhenASourceFailsMidEntry_NamesTheSource(CompressionAlgorithm compression)
+    {
+        using TempDirectory temp = new();
+        string path = WriteNoise(temp, "source/failing.bin");
+
+        BackupFailedException exception = await FailAsync(temp, compression, report => report.CurrentPath == path ? path : null);
+
+        Assert.StartsWith($"'{path}' became unreadable", exception.Message, StringComparison.Ordinal);
+        Assert.NotNull(exception.InnerException);
+        Assert.Empty(Directory.GetFiles(temp.Resolve("out")));
+    }
+
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd)]
+    [InlineData(CompressionAlgorithm.Zip)]
+    public async Task RunAsync_WhenTheDiskFillsUp_NamesTheArchiveAndNotTheFileInFlight(CompressionAlgorithm compression)
+    {
+        using TempDirectory temp = new();
+        string path = WriteNoise(temp, "source/innocent.bin");
+
+        BackupFailedException exception = await FailAsync(
+            temp,
+            compression,
+            report => report.CurrentPath == path ? Assert.Single(Directory.GetFiles(temp.Resolve("out"))) : null);
+
+        Assert.StartsWith($"The archive '{temp.Resolve("out/Documents_2026-07-31_234506")}", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("innocent.bin", exception.Message, StringComparison.Ordinal);
+        Assert.NotNull(exception.InnerException);
+        Assert.Empty(Directory.GetFiles(temp.Resolve("out")));
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenTheOutputFolderCannotBeMade_SaysSo()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        temp.WriteFile("out", "a file where the folder should be");
+
+        BackupFailedException exception = await Assert.ThrowsAsync<BackupFailedException>(() => RunAsync(temp));
+
+        Assert.StartsWith($"The output folder '{temp.Resolve("out")}' could not be created", exception.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task RunAsync_WithAnEncryptingProfile_WritesAnEbk1Container()
     {
@@ -336,6 +382,46 @@ public sealed class BackupServiceTests
             Pipeline.Backup(Clock()).RunAsync(null!, password: null, Strict(), progress: null, Token));
         await Assert.ThrowsAsync<ArgumentNullException>(() =>
             Pipeline.Backup(Clock()).RunAsync(Profile(temp), password: null, null!, progress: null, Token));
+    }
+
+    /// <summary>Writes a file that does not compress, large enough to reach the disk before it is finished.</summary>
+    private static string WriteNoise(TempDirectory temp, string relativePath)
+    {
+        string path = temp.WriteFile(relativePath, string.Empty);
+        File.WriteAllBytes(path, RandomNumberGenerator.GetBytes(4 * 1024 * 1024));
+
+        return path;
+    }
+
+    /// <summary>Runs a backup during which one open file stops working, and returns the failure.</summary>
+    /// <param name="temp">Where the run reads and writes.</param>
+    /// <param name="compression">The archive to write.</param>
+    /// <param name="fileToBreak">The open file to break at this point of the run, or null to go on.</param>
+    private static async Task<BackupFailedException> FailAsync(
+        TempDirectory temp,
+        CompressionAlgorithm compression,
+        Func<BackupProgress, string?> fileToBreak)
+    {
+        if (!OpenFile.CanBreak)
+        {
+            Assert.Skip("A file can only be broken while it is open on Linux.");
+        }
+
+        bool broken = false;
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (!broken && fileToBreak(report) is string path)
+            {
+                broken = true;
+                OpenFile.Break(path);
+            }
+        });
+
+        BackupProfile profile = Profile(temp);
+        profile.Compression = compression;
+
+        return await Assert.ThrowsAsync<BackupFailedException>(() =>
+            Pipeline.Backup(Clock()).RunAsync(profile, password: null, Strict(), progress, Token));
     }
 
     private static Task<BackupResult> RunAsync(

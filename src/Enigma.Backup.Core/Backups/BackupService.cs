@@ -105,7 +105,7 @@ public sealed class BackupService : IBackupService
         reporter.SetTotals(scan.FileCount, scan.TotalBytes);
 
         string outputDirectory = Path.GetFullPath(profile.OutputDirectory);
-        Directory.CreateDirectory(outputDirectory);
+        CreateOutputDirectory(outputDirectory);
 
         string outputPath = ArchiveNaming.ResolveFreePath(
             outputDirectory,
@@ -123,12 +123,21 @@ public sealed class BackupService : IBackupService
                 .ConfigureAwait(false);
             sidecarPath = await Sha256Sidecar.WriteAsync(outputPath, hashHex, cancellationToken).ConfigureAwait(false);
         }
-        catch
+        catch (Exception exception)
         {
             // The streams are already disposed by the time this runs, so the file can be removed on
             // Windows too.
             TryDelete(outputPath);
             TryDelete(Sha256Sidecar.GetPath(outputPath));
+
+            // A source that failed has said so itself, so what is left is the archive: the disk is full,
+            // the drive is gone. Decided out here because closing the layers writes too, and on a full disk
+            // it is that last write whose exception comes out.
+            if (exception is (IOException or UnauthorizedAccessException) and not BackupFailedException)
+            {
+                throw new BackupFailedException($"The archive '{outputPath}' could not be written: {exception.Message}", exception);
+            }
+
             throw;
         }
 
@@ -239,18 +248,11 @@ public sealed class BackupService : IBackupService
             long length = source.Length;
             reporter.StartFile(entry.SourcePath);
 
-            using FixedLengthReadStream data = new(source, length, reporter.AddBytes);
+            using FixedLengthReadStream data = new(source, entry.SourcePath, length, reporter.AddBytes);
 
-            try
-            {
-                await writer.WriteFileAsync(entry, data, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The entry's header is already in the stream, so this one cannot be skipped: the
-                // archive is compromised and the run has to end. The partial file is deleted.
-                throw new IOException($"'{entry.SourcePath}' became unreadable while it was being archived: {exception.Message}", exception);
-            }
+            // The entry's header is in the stream before its data, so a failure from here on cannot be
+            // skipped: the archive is compromised and the run has to end. The partial file is deleted.
+            await writer.WriteFileAsync(entry, data, cancellationToken).ConfigureAwait(false);
 
             if (data.SourcePadded)
             {
@@ -317,6 +319,18 @@ public sealed class BackupService : IBackupService
                     return null;
                 }
             }
+        }
+    }
+
+    private static void CreateOutputDirectory(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new BackupFailedException($"The output folder '{path}' could not be created: {exception.Message}", exception);
         }
     }
 
