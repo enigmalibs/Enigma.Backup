@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Enigma.Backup.Core;
 using Microsoft.Extensions.Logging;
 
 namespace Enigma.Backup.Desktop.Settings;
@@ -96,6 +97,13 @@ public sealed class AppSettingsStore : IAppSettingsStore
 
         try
         {
+            if (new FileInfo(FilePath).IsTooLargeToReadWhole)
+            {
+                _logger.LogWarning("The settings file {Path} is too large to be one; the defaults apply.", FilePath);
+
+                return new AppSettings();
+            }
+
             return Parse(File.ReadAllText(FilePath));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)

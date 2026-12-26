@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Enigma.Backup.Core;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Settings;
 using Enigma.Backup.Desktop.Tests.TestSupport;
@@ -88,6 +89,21 @@ public sealed class AppSettingsStoreTests
 
         Assert.Equal(AppTheme.System, settings.Theme);
         Assert.Equal(AppSettings.CurrentFormatVersion, settings.FormatVersion);
+    }
+
+    /// <remarks>
+    /// The choice in it is a good one, so only the file's length can have refused it.
+    /// </remarks>
+    [Fact]
+    public void AFileFarTooLargeToBeTheSettingsIsNotRead_AndIsLogged()
+    {
+        using TempDirectory temp = new();
+        RecordingLogger<AppSettingsStore> logger = new();
+        AppSettingsStore store = new(temp.Combine("settings.json"), logger);
+        File.WriteAllText(store.FilePath, "{\"formatVersion\": 1, \"theme\": \"Dark\"}".PadRight((int)FileInfoExtensions.MaximumWholeReadLength + 1));
+
+        Assert.Equal(AppTheme.System, store.Load().Theme);
+        Assert.Contains("too large", Assert.Single(logger.Entries).Message, StringComparison.Ordinal);
     }
 
     [Fact]

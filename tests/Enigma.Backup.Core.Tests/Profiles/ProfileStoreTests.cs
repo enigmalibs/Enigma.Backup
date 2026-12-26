@@ -135,6 +135,51 @@ public sealed class ProfileStoreTests
         Assert.Equal("missing", exception.Name);
     }
 
+    /// <remarks>
+    /// The file is a profile with room to spare, so only its length can have refused it: read, it would load.
+    /// </remarks>
+    [Fact]
+    public async Task LoadAsync_RefusesAFileFarTooLargeToBeAProfile()
+    {
+        using TempDirectory temp = new();
+        ProfileStore store = new(temp.FullPath);
+        WriteOversizedProfile(Path.Combine(temp.FullPath, "Huge.json"));
+
+        ProfileFormatException exception = await Assert.ThrowsAsync<ProfileFormatException>(() => store.LoadAsync("Huge", Token));
+
+        Assert.Contains("too large", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ImportAsync_RefusesAFileFarTooLargeToBeAProfile(bool throughALink)
+    {
+        using TempDirectory temp = new();
+        ProfileStore store = new(Path.Combine(temp.FullPath, "store"));
+        string path = Path.Combine(temp.FullPath, "Huge.json");
+        WriteOversizedProfile(path);
+
+        if (throughALink)
+        {
+            string link = Path.Combine(temp.FullPath, "Link.json");
+            try
+            {
+                File.CreateSymbolicLink(link, path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Assert.Skip($"This machine does not allow creating a symbolic link: {exception.Message}");
+            }
+
+            path = link;
+        }
+
+        await Assert.ThrowsAsync<ProfileFormatException>(() => store.ImportAsync(path, Token));
+
+        Assert.Empty(await store.ListAsync(Token));
+    }
+
     [Fact]
     public async Task LoadAsync_TakesTheNameFromTheFileRatherThanTheJson()
     {
@@ -299,6 +344,9 @@ public sealed class ProfileStoreTests
         await Assert.ThrowsAsync<FileNotFoundException>(
             () => store.ImportAsync(Path.Combine(temp.FullPath, "nothing.json"), Token));
     }
+
+    private static void WriteOversizedProfile(string path) =>
+        File.WriteAllText(path, """{ "formatVersion": 1, "name": "Huge", "inputs": [] }""".PadRight((int)FileInfoExtensions.MaximumWholeReadLength + 1));
 
     private static BackupProfile SampleProfile(string name = "Documents") => new()
     {

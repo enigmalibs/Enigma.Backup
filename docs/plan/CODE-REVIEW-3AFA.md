@@ -1,6 +1,6 @@
 # CODE-REVIEW-3AFA — [Low] Size limit on small files
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-3afa-small-file-limit`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

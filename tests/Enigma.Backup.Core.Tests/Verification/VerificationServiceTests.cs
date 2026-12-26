@@ -101,6 +101,21 @@ public sealed class VerificationServiceTests
         Assert.Equal(VerificationOutcome.SidecarUnreadable, result.Outcome);
     }
 
+    /// <remarks>
+    /// The checksum in it is the right one, so only the file's length can have refused it.
+    /// </remarks>
+    [Fact]
+    public async Task VerifyAsync_WithASidecarFarTooLargeToBeOne_DoesNotReadIt()
+    {
+        using TempDirectory temp = new();
+        BackupResult backup = await BackupAsync(temp);
+        await File.AppendAllTextAsync(backup.SidecarPath, new string('\n', (int)FileInfoExtensions.MaximumWholeReadLength), Token);
+
+        VerificationResult result = await VerifyAsync(backup.OutputPath);
+
+        Assert.Equal(VerificationOutcome.SidecarUnreadable, result.Outcome);
+    }
+
     [Fact]
     public async Task VerifyAsync_AcceptsTheBinaryModeSidecarFormat()
     {

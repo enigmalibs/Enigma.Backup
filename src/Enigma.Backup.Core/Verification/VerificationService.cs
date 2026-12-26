@@ -135,6 +135,11 @@ public sealed class VerificationService : IVerificationService
     /// <summary>The digest a checksum file holds, or <see langword="null"/> when it holds none.</summary>
     private static async Task<string?> ReadExpectedDigestAsync(string sidecarPath, CancellationToken cancellationToken)
     {
+        if (new FileInfo(sidecarPath).IsTooLargeToReadWhole)
+        {
+            return null;
+        }
+
         string contents = await File.ReadAllTextAsync(sidecarPath, cancellationToken).ConfigureAwait(false);
 
         return Sha256Sidecar.TryParse(contents, out string digest) ? digest : null;
