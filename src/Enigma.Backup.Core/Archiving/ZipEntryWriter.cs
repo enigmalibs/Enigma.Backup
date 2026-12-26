@@ -50,7 +50,7 @@ internal sealed class ZipEntryWriter : IArchiveEntryWriter
     }
 
     /// <inheritdoc />
-    public Task WriteDirectoryAsync(ScanEntry entry, CancellationToken cancellationToken)
+    public async Task WriteDirectoryAsync(ScanEntry entry, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -62,9 +62,7 @@ internal sealed class ZipEntryWriter : IArchiveEntryWriter
         // Opened and closed at once, because an entry that is never opened is only written when the
         // archive is disposed — which would move every directory's header past the data of the files
         // that came after it.
-        zipEntry.Open().Dispose();
-
-        return Task.CompletedTask;
+        await using Stream nothing = await zipEntry.OpenAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -77,21 +75,14 @@ internal sealed class ZipEntryWriter : IArchiveEntryWriter
         ZipArchiveEntry zipEntry = _zip.CreateEntry(entry.ArchivePath, CompressionLevel.Optimal);
         zipEntry.LastWriteTime = ToZipTime(entry.LastWriteTime);
 
-        await using Stream target = zipEntry.Open();
+        await using Stream target = await zipEntry.OpenAsync(cancellationToken).ConfigureAwait(false);
 
         await data.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync()
-    {
-        // Synchronous by necessity: this is what writes the central directory, and ZipArchive has no
-        // asynchronous disposal. The stream below it is a hashing stream over a file, so the write is
-        // a memcpy and a buffered file write, not a network round trip.
-        _zip.Dispose();
-
-        return ValueTask.CompletedTask;
-    }
+    /// <remarks>This is what writes the central directory.</remarks>
+    public ValueTask DisposeAsync() => _zip.DisposeAsync();
 
     /// <summary>
     /// The instant as a zip records it: the local wall-clock time, clamped to what a DOS date can hold.

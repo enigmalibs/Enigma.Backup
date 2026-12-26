@@ -1,6 +1,6 @@
 # CODE-REVIEW-78F2 — [Low] Async zip calls
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-78f2-async-zip`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

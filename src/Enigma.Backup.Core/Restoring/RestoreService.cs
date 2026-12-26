@@ -272,7 +272,12 @@ public sealed class RestoreService : IRestoreService
 
         try
         {
-            using ZipArchive zip = new(archive, ZipArchiveMode.Read, leaveOpen: true);
+            await using ZipArchive zip = await ZipArchive.CreateAsync(
+                archive,
+                ZipArchiveMode.Read,
+                leaveOpen: true,
+                entryNameEncoding: null,
+                cancellationToken).ConfigureAwait(false);
 
             foreach (ZipArchiveEntry entry in zip.Entries)
             {
@@ -293,7 +298,7 @@ public sealed class RestoreService : IRestoreService
                 }
                 else
                 {
-                    await using Stream data = entry.Open();
+                    await using Stream data = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
 
                     await RestoreFileAsync(archived, data, destinationPath, state, cancellationToken).ConfigureAwait(false);
                 }
