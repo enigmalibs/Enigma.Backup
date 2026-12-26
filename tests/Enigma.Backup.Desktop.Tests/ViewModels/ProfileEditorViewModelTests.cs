@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Profiles;
+using Enigma.Backup.Core.Scanning;
 using Enigma.Backup.Desktop.Tests.TestSupport;
 using Enigma.Backup.Desktop.ViewModels;
 using Xunit;
@@ -73,6 +74,19 @@ public sealed class ProfileEditorViewModelTests
 
         InputItem only = Assert.Single(editor.Inputs);
         Assert.Equal(folder, only.Path);
+    }
+
+    [Fact]
+    public void AddInputs_ComparesPathsTheWayTheScanDoes()
+    {
+        ProfileEditorViewModel editor = Editor();
+        bool caseMatters = PathUtilities.Comparison == StringComparison.Ordinal;
+
+        editor.AddInputs(["/home/jo/Documents", "/home/jo/DOCUMENTS"]);
+        editor.AddPatternInput("/home/jo", "logs*");
+        editor.AddPatternInput("/home/JO", "LOGS*");
+
+        Assert.Equal(caseMatters ? 4 : 2, editor.Inputs.Count);
     }
 
     [Fact]

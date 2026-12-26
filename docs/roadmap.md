@@ -69,7 +69,7 @@
 | CODE-REVIEW-3AD8 | [Medium] Host content root and dispose       | DONE   | docs/plan/CODE-REVIEW-3AD8.md |
 | CODE-REVIEW-7045 | [Medium] Verify reads the file once          | DONE   | docs/plan/CODE-REVIEW-7045.md |
 | CODE-REVIEW-90D0 | [Medium] Virtualise the outcome lists        | DONE   | docs/plan/CODE-REVIEW-90D0.md |
-| CODE-REVIEW-2AC8 | [Low] One path-comparison rule               | TODO   | docs/plan/CODE-REVIEW-2AC8.md |
+| CODE-REVIEW-2AC8 | [Low] One path-comparison rule               | DONE   | docs/plan/CODE-REVIEW-2AC8.md |
 | CODE-REVIEW-BFEB | [Low] Launcher creates the folder            | TODO   | docs/plan/CODE-REVIEW-BFEB.md |
 | CODE-REVIEW-57A9 | [Low] PageHeader control                     | TODO   | docs/plan/CODE-REVIEW-57A9.md |
 | CODE-REVIEW-2495 | [Low] ei:Icon in the app's markup            | TODO   | docs/plan/CODE-REVIEW-2495.md |

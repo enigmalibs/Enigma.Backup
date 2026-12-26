@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Enigma.Backup.Core.Scanning;
 
 namespace Enigma.Backup.Core.Profiles;
 
@@ -124,7 +125,7 @@ public sealed class ProfileStore : IProfileStore
 
         // On a case-insensitive file system "docs" and "Docs" are the same file: that is a rename of
         // the profile onto itself, not a collision with a different profile.
-        bool sameFile = string.Equals(source, target, PathComparison);
+        bool sameFile = PathUtilities.AreEqual(source, target);
         if (!sameFile && File.Exists(target))
         {
             throw new ProfileAlreadyExistsException(newName);
@@ -197,9 +198,6 @@ public sealed class ProfileStore : IProfileStore
 
         await WriteAtomicallyAsync(fullPath, ProfileSerializer.Serialize(profile), cancellationToken).ConfigureAwait(false);
     }
-
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private static string ResolveDefaultDirectory()
     {

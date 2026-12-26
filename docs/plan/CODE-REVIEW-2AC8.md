@@ -1,6 +1,6 @@
 # CODE-REVIEW-2AC8 — [Low] One path-comparison rule
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-2ac8-path-comparison`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
