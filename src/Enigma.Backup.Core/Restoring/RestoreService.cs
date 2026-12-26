@@ -38,6 +38,11 @@ namespace Enigma.Backup.Core.Restoring;
 /// rejected outright.
 /// </para>
 /// <para>
+/// A file only gets its real name once it is complete: it is written under a temporary name in the same
+/// folder and then moved into place, so a restore that stops part-way never leaves half a file, and never
+/// costs the user the one that was already there.
+/// </para>
+/// <para>
 /// Directory timestamps and modes are applied last, deepest first — writing a file into a directory
 /// updates that directory's timestamp, and a read-only directory cannot be written into at all.
 /// </para>
@@ -357,28 +362,73 @@ public sealed class RestoreService : IRestoreService
         state.CurrentPath = entry.Name;
         state.Report();
 
+        await WriteFileAsync(entry, data, destinationPath, parent ?? state.DestinationRoot, state, cancellationToken).ConfigureAwait(false);
+
+        state.FileCount++;
+        state.Report();
+    }
+
+    /// <summary>
+    /// Writes one file under a temporary name beside its destination, and gives it its real name once it
+    /// is complete.
+    /// </summary>
+    /// <remarks>
+    /// The real name therefore only ever holds a whole file: a restore that is cancelled, runs out of disk
+    /// or reaches damaged data part-way leaves the file it was replacing exactly as it was. The timestamp
+    /// and the mode go on before the move, so the file is finished the moment it appears.
+    /// </remarks>
+    private static async Task WriteFileAsync(
+        ArchivedEntry entry,
+        Stream? data,
+        string destinationPath,
+        string directory,
+        RestoreState state,
+        CancellationToken cancellationToken)
+    {
+        // Not derived from the entry's own name, which may already be as long as the file system allows.
+        string temporaryPath = Path.Combine(directory, $".{Path.GetRandomFileName()}.restoring");
+
         FileStreamOptions options = new()
         {
-            Mode = FileMode.Create,
+            Mode = FileMode.CreateNew,
             Access = FileAccess.Write,
             Share = FileShare.None,
             Options = FileOptions.Asynchronous,
             BufferSize = BufferSize,
         };
 
-        await using (FileStream target = new(destinationPath, options))
+        try
         {
-            if (data is not null)
+            await using (FileStream target = new(temporaryPath, options))
             {
-                await CopyAsync(data, target, state, cancellationToken).ConfigureAwait(false);
+                if (data is not null)
+                {
+                    await CopyAsync(data, target, state, cancellationToken).ConfigureAwait(false);
+                }
             }
+
+            File.SetLastWriteTimeUtc(temporaryPath, entry.ModificationTime.UtcDateTime);
+            UnixPermissions.Apply(temporaryPath, entry.Mode);
+            File.Move(temporaryPath, destinationPath, overwrite: true);
         }
+        catch
+        {
+            TryDelete(temporaryPath);
+            throw;
+        }
+    }
 
-        File.SetLastWriteTimeUtc(destinationPath, entry.ModificationTime.UtcDateTime);
-        UnixPermissions.Apply(destinationPath, entry.Mode);
-
-        state.FileCount++;
-        state.Report();
+    /// <summary>Removes an unfinished file. What stopped the restore is worth more than a failure to do so.</summary>
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The original failure is the one to report.
+        }
     }
 
     /// <summary>Asks about a file that is already there.</summary>

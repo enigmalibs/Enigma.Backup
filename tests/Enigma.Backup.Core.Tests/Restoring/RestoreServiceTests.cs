@@ -304,6 +304,93 @@ public sealed class RestoreServiceTests
             RestoreAsync(temp.Resolve("out/nothing.tar.zst"), temp.Resolve("restored")));
     }
 
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd)]
+    [InlineData(CompressionAlgorithm.Zip)]
+    public async Task RestoreAsync_CancelledInTheMiddleOfAFile_LeavesTheOneItWasReplacingAsItWas(CompressionAlgorithm compression)
+    {
+        using TempDirectory temp = new();
+        WriteLargeFile(temp, "source/large.bin");
+        string archive = await BackupAsync(temp, compression);
+        string existing = temp.WriteFile("restored/source/large.bin", "mine");
+
+        await CancelMidFileAsync(archive, temp.Resolve("restored"));
+
+        Assert.Equal("mine", await File.ReadAllTextAsync(existing, Token));
+        Assert.Equal(existing, Assert.Single(Directory.GetFiles(temp.Resolve("restored/source"))));
+    }
+
+    [Fact]
+    public async Task RestoreAsync_CancelledInTheMiddleOfANewFile_LeavesNothingUnderItsName()
+    {
+        using TempDirectory temp = new();
+        WriteLargeFile(temp, "source/large.bin");
+        string archive = await BackupAsync(temp);
+
+        await CancelMidFileAsync(archive, temp.Resolve("restored"));
+
+        Assert.Empty(Directory.GetFiles(temp.Resolve("restored"), "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task RestoreAsync_OfAnArchiveCutShortInsideAFile_LeavesTheOneItWasReplacingAsItWas()
+    {
+        using TempDirectory temp = new();
+        WriteLargeFile(temp, "source/large.bin");
+        string archive = await BackupAsync(temp);
+        string existing = temp.WriteFile("restored/source/large.bin", "mine");
+        using (FileStream file = new(archive, FileMode.Open, FileAccess.Write))
+        {
+            file.SetLength(file.Length / 2);
+        }
+
+        await Assert.ThrowsAsync<ArchiveFormatException>(() => RestoreAsync(
+            archive,
+            temp.Resolve("restored"),
+            new ScriptedConflictHandler(RestoreConflictDecision.Overwrite())));
+
+        Assert.Equal("mine", await File.ReadAllTextAsync(existing, Token));
+        Assert.Equal(existing, Assert.Single(Directory.GetFiles(temp.Resolve("restored/source"))));
+    }
+
+    [Fact]
+    public async Task RestoreAsync_WhenAConflictIsOverwritten_StampsTheReplacementAndLeavesNothingBeside()
+    {
+        using TempDirectory temp = new();
+        DateTime modified = new(2020, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        string source = temp.WriteFile("source/run.sh", "from the archive");
+        File.SetLastWriteTimeUtc(source, modified);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(source, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        string archive = await BackupAsync(temp);
+        string existing = temp.WriteFile("restored/source/run.sh", "mine");
+
+        await RestoreAsync(archive, temp.Resolve("restored"), new ScriptedConflictHandler(RestoreConflictDecision.Overwrite()));
+
+        Assert.Equal(existing, Assert.Single(Directory.GetFiles(temp.Resolve("restored/source"))));
+        Assert.Equal(modified, File.GetLastWriteTimeUtc(existing));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(existing));
+        }
+    }
+
+    [Fact]
+    public async Task RestoreAsync_RestoresAFileWhoseNameIsAsLongAsTheFileSystemAllows()
+    {
+        using TempDirectory temp = new();
+        string name = new('n', OperatingSystem.IsWindows() ? 100 : 255);
+        temp.WriteFile($"source/{name}", "hello");
+        string archive = await BackupAsync(temp);
+
+        await RestoreAsync(archive, temp.Resolve("restored"));
+
+        Assert.Equal("hello", await File.ReadAllTextAsync(temp.Resolve($"restored/source/{name}"), Token));
+    }
+
     private static async Task<string> BackupAsync(TempDirectory temp, CompressionAlgorithm compression = CompressionAlgorithm.Zstd)
     {
         BackupProfile profile = Pipeline.Profile("Documents", temp.Resolve("out"), compression, temp.Resolve("source"));
@@ -321,6 +408,35 @@ public sealed class RestoreServiceTests
             handler ?? new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
             progress: null,
             Token);
+
+    /// <summary>Writes a file that no compression shrinks and that takes several progress reports to restore.</summary>
+    private static void WriteLargeFile(TempDirectory temp, string relativePath)
+    {
+        byte[] contents = new byte[4 * 1024 * 1024];
+        new Random(20261226).NextBytes(contents);
+        File.WriteAllBytes(temp.WriteFile(relativePath), contents);
+    }
+
+    /// <summary>Restores an archive holding one large file, and cancels once part of it has been written.</summary>
+    private static async Task CancelMidFileAsync(string archive, string destination)
+    {
+        using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        SynchronousProgress<RestoreProgress> progress = new(report =>
+        {
+            if (report.BytesRestored > 0 && report.FilesRestored == 0)
+            {
+                cancellation.Cancel();
+            }
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Pipeline.Restore().RestoreAsync(
+            archive,
+            destination,
+            password: null,
+            new ScriptedConflictHandler(RestoreConflictDecision.Overwrite()),
+            progress,
+            cancellation.Token));
+    }
 
     /// <summary>
     /// Writes a tarball by hand, so a restore can be given the entries a well-behaved backup would

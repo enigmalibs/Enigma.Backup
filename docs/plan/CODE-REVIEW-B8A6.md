@@ -1,6 +1,6 @@
 # CODE-REVIEW-B8A6 — [High] Restore writes whole files only
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-b8a6-whole-file-restore`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

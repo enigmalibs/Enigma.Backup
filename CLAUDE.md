@@ -148,7 +148,9 @@ Invariants that are easy to violate and must be preserved:
 - **The pipeline is single-pass and streaming.** No temp files, constant memory regardless of archive
   size; the SHA-256 sidecar is computed on the output bytes while writing. The one documented
   exception is zip's central directory, which is held until the archive closes — ~100 bytes per
-  *entry*, linear in entry count and still independent of archive size.
+  *entry*, linear in entry count and still independent of archive size. A restore writes each file once
+  too, under a temporary name in its own destination folder, and moves it into place when it is complete
+  — so a real name never holds half a file, and a failed overwrite never costs the user the old one.
 - **`Zip` is a sibling of the container, not a change to it, and it is never encrypted.** It sits in
   `CompressionAlgorithm` because the user's choice is "what kind of file do I get" — one control — but
   a zip is an archive, not a stream codec, so it does **not** go through `CompressionStreams`:
