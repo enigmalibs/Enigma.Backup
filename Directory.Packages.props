@@ -19,9 +19,9 @@
     <!-- Zstandard compression (managed port); Gzip comes from the BCL (PHASE03). -->
     <PackageVersion Include="ZstdSharp.Port" Version="0.8.8" />
     <!-- Glob exclusion patterns applied during the input scan (PHASE02). -->
-    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.16" />
     <!-- The DI seam only: the core takes abstractions, never a container. -->
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
   </ItemGroup>
 
   <!-- Desktop (Avalonia) — this is a version-coupled ecosystem: bump Avalonia and the
@@ -34,7 +34,7 @@
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.4" />
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <!-- The house control library: its Fluent theme, ContentDialog / Overlay / InfoBar hosts, the
          picker services, the SettingsCard family and the typed editors (FEATURE-17FE). It pins
          Avalonia 12.1.4 itself, so it belongs to the coupled set above and moves with it. It also
@@ -53,9 +53,9 @@
 
   <!-- Tests (MTP-native: xunit.v3 only). No Microsoft.NET.Test.Sdk. -->
   <ItemGroup>
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Concrete ServiceCollection for the DI-registration tests (the core only takes abstractions). -->
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

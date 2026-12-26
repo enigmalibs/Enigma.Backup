@@ -1,6 +1,6 @@
 # FEATURE-5C20 — Release 1.7.0
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** `feature/feature-5c20-release-1-7-0`
 **Run:** feature/2026-12-26-release-1-7-0
