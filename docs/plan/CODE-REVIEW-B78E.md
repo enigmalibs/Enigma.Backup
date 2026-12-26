@@ -1,6 +1,6 @@
 # CODE-REVIEW-B78E — [Medium] One retry/abort/skip helper
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-b78e-error-decision-helper`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

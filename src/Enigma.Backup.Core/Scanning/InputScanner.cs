@@ -188,17 +188,9 @@ public sealed class InputScanner : IInputScanner
             }
 
             BackupError error = new(BackupErrorKind.MissingInput, root, $"The input path '{root}' does not exist.");
-            BackupErrorDecision decision = await state.Policy.HandleAsync(error, cancellationToken).ConfigureAwait(false);
-
-            switch (decision.Action)
+            if (!await state.Policy.AskToRetryAsync(error, state.Skipped, cancellationToken).ConfigureAwait(false))
             {
-                case BackupErrorAction.Retry:
-                    continue;
-                case BackupErrorAction.Abort:
-                    throw new BackupAbortedException(error);
-                default:
-                    state.Skipped.Add(new SkippedEntry(root, error.Message));
-                    return null;
+                return null;
             }
         }
     }
@@ -343,17 +335,9 @@ public sealed class InputScanner : IInputScanner
                     : $"The base folder '{baseDirectory}' for the pattern '{pattern}' does not exist.";
 
             BackupError error = new(BackupErrorKind.MissingInput, baseDirectory, message);
-            BackupErrorDecision decision = await state.Policy.HandleAsync(error, cancellationToken).ConfigureAwait(false);
-
-            switch (decision.Action)
+            if (!await state.Policy.AskToRetryAsync(error, state.Skipped, cancellationToken).ConfigureAwait(false))
             {
-                case BackupErrorAction.Retry:
-                    continue;
-                case BackupErrorAction.Abort:
-                    throw new BackupAbortedException(error);
-                default:
-                    state.Skipped.Add(new SkippedEntry(baseDirectory, error.Message));
-                    return null;
+                return null;
             }
         }
     }
@@ -530,19 +514,12 @@ public sealed class InputScanner : IInputScanner
                     $"The directory '{directory.FullName}' could not be read: {exception.Message}",
                     exception);
 
-                BackupErrorDecision decision = await state.Policy.HandleAsync(error, cancellationToken).ConfigureAwait(false);
-
-                switch (decision.Action)
+                if (!await state.Policy.AskToRetryAsync(error, state.Skipped, cancellationToken).ConfigureAwait(false))
                 {
-                    case BackupErrorAction.Retry:
-                        directory.Refresh();
-                        continue;
-                    case BackupErrorAction.Abort:
-                        throw new BackupAbortedException(error);
-                    default:
-                        state.Skipped.Add(new SkippedEntry(directory.FullName, error.Message));
-                        return null;
+                    return null;
                 }
+
+                directory.Refresh();
             }
         }
     }

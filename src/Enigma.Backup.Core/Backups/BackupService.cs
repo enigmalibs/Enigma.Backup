@@ -312,17 +312,9 @@ public sealed class BackupService : IBackupService
                     $"'{entry.SourcePath}' could not be read: {exception.Message}",
                     exception);
 
-                BackupErrorDecision decision = await policy.HandleAsync(error, cancellationToken).ConfigureAwait(false);
-
-                switch (decision.Action)
+                if (!await policy.AskToRetryAsync(error, skipped, cancellationToken).ConfigureAwait(false))
                 {
-                    case BackupErrorAction.Retry:
-                        continue;
-                    case BackupErrorAction.Abort:
-                        throw new BackupAbortedException(error);
-                    default:
-                        skipped.Add(new SkippedEntry(entry.SourcePath, error.Message));
-                        return null;
+                    return null;
                 }
             }
         }
