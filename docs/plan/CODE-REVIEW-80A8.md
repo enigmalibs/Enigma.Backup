@@ -1,6 +1,6 @@
 # CODE-REVIEW-80A8 — [Low] Split the two 500-line files
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-80a8-split-large-files`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

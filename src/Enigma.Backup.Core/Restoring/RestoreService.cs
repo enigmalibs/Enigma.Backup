@@ -1,10 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Formats.Tar;
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Archiving;
@@ -51,9 +48,6 @@ namespace Enigma.Backup.Core.Restoring;
 /// </remarks>
 public sealed class RestoreService : IRestoreService
 {
-    private const int BufferSize = 128 * 1024;
-    private const long ReportInterval = 1024 * 1024;
-
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Creates a restore service.</summary>
@@ -103,7 +97,7 @@ public sealed class RestoreService : IRestoreService
             Access = FileAccess.Read,
             Share = FileShare.Read,
             Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
-            BufferSize = BufferSize,
+            BufferSize = RestoreState.BufferSize,
         };
 
         await using (FileStream archive = new(archivePath, options))
@@ -122,7 +116,7 @@ public sealed class RestoreService : IRestoreService
             }
         }
 
-        ApplyDirectoryMetadata(state);
+        EntryRestorer.ApplyDirectoryMetadata(state);
         state.CurrentPath = null;
         state.Report();
 
@@ -230,13 +224,13 @@ public sealed class RestoreService : IRestoreService
             switch (entry.EntryType)
             {
                 case TarEntryType.Directory:
-                    RestoreDirectory(archived, destinationPath, state);
+                    EntryRestorer.RestoreDirectory(archived, destinationPath, state);
                     break;
 
                 case TarEntryType.RegularFile:
                 case TarEntryType.V7RegularFile:
                 case TarEntryType.ContiguousFile:
-                    await RestoreFileAsync(archived, entry.DataStream, destinationPath, state, cancellationToken).ConfigureAwait(false);
+                    await EntryRestorer.RestoreFileAsync(archived, entry.DataStream, destinationPath, state, cancellationToken).ConfigureAwait(false);
                     break;
 
                 default:
@@ -294,13 +288,13 @@ public sealed class RestoreService : IRestoreService
 
                 if (IsDirectory(entry))
                 {
-                    RestoreDirectory(archived, destinationPath, state);
+                    EntryRestorer.RestoreDirectory(archived, destinationPath, state);
                 }
                 else
                 {
                     await using Stream data = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
 
-                    await RestoreFileAsync(archived, data, destinationPath, state, cancellationToken).ConfigureAwait(false);
+                    await EntryRestorer.RestoreFileAsync(archived, data, destinationPath, state, cancellationToken).ConfigureAwait(false);
                 }
 
                 consumed += entry.CompressedLength;
@@ -334,305 +328,4 @@ public sealed class RestoreService : IRestoreService
         new(
             $"'{Path.GetFileName(archivePath)}' is damaged or incomplete and could not be read to the end: {exception.Message}",
             exception);
-
-    private static void RestoreDirectory(ArchivedEntry entry, string destinationPath, RestoreState state)
-    {
-        Directory.CreateDirectory(destinationPath);
-        state.Directories.Add(new PendingDirectory(destinationPath, entry.ModificationTime, entry.Mode));
-    }
-
-    private static async Task RestoreFileAsync(
-        ArchivedEntry entry,
-        Stream? data,
-        string destinationPath,
-        RestoreState state,
-        CancellationToken cancellationToken)
-    {
-        if (Directory.Exists(destinationPath))
-        {
-            state.Skipped.Add(new SkippedEntry(
-                entry.Name,
-                $"'{destinationPath}' is a directory, so the file '{entry.Name}' was not restored over it."));
-            return;
-        }
-
-        if (File.Exists(destinationPath) && !await ResolveConflictAsync(entry, destinationPath, state, cancellationToken).ConfigureAwait(false))
-        {
-            return;
-        }
-
-        string? parent = Path.GetDirectoryName(destinationPath);
-        if (!string.IsNullOrEmpty(parent))
-        {
-            Directory.CreateDirectory(parent);
-        }
-
-        state.CurrentPath = entry.Name;
-        state.Report();
-
-        await WriteFileAsync(entry, data, destinationPath, parent ?? state.DestinationRoot, state, cancellationToken).ConfigureAwait(false);
-
-        state.FileCount++;
-        state.Report();
-    }
-
-    /// <summary>
-    /// Writes one file under a temporary name beside its destination, and gives it its real name once it
-    /// is complete.
-    /// </summary>
-    /// <remarks>
-    /// The real name therefore only ever holds a whole file: a restore that is cancelled, runs out of disk
-    /// or reaches damaged data part-way leaves the file it was replacing exactly as it was. The timestamp
-    /// and the mode go on before the move, so the file is finished the moment it appears. Until then only
-    /// its owner can read it.
-    /// </remarks>
-    private static async Task WriteFileAsync(
-        ArchivedEntry entry,
-        Stream? data,
-        string destinationPath,
-        string directory,
-        RestoreState state,
-        CancellationToken cancellationToken)
-    {
-        // Not derived from the entry's own name, which may already be as long as the file system allows.
-        string temporaryPath = Path.Combine(directory, $".{Path.GetRandomFileName()}.restoring");
-
-        FileStreamOptions options = new()
-        {
-            Mode = FileMode.CreateNew,
-            Access = FileAccess.Write,
-            Share = FileShare.None,
-            Options = FileOptions.Asynchronous,
-            BufferSize = BufferSize,
-        };
-
-        // Its own mode only goes on at the end, and may be one that lets nobody else read it. An entry
-        // without a mode, as in a zip, keeps the default one, so it can have it from the start.
-        if (!OperatingSystem.IsWindows() && entry.Mode != UnixFileMode.None)
-        {
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        }
-
-        try
-        {
-            await using (FileStream target = new(temporaryPath, options))
-            {
-                if (data is not null)
-                {
-                    await CopyAsync(data, target, state, cancellationToken).ConfigureAwait(false);
-                }
-            }
-
-            ApplyMetadata(new FileInfo(temporaryPath), destinationPath, entry.ModificationTime, entry.Mode, state);
-            File.Move(temporaryPath, destinationPath, overwrite: true);
-        }
-        catch (Exception exception)
-        {
-            if (!TryDelete(temporaryPath))
-            {
-                exception.LeftoverFile = temporaryPath;
-            }
-
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// Gives a restored file or folder its archived date and mode, where the destination takes them.
-    /// </summary>
-    /// <remarks>
-    /// Its contents are worth more than either, so a refusal is a warning on the result and never the end of
-    /// the restore. The date goes first: a mode without write permission would block it.
-    /// </remarks>
-    /// <param name="target">What to stamp.</param>
-    /// <param name="path">What a warning calls it, since a file still has its temporary name here.</param>
-    /// <param name="modificationTime">The date to apply.</param>
-    /// <param name="mode">The mode to apply.</param>
-    /// <param name="state">The restore, which collects the refusals.</param>
-    private static void ApplyMetadata(FileSystemInfo target, string path, DateTimeOffset modificationTime, UnixFileMode mode, RestoreState state)
-    {
-        try
-        {
-            target.LastWriteTimeUtc = modificationTime.UtcDateTime;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            state.AddWarning(RestoreWarningKind.TimestampNotApplied, path);
-        }
-
-        try
-        {
-            UnixPermissions.Apply(target.FullName, mode);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            state.AddWarning(RestoreWarningKind.ModeNotApplied, path);
-        }
-    }
-
-    /// <summary>Deletes an unfinished file, without letting a failure to do so hide what stopped the restore.</summary>
-    /// <returns><see langword="true"/> when the file is gone.</returns>
-    private static bool TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-
-            return true;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>Asks about a file that is already there.</summary>
-    /// <returns><see langword="true"/> when the entry should be written anyway.</returns>
-    private static async Task<bool> ResolveConflictAsync(ArchivedEntry entry, string destinationPath, RestoreState state, CancellationToken cancellationToken)
-    {
-        FileInfo existing = new(destinationPath);
-        RestoreConflict conflict = new(
-            entry.Name,
-            destinationPath,
-            entry.Length,
-            entry.ModificationTime,
-            existing.Length,
-            existing.LastWriteTimeUtc);
-
-        RestoreConflictDecision decision = await state.Policy.HandleAsync(conflict, cancellationToken).ConfigureAwait(false);
-
-        switch (decision.Action)
-        {
-            case RestoreConflictAction.Overwrite:
-                return true;
-
-            case RestoreConflictAction.Abort:
-                state.Outcome = RestoreOutcome.Aborted;
-                return false;
-
-            default:
-                state.Skipped.Add(new SkippedEntry(destinationPath, $"'{destinationPath}' already exists and was left as it is."));
-                return false;
-        }
-    }
-
-    /// <summary>Copies one entry's data across, reporting progress as it goes.</summary>
-    private static async Task CopyAsync(Stream source, Stream target, RestoreState state, CancellationToken cancellationToken)
-    {
-        byte[] buffer = state.Buffer;
-        long sinceReport = 0;
-
-        while (true)
-        {
-            int read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-            if (read == 0)
-            {
-                return;
-            }
-
-            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-
-            state.BytesRestored += read;
-            sinceReport += read;
-
-            if (sinceReport >= ReportInterval)
-            {
-                sinceReport = 0;
-                state.Report();
-            }
-        }
-    }
-
-    /// <summary>
-    /// Stamps the restored directories with their archived timestamp and mode, deepest first.
-    /// </summary>
-    private static void ApplyDirectoryMetadata(RestoreState state)
-    {
-        state.Directories.Sort(static (left, right) => right.Path.Length.CompareTo(left.Path.Length));
-
-        foreach (PendingDirectory directory in state.Directories)
-        {
-            if (Directory.Exists(directory.Path))
-            {
-                ApplyMetadata(new DirectoryInfo(directory.Path), directory.Path, directory.ModificationTime, directory.Mode, state);
-            }
-        }
-    }
-
-    /// <summary>A directory whose metadata is applied once everything inside it has been written.</summary>
-    private readonly record struct PendingDirectory(string Path, DateTimeOffset ModificationTime, UnixFileMode Mode);
-
-    /// <summary>
-    /// One entry of an archive, in the terms a restore needs, whichever format it was read out of.
-    /// </summary>
-    /// <param name="Name">The entry's name exactly as the archive records it.</param>
-    /// <param name="Length">The entry's size in bytes.</param>
-    /// <param name="ModificationTime">The timestamp to stamp the restored file or directory with.</param>
-    /// <param name="Mode">
-    /// The Unix mode to apply, or <see cref="UnixFileMode.None"/> when the format carries none — which
-    /// is every zip.
-    /// </param>
-    private readonly record struct ArchivedEntry(string Name, long Length, DateTimeOffset ModificationTime, UnixFileMode Mode);
-
-    /// <summary>Everything one restore accumulates; the service itself stays stateless and shareable.</summary>
-    private sealed class RestoreState
-    {
-        public required string DestinationRoot { get; init; }
-
-        public required RestoreConflictPolicy Policy { get; init; }
-
-        public required IProgress<RestoreProgress>? Progress { get; init; }
-
-        /// <summary>
-        /// How much of the archive has been consumed, however its format measures that: bytes pulled
-        /// through the counting stream for a tar, the compressed size of the entries taken for a zip.
-        /// </summary>
-        public Func<long> BytesConsumed { get; set; } = static () => 0;
-
-        public long ArchiveBytes { get; set; }
-
-        public RestoreOutcome Outcome { get; set; } = RestoreOutcome.Completed;
-
-        public int FileCount { get; set; }
-
-        public long BytesRestored { get; set; }
-
-        public string? CurrentPath { get; set; }
-
-        public byte[] Buffer { get; } = new byte[BufferSize];
-
-        public List<PendingDirectory> Directories { get; } = [];
-
-        public List<SkippedEntry> Skipped { get; } = [];
-
-        /// <summary>For each thing the destination refused: the first path it concerned, and how many.</summary>
-        private SortedDictionary<RestoreWarningKind, (string FirstPath, int Count)> Refused { get; } = [];
-
-        public void AddWarning(RestoreWarningKind kind, string path) =>
-            Refused[kind] = Refused.TryGetValue(kind, out (string FirstPath, int Count) known)
-                ? (known.FirstPath, known.Count + 1)
-                : (path, 1);
-
-        public List<RestoreWarning> BuildWarnings() =>
-            [.. Refused.Select(static refused => new RestoreWarning(
-                refused.Key,
-                refused.Value.FirstPath,
-                refused.Value.Count,
-                Describe(refused.Key, refused.Value.FirstPath, refused.Value.Count)))];
-
-        private static string Describe(RestoreWarningKind kind, string firstPath, int count)
-        {
-            string what = kind == RestoreWarningKind.TimestampNotApplied ? "dates" : "permissions";
-            string which = count == 1
-                ? $"'{firstPath}'"
-                : string.Create(CultureInfo.CurrentCulture, $"{count:N0} files and folders, starting with '{firstPath}',");
-
-            return $"The {what} of {which} could not be restored: the destination did not accept them.";
-        }
-
-        public void Report()
-        {
-            Progress?.Report(new RestoreProgress(CurrentPath, FileCount, BytesRestored, BytesConsumed(), ArchiveBytes));
-        }
-    }
 }
