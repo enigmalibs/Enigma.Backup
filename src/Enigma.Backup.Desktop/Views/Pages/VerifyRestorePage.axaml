@@ -3,21 +3,17 @@
              xmlns:ei="https://github.com/josueclement/Enigma.Icons"
              xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
              xmlns:controls="using:Enigma.Avalonia.Desktop.Controls"
+             xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
              x:Class="Enigma.Backup.Desktop.Views.Pages.VerifyRestorePage"
              x:DataType="vm:VerifyRestorePageViewModel">
 
   <DockPanel>
 
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Classes="pageHeader pageColumn">
-      <Border Grid.Column="0" Classes="pageIcon">
-        <PathIcon Data="{ei:IconGeometry ClockCounterClockwise}" />
-      </Border>
-      <StackPanel Grid.Column="1" Classes="pageHeading">
-        <TextBlock Text="Verify &amp; Restore" Classes="pageTitle" />
-        <TextBlock Text="Check that an archive is intact, or unpack it into a folder."
-                   Classes="pageDescription" />
-      </StackPanel>
-    </Grid>
+    <pages:PageHeader DockPanel.Dock="Top"
+                      Classes="pageColumn"
+                      IconData="{ei:IconGeometry ClockCounterClockwise}"
+                      Title="Verify &amp; Restore"
+                      Description="Check that an archive is intact, or unpack it into a folder." />
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <!-- A centred column with a ceiling, as every page's. Both actions start with a picker and end in

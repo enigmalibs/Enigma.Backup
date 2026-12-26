@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages">
+
+  <ControlTheme x:Key="{x:Type pages:PageHeader}" TargetType="pages:PageHeader">
+    <Setter Property="Margin" Value="24,20,24,16" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Grid.Column="0"
+                  Width="44"
+                  Height="44"
+                  CornerRadius="10"
+                  VerticalAlignment="Center"
+                  Background="{DynamicResource EnigmaSurfaceBrush}"
+                  BorderBrush="{DynamicResource EnigmaBorderSubtleBrush}"
+                  BorderThickness="1">
+            <PathIcon Data="{TemplateBinding IconData}"
+                      Width="22"
+                      Height="22"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Foreground="{DynamicResource EnigmaAccentBrush}" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="2" Margin="14,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="{TemplateBinding Title}"
+                       FontSize="24"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource EnigmaForegroundBrush}" />
+            <TextBlock Text="{TemplateBinding Description}"
+                       FontSize="13"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+          </StackPanel>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+</ResourceDictionary>

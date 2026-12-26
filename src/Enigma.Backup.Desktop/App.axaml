@@ -20,6 +20,8 @@
                      that overrides an Enigma* key must be merged AFTER this line, or the last
                      dictionary wins and our override is silently ignored. -->
                 <ResourceInclude Source="avares://Enigma.Avalonia.Desktop/Themes/Fluent.axaml" />
+                <!-- The look of our own controls. -->
+                <ResourceInclude Source="/Styles/PageHeader.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

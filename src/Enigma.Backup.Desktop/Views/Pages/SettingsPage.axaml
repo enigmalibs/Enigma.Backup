@@ -3,22 +3,18 @@
              xmlns:ei="https://github.com/josueclement/Enigma.Icons"
              xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
              xmlns:controls="using:Enigma.Avalonia.Desktop.Controls"
+             xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
              x:Class="Enigma.Backup.Desktop.Views.Pages.SettingsPage"
              x:DataType="vm:SettingsPageViewModel">
 
   <!-- Enigma.Launchpad's settings page: a header, then sections of cards in a column with a ceiling. -->
   <DockPanel>
 
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Classes="pageHeader pageColumn">
-      <Border Grid.Column="0" Classes="pageIcon">
-        <PathIcon Data="{ei:IconGeometry Gear}" />
-      </Border>
-      <StackPanel Grid.Column="1" Classes="pageHeading">
-        <TextBlock Text="Settings" Classes="pageTitle" />
-        <TextBlock Text="How Enigma Backup looks, and where it keeps your profiles."
-                   Classes="pageDescription" />
-      </StackPanel>
-    </Grid>
+    <pages:PageHeader DockPanel.Dock="Top"
+                      Classes="pageColumn"
+                      IconData="{ei:IconGeometry Gear}"
+                      Title="Settings"
+                      Description="How Enigma Backup looks, and where it keeps your profiles." />
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <!-- Settings rows read badly stretched across a wide window, and a column sized to its content

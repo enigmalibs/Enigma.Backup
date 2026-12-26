@@ -4,21 +4,17 @@
              xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
              xmlns:views="using:Enigma.Backup.Desktop.Views"
              xmlns:controls="using:Enigma.Avalonia.Desktop.Controls"
+             xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
              x:Class="Enigma.Backup.Desktop.Views.Pages.ProfilesPage"
              x:DataType="vm:ProfilesPageViewModel">
 
   <DockPanel>
 
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Classes="pageHeader pageColumn">
-      <Border Grid.Column="0" Classes="pageIcon">
-        <PathIcon Data="{ei:IconGeometry FileText}" />
-      </Border>
-      <StackPanel Grid.Column="1" Classes="pageHeading">
-        <TextBlock Text="Profiles" Classes="pageTitle" />
-        <TextBlock Text="Save what you back up and where it goes, under a name you can run again."
-                   Classes="pageDescription" />
-      </StackPanel>
-    </Grid>
+    <pages:PageHeader DockPanel.Dock="Top"
+                      Classes="pageColumn"
+                      IconData="{ei:IconGeometry FileText}"
+                      Title="Profiles"
+                      Description="Save what you back up and where it goes, under a name you can run again." />
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Spacing="10" Margin="24,0,24,24" Classes="pageColumn">

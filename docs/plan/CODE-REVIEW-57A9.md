@@ -1,6 +1,6 @@
 # CODE-REVIEW-57A9 — [Low] PageHeader control
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-57a9-page-header`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
