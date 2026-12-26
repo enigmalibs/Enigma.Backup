@@ -15,16 +15,16 @@
     <SelectableTextBlock Text="{Binding Path}" TextWrapping="Wrap" FontFamily="monospace" />
 
     <TextBlock Text="{Binding Message}"
-               TextWrapping="Wrap"
-               Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+               Classes="muted"
+               TextWrapping="Wrap" />
 
     <CheckBox Content="Use this answer for every further error in this run"
               IsChecked="{Binding ApplyToAll}" />
 
     <TextBlock Text="Retry always asks again, even with the box ticked — a failure that never clears would otherwise loop forever."
-               TextWrapping="Wrap"
+               Classes="muted"
                FontSize="12"
-               Foreground="{DynamicResource EnigmaForegroundSecondaryBrush}" />
+               TextWrapping="Wrap" />
 
   </StackPanel>
 

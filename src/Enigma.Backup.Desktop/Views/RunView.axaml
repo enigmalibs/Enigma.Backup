@@ -14,9 +14,6 @@
   </UserControl.KeyBindings>
 
   <UserControl.Styles>
-    <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundSecondaryBrush}" />
-    </Style>
     <Style Selector="TextBlock.headline.success">
       <Setter Property="Foreground" Value="{DynamicResource EnigmaSuccessBrush}" />
     </Style>

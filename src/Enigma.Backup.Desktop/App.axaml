@@ -8,6 +8,8 @@
          other framework control — including those nested inside the library's templates — untemplated. -->
     <Application.Styles>
         <FluentTheme />
+        <!-- The app's own shared looks. After FluentTheme, so they win over it. -->
+        <StyleInclude Source="/Styles/Shared.axaml" />
     </Application.Styles>
 
     <Application.Resources>

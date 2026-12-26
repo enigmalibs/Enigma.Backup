@@ -8,7 +8,7 @@
 
   <!-- What goes into an archive: the files, folders and patterns, and what is left out of them. The same
        editor on the Backup page (a one-off backup) and on the Profiles page (a profile); its styles are
-       the window's. -->
+       the window's and Styles/Shared.axaml's. -->
   <StackPanel Spacing="6">
 
     <StackPanel Classes="glyphrow">

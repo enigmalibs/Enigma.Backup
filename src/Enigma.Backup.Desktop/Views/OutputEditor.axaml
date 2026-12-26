@@ -8,14 +8,14 @@
              x:DataType="vm:ProfileEditorViewModel">
 
   <!-- Where an archive goes, and how it is written. The same editor on the Backup page and on the
-       Profiles page; its styles are the window's. -->
+       Profiles page; its styles are Styles/Shared.axaml's. -->
   <StackPanel Spacing="8">
 
     <editors:TextEditor Title="Save backups in"
                         Text="{Binding OutputDirectory}"
                         PlaceholderText="Choose the folder the archives are written to">
       <editors:TextEditor.LeadingContent>
-        <PathIcon Data="{ei:IconGeometry HardDrives}" Width="15" Height="15" VerticalAlignment="Center" />
+        <PathIcon Data="{ei:IconGeometry HardDrives}" Classes="glyph" />
       </editors:TextEditor.LeadingContent>
       <editors:TextEditor.ActionContent>
         <Button Classes="inline" Command="{Binding BrowseOutputCommand}">
