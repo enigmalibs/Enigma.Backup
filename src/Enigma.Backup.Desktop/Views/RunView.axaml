@@ -23,6 +23,28 @@
     <Style Selector="TextBlock.headline.failure">
       <Setter Property="Foreground" Value="{DynamicResource EnigmaErrorBrush}" />
     </Style>
+
+    <!-- What was left out, and the warnings: a run over a tree the user cannot read has thousands of
+         either. So only the lines in view exist, and each list scrolls in a height of its own, which
+         keeps the second one's heading in reach. -->
+    <Style Selector="ScrollViewer.entries">
+      <Setter Property="MaxHeight" Value="180" />
+      <!-- Always shown when there is more than fits: a list that ends mid-way looks complete otherwise. -->
+      <Setter Property="AllowAutoHide" Value="False" />
+      <!-- Clear of the bar of the outcome itself, which draws over its right edge. -->
+      <Setter Property="Margin" Value="0,0,12,0" />
+    </Style>
+    <Style Selector="ScrollViewer.entries > ItemsControl">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel />
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="SelectableTextBlock.entry">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
   </UserControl.Styles>
 
   <Panel>
@@ -96,24 +118,28 @@
         <TextBlock Text="{Binding Summary.SkippedHeader}"
                    FontWeight="SemiBold"
                    Foreground="{DynamicResource EnigmaWarningBrush}" />
-        <ItemsControl ItemsSource="{Binding Summary.Skipped}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="sys:String">
-              <SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,3" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <ScrollViewer Classes="entries">
+          <ItemsControl ItemsSource="{Binding Summary.Skipped}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sys:String">
+                <SelectableTextBlock Text="{Binding}" Classes="entry" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </StackPanel>
 
       <StackPanel Spacing="4" IsVisible="{Binding Summary.HasWarnings}">
         <TextBlock Text="{Binding Summary.WarningsHeader}" FontWeight="SemiBold" />
-        <ItemsControl ItemsSource="{Binding Summary.Warnings}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="sys:String">
-              <SelectableTextBlock Text="{Binding}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,3" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <ScrollViewer Classes="entries">
+          <ItemsControl ItemsSource="{Binding Summary.Warnings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sys:String">
+                <SelectableTextBlock Text="{Binding}" Classes="entry muted" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </StackPanel>
 
     </StackPanel>
