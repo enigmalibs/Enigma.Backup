@@ -80,15 +80,23 @@ public sealed class UnhandledErrorBatch
         Exception meaningful = exception;
 
         // Wrappers say "one or more errors occurred" or "an invocation threw": the one inside says what.
-        while (meaningful is AggregateException { InnerExceptions.Count: 1 } or TargetInvocationException { InnerException: not null })
+        while (Unwrap(meaningful) is { } inner)
         {
-            meaningful = meaningful.InnerException!;
+            meaningful = inner;
         }
 
         string message = meaningful.Message.Trim();
 
         return message.Length > 0 ? message : meaningful.GetType().Name;
     }
+
+    /// <summary>The one exception a wrapper holds, or <see langword="null"/> when this is not a wrapper around one.</summary>
+    private static Exception? Unwrap(Exception exception) => exception switch
+    {
+        AggregateException { InnerExceptions: [Exception inner] } => inner,
+        TargetInvocationException { InnerException: { } inner } => inner,
+        _ => null,
+    };
 
     /// <summary>
     /// Builds the details of an exception for a bug report: for it and every exception inside it, the

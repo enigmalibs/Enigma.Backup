@@ -1,6 +1,6 @@
 # CODE-REVIEW-F936 — [Low] Remove unexplained ! operators
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-f936-null-forgiving`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

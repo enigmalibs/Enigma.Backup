@@ -275,8 +275,8 @@ public sealed class ProfileEditorViewModel : ObservableObject
             PatternInputs =
             [
                 .. Inputs
-                    .Where(static input => input.IsPattern)
-                    .Select(static input => new PatternInput(input.Path, input.Pattern!)),
+                    .Select(static input => input.Pattern is { } pattern ? new PatternInput(input.Path, pattern) : null)
+                    .OfType<PatternInput>(),
             ],
             OutputDirectory = OutputDirectory.Trim(),
             Compression = SelectedCompression.Value,

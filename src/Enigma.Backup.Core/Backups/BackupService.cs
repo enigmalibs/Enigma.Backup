@@ -226,9 +226,14 @@ public sealed class BackupService : IBackupService
 
         // Null when the profile does not encrypt, in which case the compressor writes straight to the
         // digest. `await using` on a null is a no-op, so the two cases need no separate code path.
-        Ebk1EncryptStream? encryptor = profile.Encrypt
-            ? await Ebk1EncryptStream.CreateAsync(hashing, password!, _encryption, leaveOpen: true, cancellationToken).ConfigureAwait(false)
-            : null;
+        Ebk1EncryptStream? encryptor = null;
+        if (profile.Encrypt)
+        {
+            // Already refused before the scan. Without a password this has to stop, never go on unencrypted.
+            ArgumentException.ThrowIfNullOrEmpty(password);
+
+            encryptor = await Ebk1EncryptStream.CreateAsync(hashing, password, _encryption, leaveOpen: true, cancellationToken).ConfigureAwait(false);
+        }
 
         await using (encryptor)
         {
