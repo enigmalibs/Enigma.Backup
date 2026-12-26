@@ -25,5 +25,8 @@ internal sealed class ImmediateUiDispatcher : IUiDispatcher
     }
 
     /// <inheritdoc />
+    public void PostWhenIdle(Action action) => Post(action);
+
+    /// <inheritdoc />
     public Task<T> InvokeAsync<T>(Func<Task<T>> operation) => operation();
 }

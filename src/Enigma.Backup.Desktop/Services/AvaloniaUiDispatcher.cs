@@ -7,8 +7,8 @@ namespace Enigma.Backup.Desktop.Services;
 /// <summary>The <see cref="IUiDispatcher"/> over Avalonia's UI thread.</summary>
 /// <remarks>
 /// Work already on the UI thread runs inline rather than being queued behind whatever else is
-/// pending: a progress report that arrives on the UI thread should be applied now, not one frame
-/// later, and a dialog opened from a command handler should not wait its turn.
+/// pending: a dialog opened from a command handler should not wait its turn.
+/// <see cref="PostWhenIdle"/> is the exception, since waiting is what it is for.
 /// </remarks>
 public sealed class AvaloniaUiDispatcher : IUiDispatcher
 {
@@ -25,6 +25,14 @@ public sealed class AvaloniaUiDispatcher : IUiDispatcher
         }
 
         Dispatcher.UIThread.Post(action);
+    }
+
+    /// <inheritdoc />
+    public void PostWhenIdle(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        Dispatcher.UIThread.Post(action, DispatcherPriority.Background);
     }
 
     /// <inheritdoc />

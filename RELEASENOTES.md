@@ -1,3 +1,116 @@
+# Enigma.Backup v1.7.0 Release Notes
+
+This release makes Enigma.Backup **more dependable when something goes wrong**. A code review of the whole
+app listed 36 points, and every one is fixed here. The ones you can notice:
+
+- a restore never leaves half a file under a real name, and never costs you the file it was replacing;
+- the window stays responsive during a run, however many files there are, and **Cancel** answers at once;
+- an error says which side failed, the file being read or the archive being written;
+- the app keeps a log, so a backup that failed last night can still be explained this morning.
+
+The archive formats have not changed. The `EBK1` container version byte has not moved, profiles are
+written exactly as 1.6.0 wrote them, and the real 1.0.0 archive checked into the test suite is still
+verified and restored byte-for-byte on every build.
+
+## What is new
+
+- **A log file.** Each run, how it ended and any error are written to `logs/enigma-backup.log`, in the
+  folder the **Settings** page opens. It names files and folders, never a password, and is sent nowhere. It
+  is kept to five files of 1 MiB at most.
+- **Restores write whole files only.** Each file is written under a temporary name beside its destination
+  and takes its real name once it is complete. A cancel, a full disk or a damaged archive part-way leaves
+  the file that was already there as it was.
+- **The window no longer freezes.** The whole of a run now works away from the window, and the window shows
+  the latest progress instead of catching up with every file. In a test on 60,000 small files, a click
+  used to wait up to 5 seconds. It now waits less than a tenth of one.
+- **Clearer errors.** A full output disk used to be blamed on whichever file was being read. The outcome now
+  says that the archive could not be written, and why. Failures of the disk or of permissions are worded by
+  the app instead of repeating the system's message.
+- **Nothing fails silently.** The outcome now lists a date or a permission the destination refused, a
+  permission that could not be read during a backup, and an unfinished file that could not be deleted.
+- **Two backups in the same second no longer clash.** The second one takes the next free name, and neither
+  can delete the other's archive.
+- **Verify asks for the password first.** Checking an encrypted archive used to read all of it, ask, and
+  read it again. Without a password, only the checksum is compared, as before.
+- **Long outcomes open at once.** A run that left out thousands of files froze the window while it listed
+  them.
+- **Faster scans with excludes.** On two trees of 50,000 to 60,000 entries with five exclude patterns, the
+  scan took about half the time.
+- **Smaller things.** Icons side by side are drawn to one scale, buttons grow with their text, and the text
+  that should be monospaced is so on Windows too.
+
+## Security
+
+- **A restored file is private from the start** (Linux). A file archived as readable by you alone could be
+  read by others while it was being written. It is now created for you alone, and gets its archived
+  permissions once it is complete. A `.zip` holds no permissions, so its files are created with the default
+  ones.
+- **An encrypted archive can no longer ask for unlimited work.** Its header says how the key is derived, and
+  could demand 4 GiB of memory and 10,000 passes. The limits are now 1 GiB, 64 passes, 16 lanes and 64 MiB
+  chunks, and **Cancel** no longer waits for the derivation.
+- **A file far too large to be a profile, a checksum file or the settings is refused by its size**, over
+  1 MiB, instead of being loaded first.
+- **The folder you start the app from no longer configures it.** An `appsettings.json` there used to be read
+  as the app's own.
+
+## Behaviour that changes
+
+- **Restoring over a symbolic link replaces the link** with the file. It used to write through it, to the
+  file it points at.
+- **A file in a folder you cannot write to can no longer be overwritten** by a restore, even if you can write
+  to the file itself.
+- **An encrypted archive that asks for more than the limits above is refused.** No release of this app has
+  ever written one: they all use 64 MiB, 3 passes, 4 lanes and 1 MiB chunks.
+
+## Known issue
+
+- **Closing the window during a backup leaves the unfinished archive in the output folder**, under its normal
+  name and without its `.sha256` file. Earlier versions do the same. Use **Cancel** first, which deletes it.
+
+## Files
+
+- **New: the `logs/` folder**, beside `settings.json` and `profiles/`. Deleting it is safe.
+- **Nothing else stored has changed.** Profiles are written exactly as 1.6.0 wrote them (`formatVersion` 1
+  unless a pattern input or Zip asks for 2), and `settings.json` still holds the theme and nothing else.
+- **The release zips are unchanged in shape**: the executable and `app.ico`.
+- **The MSI is unchanged in shape**: `packaging\windows\buildmsi.ps1` takes the version from
+  `Directory.Build.props`, so it builds `Enigma.Backup.1.7.0.msi` with no change of its own. An installed
+  1.6.0 is replaced rather than joined, because the upgrade code has not moved.
+
+## Dependencies
+
+- **Microsoft.Extensions 10.0.14 → 10.0.16** (`Hosting`, `DependencyInjection`,
+  `DependencyInjection.Abstractions`, `FileSystemGlobbing`).
+- **xunit.v3 4.0.3 → 4.0.4** (tests only).
+- **Microsoft.Extensions 11.0.1 is held back.** It is a major version from the .NET 11 line, and this app
+  targets the .NET 10 runtime.
+- **ZstdSharp.Port stays on 0.8.8.** 0.9.1 is out and brings a new version of Zstandard itself, the code that
+  writes and reads every default backup. That move deserves its own tests between old and new archives.
+- **The Avalonia set is held back as a unit.** The update available is **12.1.4 → 12.2.2** (`Avalonia`,
+  `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`). Enigma.Avalonia.Desktop 1.3.0,
+  still its latest release, is built against 12.1.4, and the set moves with it or not at all.
+- `dotnet list package --vulnerable --include-transitive` reports no known vulnerability in any of the four
+  projects.
+
+## Compatibility
+
+- **The `EBK1` container version byte is unchanged.** Every encrypted archive written by 1.0.0 through 1.6.0
+  opens, verifies and restores here, and the golden 1.0.0 archive in the test suite proves it on every
+  build.
+- **Profiles are unchanged in both directions**: everything 1.6.0 wrote opens here, and everything this build
+  writes opens in 1.6.0.
+- **Archive naming, the `.sha256` sidecar format and the `.zip` format are unchanged.**
+- **Windows x64** and **Linux x64**, still shipped as self-contained single-file zips that need no installed
+  .NET runtime, plus the MSI for a Windows machine that has the .NET 10 runtime.
+
+## Version
+
+- Minor release: **1.7.0**. It adds the log file and changes how a restore writes, and nothing already
+  released breaks: the `EBK1` byte, archive naming, the sidecar format, both profile versions, the config
+  folder and the MSI's upgrade code are untouched.
+
+---
+
 # Enigma.Backup v1.6.0 Release Notes
 
 Enigma.Backup has a **new window**. The single crowded window is gone. In its place, a narrow rail on
