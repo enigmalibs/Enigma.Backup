@@ -335,7 +335,7 @@ public sealed class DialogService : IDialogService
         {
             if (!closingItself && !closed)
             {
-                _ = _dialogs.HideAsync();
+                _dialogs.HideAsync().ReportFault();
             }
         }
 
@@ -364,7 +364,7 @@ public sealed class DialogService : IDialogService
             {
                 if (!closed)
                 {
-                    _ = _dialogs.HideAsync();
+                    _dialogs.HideAsync().ReportFault();
                 }
             }));
 

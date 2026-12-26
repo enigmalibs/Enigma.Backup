@@ -1,6 +1,6 @@
 # CODE-REVIEW-E70E — [Low] Observe discarded HideAsync
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-e70e-observe-hideasync`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes

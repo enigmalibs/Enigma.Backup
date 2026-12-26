@@ -44,7 +44,7 @@ public sealed class RunDialog : IRunDialog
                     Configure(host, run);
                 }
             },
-            () => _ = _host?.HideAsync());
+            () => _host?.HideAsync().ReportFault());
     }
 
     /// <summary>

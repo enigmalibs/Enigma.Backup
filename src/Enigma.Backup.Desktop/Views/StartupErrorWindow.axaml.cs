@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Enigma.Avalonia.Desktop.Controls.ContentDialog;
+using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.ViewModels;
 using Enigma.Icons.Avalonia;
 using Enigma.Icons.Phosphor;
@@ -54,7 +55,7 @@ public partial class StartupErrorWindow : Window
         ContentDialog host = HostDialog;
 
         // Enter is the content's key binding; it asks to close, and here closing is the host's job.
-        viewModel.CloseRequested += (_, _) => _ = host.HideAsync();
+        viewModel.CloseRequested += (_, _) => host.HideAsync().ReportFault();
 
         host.Title = "Something went wrong";
         host.Content = new UnhandledErrorDialog(viewModel);
