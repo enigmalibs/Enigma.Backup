@@ -1,6 +1,6 @@
 # CODE-REVIEW-6F38 — [Low] Unused prefix in MainWindow
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-6f38-unused-prefix`, cut from the run-branch tip.
 **Run:** review/2026-12-26-solution-review-fixes
