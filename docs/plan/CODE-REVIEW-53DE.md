@@ -1,6 +1,6 @@
 # CODE-REVIEW-53DE — [Medium] Cancel test without a clock
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-53de-cancel-test-gate`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

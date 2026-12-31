@@ -49,12 +49,14 @@ internal sealed class Ebk1DecryptStream : Stream
     /// <summary>Opens the container at the current position of <paramref name="source"/>.</summary>
     /// <param name="source">The stream the container is read from, positioned at its first byte.</param>
     /// <param name="password">The password to derive the key from; used for this container only.</param>
+    /// <param name="keyDerivation">Turns the password into the container's key.</param>
     /// <param name="leaveOpen">Whether <paramref name="source"/> survives this stream's disposal.</param>
     /// <param name="cancellationToken">Cancels the header read and the key derivation.</param>
     /// <exception cref="EncryptedArchiveException">The header is cut short, or describes something this build cannot read.</exception>
     public static async Task<Ebk1DecryptStream> CreateAsync(
         Stream source,
         string password,
+        IKeyDerivation keyDerivation,
         bool leaveOpen = true,
         CancellationToken cancellationToken = default)
     {
@@ -62,7 +64,7 @@ internal sealed class Ebk1DecryptStream : Stream
         ArgumentException.ThrowIfNullOrEmpty(password);
 
         Ebk1Header header = await Ebk1Header.ReadAsync(source, cancellationToken).ConfigureAwait(false);
-        Ebk1Cipher cipher = await Ebk1Cipher.CreateAsync(header, password, cancellationToken).ConfigureAwait(false);
+        Ebk1Cipher cipher = await Ebk1Cipher.CreateAsync(header, password, keyDerivation, cancellationToken).ConfigureAwait(false);
 
         return new Ebk1DecryptStream(source, cipher, header.ChunkSize, leaveOpen);
     }

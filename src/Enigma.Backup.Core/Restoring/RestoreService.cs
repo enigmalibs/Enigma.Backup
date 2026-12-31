@@ -53,14 +53,18 @@ namespace Enigma.Backup.Core.Restoring;
 public sealed class RestoreService : IRestoreService
 {
     private readonly TimeProvider _timeProvider;
+    private readonly IKeyDerivation _keyDerivation;
 
     /// <summary>Creates a restore service.</summary>
     /// <param name="timeProvider">Measures how long a restore took.</param>
-    public RestoreService(TimeProvider timeProvider)
+    /// <param name="keyDerivation">Turns a password into the key of an encrypted archive.</param>
+    public RestoreService(TimeProvider timeProvider, IKeyDerivation keyDerivation)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(keyDerivation);
 
         _timeProvider = timeProvider;
+        _keyDerivation = keyDerivation;
     }
 
     /// <inheritdoc />
@@ -155,7 +159,7 @@ public sealed class RestoreService : IRestoreService
     }
 
     /// <summary>Reads a compressed — and possibly encrypted — tar stream.</summary>
-    private static async Task RestoreFromTarAsync(
+    private async Task RestoreFromTarAsync(
         FileStream archive,
         string archivePath,
         ArchiveLayer layer,
@@ -180,7 +184,7 @@ public sealed class RestoreService : IRestoreService
                         $"'{Path.GetFileName(archivePath)}' is encrypted, so its password is needed to restore it.");
                 }
 
-                decryptor = await Ebk1DecryptStream.CreateAsync(counting, password, leaveOpen: true, cancellationToken).ConfigureAwait(false);
+                decryptor = await Ebk1DecryptStream.CreateAsync(counting, password, _keyDerivation, leaveOpen: true, cancellationToken).ConfigureAwait(false);
                 (layer, payload) = await ArchiveFormatDetector.DetectForwardOnlyAsync(decryptor, cancellationToken).ConfigureAwait(false);
 
                 if (layer is ArchiveLayer.Ebk1 or ArchiveLayer.Zip)

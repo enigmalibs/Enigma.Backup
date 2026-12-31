@@ -37,14 +37,18 @@ public sealed class VerificationService : IVerificationService
     private const long ReportInterval = 1024 * 1024;
 
     private readonly TimeProvider _timeProvider;
+    private readonly IKeyDerivation _keyDerivation;
 
     /// <summary>Creates a verification service.</summary>
     /// <param name="timeProvider">Measures how long a verification took.</param>
-    public VerificationService(TimeProvider timeProvider)
+    /// <param name="keyDerivation">Turns a password into the key of an encrypted archive.</param>
+    public VerificationService(TimeProvider timeProvider, IKeyDerivation keyDerivation)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(keyDerivation);
 
         _timeProvider = timeProvider;
+        _keyDerivation = keyDerivation;
     }
 
     /// <inheritdoc />
@@ -197,7 +201,7 @@ public sealed class VerificationService : IVerificationService
     /// Reads the archive once: the digest always, and — for an encrypted archive with a password —
     /// every chunk opened and authenticated on the way past.
     /// </summary>
-    private static async Task<ArchiveReading> ReadArchiveAsync(
+    private async Task<ArchiveReading> ReadArchiveAsync(
         string archivePath,
         string? password,
         IProgress<VerificationProgress>? progress,
@@ -230,7 +234,7 @@ public sealed class VerificationService : IVerificationService
             try
             {
                 await using Ebk1DecryptStream decryptor =
-                    await Ebk1DecryptStream.CreateAsync(hashing, password, leaveOpen: true, cancellationToken).ConfigureAwait(false);
+                    await Ebk1DecryptStream.CreateAsync(hashing, password, _keyDerivation, leaveOpen: true, cancellationToken).ConfigureAwait(false);
 
                 await decryptor.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
                 authenticated = true;

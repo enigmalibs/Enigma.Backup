@@ -47,20 +47,24 @@ public sealed class BackupService : IBackupService
     private readonly IInputScanner _scanner;
     private readonly TimeProvider _timeProvider;
     private readonly Ebk1Options _encryption;
+    private readonly IKeyDerivation _keyDerivation;
 
     /// <summary>Creates a backup service.</summary>
     /// <param name="scanner">Turns the profile's inputs into the entries to write.</param>
     /// <param name="timeProvider">Supplies the run's timestamp and measures its duration.</param>
     /// <param name="encryption">The parameters new encrypted containers are written with.</param>
-    public BackupService(IInputScanner scanner, TimeProvider timeProvider, Ebk1Options encryption)
+    /// <param name="keyDerivation">Turns a password into the key of such a container.</param>
+    public BackupService(IInputScanner scanner, TimeProvider timeProvider, Ebk1Options encryption, IKeyDerivation keyDerivation)
     {
         ArgumentNullException.ThrowIfNull(scanner);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(encryption);
+        ArgumentNullException.ThrowIfNull(keyDerivation);
 
         _scanner = scanner;
         _timeProvider = timeProvider;
         _encryption = encryption;
+        _keyDerivation = keyDerivation;
     }
 
     /// <inheritdoc />
@@ -268,7 +272,8 @@ public sealed class BackupService : IBackupService
             // Already refused before the scan. Without a password this has to stop, never go on unencrypted.
             ArgumentException.ThrowIfNullOrEmpty(password);
 
-            encryptor = await Ebk1EncryptStream.CreateAsync(hashing, password, _encryption, leaveOpen: true, cancellationToken).ConfigureAwait(false);
+            encryptor = await Ebk1EncryptStream.CreateAsync(hashing, password, _encryption, _keyDerivation, leaveOpen: true, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         await using (encryptor)

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -351,24 +350,28 @@ public sealed class Ebk1ContainerTests
         Assert.Equal(1, restore.FileCount);
     }
 
-    [Fact]
-    public async Task Verify_CancelledWhileTheKeyIsBeingDerived_StopsAtOnce()
+    /// <remarks>
+    /// Nothing can interrupt a derivation, so the cancellation has to leave it behind. Here it only ends once the
+    /// verification has: were it waited for, neither would, and the time limit is there for that case alone.
+    /// </remarks>
+    [Fact(Timeout = 60_000)]
+    public async Task Verify_CancelledWhileTheKeyIsBeingDerived_DoesNotWaitForIt()
     {
         using TempDirectory temp = new();
         string archive = await BackupAsync(temp);
-
-        // Several seconds of Argon2id, which nothing can interrupt once it has started.
-        Ebk1File.PatchUInt32(archive, Ebk1File.MemoryKiBOffset, Ebk1Options.DefaultMemoryKiB);
-        Ebk1File.PatchUInt32(archive, Ebk1File.IterationsOffset, Ebk1Options.MaxIterations);
+        using GatedKeyDerivation derivation = new();
         using CancellationTokenSource cancellation = new();
-        Stopwatch elapsed = Stopwatch.StartNew();
 
-        Task<VerificationResult> verification = Pipeline.Verification().VerifyAsync(archive, Password, progress: null, cancellation.Token);
-        await Task.Delay(100, Token);
+        Task<VerificationResult> verification = Pipeline.Verification(keyDerivation: derivation)
+            .VerifyAsync(archive, Password, progress: null, cancellation.Token);
+        await derivation.Started.WaitAsync(TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => verification);
-        Assert.InRange(elapsed.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(2));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => verification.WaitAsync(TestContext.Current.CancellationToken));
+        Assert.False(derivation.Finished.IsCompleted);
+
+        derivation.Open();
+        await derivation.Finished;
     }
 
     [Theory]
@@ -573,4 +576,31 @@ public sealed class Ebk1ContainerTests
         Pipeline.Verification().VerifyAsync(archivePath, password, progress: null, Token);
 
     private static IBackupErrorHandler Strict() => new ScriptedErrorHandler(BackupErrorDecision.Abort());
+
+    /// <summary>A key derivation that takes until the test lets it go.</summary>
+    private sealed class GatedKeyDerivation : IKeyDerivation, IDisposable
+    {
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim _gate = new();
+
+        /// <summary>Completes when the key is being derived.</summary>
+        public Task Started => _started.Task;
+
+        /// <summary>Completes when it has been.</summary>
+        public Task Finished => _finished.Task;
+
+        public void Open() => _gate.Set();
+
+        public byte[] DeriveKey(byte[] password, byte[] salt, int memoryKiB, int iterations, int parallelism)
+        {
+            _started.SetResult();
+            _gate.Wait();
+            _finished.SetResult();
+
+            return new byte[IKeyDerivation.KeyLength];
+        }
+
+        public void Dispose() => _gate.Dispose();
+    }
 }
