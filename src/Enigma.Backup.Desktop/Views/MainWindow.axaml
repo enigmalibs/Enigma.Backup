@@ -113,8 +113,11 @@
     <!-- The run dialog: one backup, restore or verification, from its first report to its outcome. A
          host of its own, below the question host, because a run asks its questions (an unreadable
          file, a restore conflict, a password) while it is on screen, and those must draw above it.
-         Its scrim is the theme's, which differs per variant. -->
+         Its scrim is the theme's, which differs per variant. It never focuses its own button: while a
+         run is going that button is Cancel, and an Enter or a Space meant for something else would stop
+         a backup. The content takes the focus instead. -->
     <contentDialog:ContentDialog x:Name="HostRunDialog"
+                                 FocusMainButton="False"
                                  OverlayBrush="{DynamicResource EnigmaOverlayBrush}"
                                  DialogMinWidth="480"
                                  DialogMaxWidth="680"

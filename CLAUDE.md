@@ -121,8 +121,11 @@ Invariants that are easy to violate and must be preserved:
   each dialog's content binds Enter, but both need the focus to be inside the dialog; a window used to
   grant that for free. Every dialog content takes it on attach (posted at `DispatcherPriority.Loaded`,
   because the content is attached while the host is still collapsed). Without it the keys reach the
-  window *behind* the scrim. Note also that the dialog's own buttons ignore a command's `CanExecute`,
-  so a question that validates input drives `IsPrimaryButtonEnabled` from its view model.
+  window *behind* the scrim. The library would focus a dialog's main button by itself where the content did
+  not; `HostRunDialog` turns that off (`FocusMainButton="False"`), because its button is Cancel and an Enter
+  or a Space would stop a backup — so `RunDialog` gives the focus back to the content when it reopens. The
+  dialog's own buttons follow their command's `CanExecute`: a question that validates input only needs its
+  accept command to refuse.
 - **The dialogs take turns.** `DialogService` holds a one-slot gate (`DialogTurns`) from the moment a dialog is raised
   until it has closed, because the question host replaces whatever it holds: a dialog asked for while another
   is open waits. So never show a dialog from inside another dialog's handler — it would wait on itself
@@ -236,10 +239,9 @@ Invariants that are easy to violate and must be preserved:
 - **UI strings are hardcoded English** — an explicit decision for this app; no `.resx`.
 - **Central Package Management**: versions live only in `Directory.Packages.props`; `.csproj` files
   reference packages without a `Version`. The Avalonia set is version-coupled — bump it as a unit, and
-  `Enigma.Avalonia.Desktop` belongs to it (it pins Avalonia 12.1.4 itself, so it moves with the set or
-  not at all). `Enigma.Core` arrives both from Core's own 2.0.0 pin and transitively from
-  `Enigma.Avalonia.Desktop` as a 1.0.0 floor; the higher version wins, and
-  `GoldenArchiveCompatibilityTests` is what guards that resolution.
+  `Enigma.Avalonia.Desktop` belongs to it: check in its release notes which Avalonia it was tested on
+  before moving either. `Enigma.Core` comes from Core's own pin alone, and
+  `GoldenArchiveCompatibilityTests` is what guards a move of it.
 - **New extension methods use C# 14 `extension(...)` blocks**, not the legacy `this`-parameter form
   (the sibling repos Draw/HardCopy still use the old form — don't copy it across).
 - Tests are `tests/<Project>.Tests` (xUnit v3, `xunit.v3` package, MTP via `global.json`). Desktop

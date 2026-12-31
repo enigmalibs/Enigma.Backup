@@ -1,10 +1,8 @@
 using System;
-using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Input;
 using Avalonia.Controls;
-using CommunityToolkit.Mvvm.Input;
+using Avalonia.Threading;
 using Enigma.Avalonia.Desktop.Controls.ContentDialog;
 using Enigma.Avalonia.Desktop.Services;
 using Enigma.Backup.Core.Errors;
@@ -76,14 +74,14 @@ public sealed class DialogService : IDialogService
         ShowAsync(
             new PasswordDialogViewModel(purpose, subject),
             static viewModel => new PasswordDialog(viewModel),
-            static (viewModel, dialog, button) =>
+            static (viewModel, dialog) =>
             {
                 dialog.Title = viewModel.Title;
                 dialog.IconData = ThemeAssets.Glyph(PhosphorIcon.LockKey);
                 dialog.PrimaryButtonText = "OK";
-                dialog.PrimaryButtonCommand = button(viewModel.AcceptCommand);
+                dialog.PrimaryButtonCommand = viewModel.AcceptCommand;
                 dialog.CloseButtonText = "Cancel";
-                dialog.CloseButtonCommand = button(viewModel.CancelCommand);
+                dialog.CloseButtonCommand = viewModel.CancelCommand;
                 dialog.DefaultButton = DefaultButton.Primary;
             },
             static viewModel =>
@@ -98,8 +96,7 @@ public sealed class DialogService : IDialogService
 
                 return password;
             },
-            cancellationToken,
-            isPrimaryEnabled: static viewModel => viewModel.CanAccept);
+            cancellationToken);
 
     /// <inheritdoc />
     public Task<string?> RequestProfileNameAsync(ProfileNameRequest request, CancellationToken cancellationToken = default)
@@ -109,19 +106,18 @@ public sealed class DialogService : IDialogService
         return ShowAsync(
             new ProfileNameDialogViewModel(request),
             static viewModel => new ProfileNameDialog(viewModel),
-            static (viewModel, dialog, button) =>
+            static (viewModel, dialog) =>
             {
                 dialog.Title = viewModel.Title;
                 dialog.IconData = ThemeAssets.Glyph(PhosphorIcon.PencilSimple);
                 dialog.PrimaryButtonText = "OK";
-                dialog.PrimaryButtonCommand = button(viewModel.AcceptCommand);
+                dialog.PrimaryButtonCommand = viewModel.AcceptCommand;
                 dialog.CloseButtonText = "Cancel";
-                dialog.CloseButtonCommand = button(viewModel.CancelCommand);
+                dialog.CloseButtonCommand = viewModel.CancelCommand;
                 dialog.DefaultButton = DefaultButton.Primary;
             },
             static viewModel => viewModel.Result,
-            cancellationToken,
-            isPrimaryEnabled: static viewModel => viewModel.CanAccept);
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -129,19 +125,18 @@ public sealed class DialogService : IDialogService
         ShowAsync(
             new PatternInputDialogViewModel(_filePicker),
             static viewModel => new PatternInputDialog(viewModel),
-            static (viewModel, dialog, button) =>
+            static (viewModel, dialog) =>
             {
                 dialog.Title = viewModel.Title;
                 dialog.IconData = ThemeAssets.Glyph(PhosphorIcon.Asterisk);
                 dialog.PrimaryButtonText = "Add";
-                dialog.PrimaryButtonCommand = button(viewModel.AcceptCommand);
+                dialog.PrimaryButtonCommand = viewModel.AcceptCommand;
                 dialog.CloseButtonText = "Cancel";
-                dialog.CloseButtonCommand = button(viewModel.CancelCommand);
+                dialog.CloseButtonCommand = viewModel.CancelCommand;
                 dialog.DefaultButton = DefaultButton.Primary;
             },
             static viewModel => viewModel.Result,
-            cancellationToken,
-            isPrimaryEnabled: static viewModel => viewModel.CanAccept);
+            cancellationToken);
 
     /// <inheritdoc />
     public Task<BackupErrorDecision> RequestErrorDecisionAsync(BackupError error, CancellationToken cancellationToken = default)
@@ -151,17 +146,17 @@ public sealed class DialogService : IDialogService
         return ShowAsync(
             new ErrorDecisionDialogViewModel(error),
             static viewModel => new ErrorDecisionDialog(viewModel),
-            static (viewModel, dialog, button) =>
+            static (viewModel, dialog) =>
             {
                 dialog.Title = viewModel.Title;
                 dialog.IconData = ThemeAssets.Glyph(PhosphorIcon.Warning);
                 dialog.IconBrush = ThemeAssets.Brush("EnigmaWarningBrush");
                 dialog.PrimaryButtonText = "Skip";
-                dialog.PrimaryButtonCommand = button(viewModel.SkipCommand);
+                dialog.PrimaryButtonCommand = viewModel.SkipCommand;
                 dialog.SecondaryButtonText = "Retry";
-                dialog.SecondaryButtonCommand = button(viewModel.RetryCommand);
+                dialog.SecondaryButtonCommand = viewModel.RetryCommand;
                 dialog.CloseButtonText = "Abort the backup";
-                dialog.CloseButtonCommand = button(viewModel.AbortCommand);
+                dialog.CloseButtonCommand = viewModel.AbortCommand;
                 dialog.DefaultButton = DefaultButton.Primary;
             },
             static viewModel => viewModel.Decision,
@@ -176,17 +171,17 @@ public sealed class DialogService : IDialogService
         return ShowAsync(
             new RestoreConflictDialogViewModel(conflict),
             static viewModel => new RestoreConflictDialog(viewModel),
-            static (viewModel, dialog, button) =>
+            static (viewModel, dialog) =>
             {
                 dialog.Title = "The file already exists";
                 dialog.IconData = ThemeAssets.Glyph(PhosphorIcon.Warning);
                 dialog.IconBrush = ThemeAssets.Brush("EnigmaWarningBrush");
                 dialog.PrimaryButtonText = "Keep the file";
-                dialog.PrimaryButtonCommand = button(viewModel.SkipCommand);
+                dialog.PrimaryButtonCommand = viewModel.SkipCommand;
                 dialog.SecondaryButtonText = "Overwrite";
-                dialog.SecondaryButtonCommand = button(viewModel.OverwriteCommand);
+                dialog.SecondaryButtonCommand = viewModel.OverwriteCommand;
                 dialog.CloseButtonText = "Stop the restore";
-                dialog.CloseButtonCommand = button(viewModel.AbortCommand);
+                dialog.CloseButtonCommand = viewModel.AbortCommand;
                 dialog.DefaultButton = DefaultButton.Primary;
             },
             static viewModel => viewModel.Decision,
@@ -198,7 +193,7 @@ public sealed class DialogService : IDialogService
         await ShowAsync(
             new AboutDialogViewModel(),
             static viewModel => new AboutDialog(viewModel),
-            static (_, dialog, _) =>
+            static (_, dialog) =>
             {
                 // No title and no icon: the card draws them as a column beside the content, and the
                 // content already shows the app's own icon and name above everything else.
@@ -219,7 +214,7 @@ public sealed class DialogService : IDialogService
         await ShowAsync(
             new UnhandledErrorDialogViewModel(errors),
             viewModel => new UnhandledErrorDialog(viewModel, _logger),
-            static (_, dialog, _) =>
+            static (_, dialog) =>
             {
                 dialog.Title = "Something went wrong";
                 dialog.IconData = ThemeAssets.Glyph(PhosphorIcon.Warning);
@@ -246,11 +241,11 @@ public sealed class DialogService : IDialogService
         ShowAsync(
             question,
             static viewModel => new MessageDialog(viewModel),
-            static (viewModel, dialog, button) =>
+            static (viewModel, dialog) =>
             {
                 dialog.Title = viewModel.Title;
                 dialog.PrimaryButtonText = viewModel.ConfirmLabel;
-                dialog.PrimaryButtonCommand = button(viewModel.ConfirmCommand);
+                dialog.PrimaryButtonCommand = viewModel.ConfirmCommand;
                 dialog.DefaultButton = DefaultButton.Primary;
 
                 // The severity is the whole difference between "here is what happened" and "this went
@@ -276,7 +271,7 @@ public sealed class DialogService : IDialogService
                 if (viewModel.IsConfirmation)
                 {
                     dialog.CloseButtonText = "Cancel";
-                    dialog.CloseButtonCommand = button(viewModel.CancelCommand);
+                    dialog.CloseButtonCommand = viewModel.CancelCommand;
                 }
             },
             static viewModel => viewModel.Confirmed,
@@ -288,27 +283,23 @@ public sealed class DialogService : IDialogService
     /// <param name="viewModel">The view model, already built with the question.</param>
     /// <param name="createContent">Builds the control that shows it.</param>
     /// <param name="configure">
-    /// Titles the dialog and maps the question's answers onto its own Primary/Secondary/Close
-    /// buttons. Each command must be passed through the supplied wrapper.
+    /// Titles the dialog and maps the question's answers onto its own Primary/Secondary/Close buttons. A
+    /// button is greyed out while its command cannot execute, which is how a question that validates what
+    /// was typed refuses it.
     /// </param>
     /// <param name="readResult">Reads the answer once the dialog has closed.</param>
     /// <param name="cancellationToken">Closes the dialog if the run it belongs to is stopped.</param>
-    /// <param name="isPrimaryEnabled">
-    /// Whether the primary button can be pressed, for a question that validates what was typed. The
-    /// dialog's buttons ignore a command's <c>CanExecute</c>, so this is what greys OK out.
-    /// </param>
     private Task<TResult> ShowAsync<TViewModel, TResult>(
         TViewModel viewModel,
         Func<TViewModel, Control> createContent,
-        Action<TViewModel, ContentDialog, Func<ICommand, ICommand>> configure,
+        Action<TViewModel, ContentDialog> configure,
         Func<TViewModel, TResult> readResult,
-        CancellationToken cancellationToken,
-        Func<TViewModel, bool>? isPrimaryEnabled = null)
+        CancellationToken cancellationToken)
         where TViewModel : DialogViewModel =>
         // A run stopped before its question could be asked gets the view model's own default, which for
         // every decision dialog is the cautious answer.
         _dispatcher.InvokeAsync(() => _turns.TakeAsync(
-            () => ShowOnHostAsync(viewModel, createContent, configure, readResult, cancellationToken, isPrimaryEnabled),
+            () => ShowOnHostAsync(viewModel, createContent, configure, readResult, cancellationToken),
             () => readResult(viewModel),
             cancellationToken));
 
@@ -320,44 +311,29 @@ public sealed class DialogService : IDialogService
     /// <param name="configure">Titles the dialog and maps the question's answers onto its buttons.</param>
     /// <param name="readResult">Reads the answer once the dialog has closed.</param>
     /// <param name="cancellationToken">Closes the dialog if the run it belongs to is stopped.</param>
-    /// <param name="isPrimaryEnabled">Whether the primary button can be pressed.</param>
     private async Task<TResult> ShowOnHostAsync<TViewModel, TResult>(
         TViewModel viewModel,
         Func<TViewModel, Control> createContent,
-        Action<TViewModel, ContentDialog, Func<ICommand, ICommand>> configure,
+        Action<TViewModel, ContentDialog> configure,
         Func<TViewModel, TResult> readResult,
-        CancellationToken cancellationToken,
-        Func<TViewModel, bool>? isPrimaryEnabled)
+        CancellationToken cancellationToken)
         where TViewModel : DialogViewModel
     {
         bool closed = false;
-        bool closingItself = false;
 
-        // The dialog closes itself right after running the command bound to one of its buttons.
-        // Closing it a second time from here would hand the *next* dialog this one's result, so
-        // this acts only on an answer that arrived another way — the content's Enter binding.
-        void OnCloseRequested(object? sender, EventArgs e)
+        void HideIfOpen()
         {
-            if (!closingItself && !closed)
+            if (!closed)
             {
                 _dialogs.HideAsync().ReportFault();
             }
         }
 
-        ICommand Button(ICommand inner) => new RelayCommand(() =>
-        {
-            closingItself = true;
-
-            // The dialog's buttons do not consult CanExecute, so a still-invalid answer has to be
-            // refused here. The dialog closes regardless, and an unanswered view model reads as
-            // a dismissal — which is why the button is also greyed out (see isPrimaryEnabled).
-            if (inner.CanExecute(null))
-            {
-                inner.Execute(null);
-            }
-        });
-
-        PropertyChangedEventHandler? onViewModelChanged = null;
+        // Enter, which the content binds, is the answer that needs this: a button closes the dialog itself,
+        // right after running its command. That command asks to close as well, so this waits until the
+        // button is done and finds the dialog closed. Closing it from inside the command could let the next
+        // dialog open before the button's own close, which would then close that one instead.
+        void OnCloseRequested(object? sender, EventArgs e) => Dispatcher.UIThread.Post(HideIfOpen);
 
         viewModel.CloseRequested += OnCloseRequested;
 
@@ -365,38 +341,20 @@ public sealed class DialogService : IDialogService
         // is posted, so it is guarded on `closed` as well: there is one dialog host for the whole
         // app, and a late registration would otherwise close whatever had been asked since.
         await using CancellationTokenRegistration registration = cancellationToken.Register(
-            () => _dispatcher.Post(() =>
-            {
-                if (!closed)
-                {
-                    _dialogs.HideAsync().ReportFault();
-                }
-            }));
+            () => _dispatcher.Post(HideIfOpen));
 
         try
         {
             await _dialogs.ShowAsync(dialog =>
             {
                 dialog.Content = createContent(viewModel);
-                configure(viewModel, dialog, Button);
-
-                if (isPrimaryEnabled is not null)
-                {
-                    dialog.IsPrimaryButtonEnabled = isPrimaryEnabled(viewModel);
-                    onViewModelChanged = (_, _) => dialog.IsPrimaryButtonEnabled = isPrimaryEnabled(viewModel);
-                    viewModel.PropertyChanged += onViewModelChanged;
-                }
+                configure(viewModel, dialog);
             });
         }
         finally
         {
             closed = true;
             viewModel.CloseRequested -= OnCloseRequested;
-
-            if (onViewModelChanged is not null)
-            {
-                viewModel.PropertyChanged -= onViewModelChanged;
-            }
         }
 
         return readResult(viewModel);

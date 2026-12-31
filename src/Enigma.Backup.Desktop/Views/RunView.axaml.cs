@@ -30,9 +30,14 @@ public partial class RunView : UserControl
     {
         base.OnAttachedToVisualTree(e);
 
-        // The dialog has to hold the focus, or Enter and Escape go to whatever the window had focused —
-        // behind the scrim, where they must not land. Posted because this content is attached while the
-        // dialog host is still collapsed, and an invisible control cannot take the focus.
-        Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Loaded);
+        TakeFocus();
     }
+
+    /// <summary>Takes the keyboard focus, as soon as the dialog is on screen.</summary>
+    /// <remarks>
+    /// The dialog has to hold the focus, or Enter and Escape go to whatever the window had focused — behind
+    /// the scrim, where they must not land. Posted because the dialog's host may still be collapsed, and an
+    /// invisible control cannot take the focus.
+    /// </remarks>
+    internal void TakeFocus() => Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Loaded);
 }

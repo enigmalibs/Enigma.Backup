@@ -1,6 +1,6 @@
 # FEATURE-D02A — Every NuGet package at its latest
 
-**Status:** TODO
+**Status:** IN PROGRESS
 **Type:** FEATURE (multi-phase — 3 phases)
 **Branch (per phase, at build time):** `feature/feature-d02a-phaseNN-<slug>`, one branch per phase, cut from the run-branch tip.
 **Run:** feature/2026-12-31-packages-profile-list
@@ -45,7 +45,7 @@ Already at their latest: AvaloniaUI.DiagnosticsSupport 2.2.3, CommunityToolkit.M
 
 ## PHASE01 — Avalonia 12.2.2 & Enigma libraries
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 

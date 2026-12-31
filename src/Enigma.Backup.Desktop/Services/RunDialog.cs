@@ -96,11 +96,10 @@ public sealed class RunDialog : IRunDialog
             host.IconData = ThemeAssets.Glyph(PhosphorIcon.HourglassMedium);
             host.IconBrush = null;
             host.CloseButtonText = "Cancel";
-            host.CloseButtonCommand = run.CancelCommand;
 
-            // The dialog's buttons ignore CanExecute: a run already stopping is shown by greying the
-            // button out, so a second press is not mistaken for something it could still do.
-            host.IsCloseButtonEnabled = !run.IsCancelling;
+            // Greyed out by its command once pressed: the run is stopping, and a second press could do
+            // nothing more.
+            host.CloseButtonCommand = run.CancelCommand;
             host.DefaultButton = DefaultButton.None;
 
             return;
@@ -118,7 +117,6 @@ public sealed class RunDialog : IRunDialog
         host.IconBrush = ThemeAssets.Brush(brushKey);
         host.CloseButtonText = "Close";
         host.CloseButtonCommand = null;
-        host.IsCloseButtonEnabled = true;
         host.DefaultButton = DefaultButton.Close;
     }
 
@@ -132,6 +130,10 @@ public sealed class RunDialog : IRunDialog
         if (_shown.MustReopen())
         {
             host.IsOpen = true;
+
+            // Closing took the focus out of the content, and nothing else puts it back: the host never
+            // focuses a button of its own (see MainWindow.axaml), because the one it has is Cancel.
+            (host.Content as RunView)?.TakeFocus();
 
             return;
         }

@@ -177,7 +177,7 @@ public sealed class RunViewModel : DialogViewModel
 
     private void OnCancel()
     {
-        // The dialog's buttons do not consult CanExecute, so a press that arrives once the run is over —
+        // Executing a command does not consult its CanExecute, so a call that arrives once the run is over —
         // or a second one while it stops — is refused here.
         if (!IsRunning || IsCancelling)
         {
