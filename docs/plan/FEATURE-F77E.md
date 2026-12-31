@@ -1,6 +1,6 @@
 # FEATURE-F77E — Release 1.9.0
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE (single-phase)
 **Branch:** `feature/feature-f77e-release-1-9-0`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes
