@@ -1,6 +1,6 @@
 # CODE-REVIEW-DCBB — [High] Round trips of untidy trees
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-dcbb-untidy-trees`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

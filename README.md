@@ -173,9 +173,13 @@ tar --zstd -xf Documents_2026-08-01_143012.tar.zst -C ./restored
 # Zstandard, with any tar
 zstd -dc Documents_2026-08-01_143012.tar.zst | tar -xf - -C ./restored
 
-# Zip — Deflate, no Zip64, no encryption, so anything opens it
+# Zip — Deflate, no encryption, so anything opens it
 unzip Documents_2026-08-01_143012.zip -d ./restored
 ```
+
+Past 4 GiB a zip needs the format's 64-bit fields, which every current tool reads. The `unzip` of most Linux
+systems unpacks such an archive completely too, but may then end with *invalid zip file with overlapped
+components (possible zip bomb)*. That is a false alarm: its check gets those fields wrong.
 
 The sidecar is in `sha256sum` format, so it verifies with the standard tool — run it from the folder
 holding the archive:

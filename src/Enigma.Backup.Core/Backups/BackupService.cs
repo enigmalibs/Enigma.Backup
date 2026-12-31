@@ -208,9 +208,10 @@ public sealed class BackupService : IBackupService
             {
                 partial = new FileStream(partialPath, options);
             }
-            catch (IOException) when (File.Exists(partialPath))
+            catch (IOException exception) when (IsNameTaken(exception))
             {
-                // Taken since it was found free. It exists now, so the next search goes past it.
+                // Taken since it was found free. Looking whether it is still there would not do: the backup
+                // that took it may have finished since, and renamed it.
                 continue;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -227,6 +228,16 @@ public sealed class BackupService : IBackupService
             partial.Dispose();
             TryDelete(partialPath);
         }
+    }
+
+    /// <summary>Whether a file could not be created because there is one of that name.</summary>
+    private static bool IsNameTaken(IOException exception)
+    {
+        // What Linux and macOS call EEXIST, and Windows ERROR_FILE_EXISTS.
+        const int Exists = 17;
+        const int WindowsFileExists = unchecked((int)0x80070050);
+
+        return exception.HResult is Exists or WindowsFileExists;
     }
 
     private static BackupFailedException Unwritable(string archivePath, Exception cause, string? leftover = null) =>
