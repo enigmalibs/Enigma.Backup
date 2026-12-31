@@ -54,8 +54,7 @@
                  AcceptsReturn="True"
                  MaxHeight="220"
                  MaxWidth="560"
-                 FontSize="12"
-                 Classes="mono"
+                 Classes="mono caption"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                  AutomationProperties.Name="The details of the error" />

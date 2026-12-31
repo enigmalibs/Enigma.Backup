@@ -1,6 +1,6 @@
 # CODE-REVIEW-1C5A — [Low] One caption text style
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-1c5a-caption-style`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

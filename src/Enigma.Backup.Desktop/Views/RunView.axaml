@@ -76,8 +76,7 @@
 
       <TextBlock Grid.Row="2"
                  Text="{Binding CurrentItem}"
-                 Classes="muted"
-                 FontSize="12"
+                 Classes="muted caption"
                  TextTrimming="CharacterEllipsis"
                  ToolTip.Tip="{Binding CurrentItem}"
                  IsVisible="{Binding CurrentItem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

@@ -63,8 +63,7 @@
     </WrapPanel>
 
     <TextBlock Text="Files and folders dropped on the window are added here too."
-               Classes="muted"
-               FontSize="12"
+               Classes="muted caption"
                TextTrimming="CharacterEllipsis" />
 
   </StackPanel>

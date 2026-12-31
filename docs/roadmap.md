@@ -117,7 +117,7 @@
 | CODE-REVIEW-AACF | [Low] Archives start private                 | DONE      | docs/plan/CODE-REVIEW-AACF.md |
 | CODE-REVIEW-845D | [Low] Unicode forms of a password            | DONE      | docs/plan/CODE-REVIEW-845D.md |
 | CODE-REVIEW-CEEF | [Low] Injected restore file system           | DONE      | docs/plan/CODE-REVIEW-CEEF.md |
-| CODE-REVIEW-1C5A | [Low] One caption text style                 | TODO      | docs/plan/CODE-REVIEW-1C5A.md |
+| CODE-REVIEW-1C5A | [Low] One caption text style                 | DONE      | docs/plan/CODE-REVIEW-1C5A.md |
 | CODE-REVIEW-2B41 | [Low] Record the blocking bridge             | TODO      | docs/plan/CODE-REVIEW-2B41.md |
 | CODE-REVIEW-87E3 | [Low] Split five long test files             | TODO      | docs/plan/CODE-REVIEW-87E3.md |
 | CODE-REVIEW-A2F7 | [Low] Test project names                     | ABANDONED | docs/plan/CODE-REVIEW-A2F7.md |

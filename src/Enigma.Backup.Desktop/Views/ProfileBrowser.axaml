@@ -40,7 +40,7 @@
           <DataTemplate x:DataType="vm:ProfileSummary">
             <StackPanel Spacing="2">
               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding Row}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Row}" Classes="muted caption" TextTrimming="CharacterEllipsis" />
             </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
@@ -61,7 +61,7 @@
       </ScrollViewer>
     </Border>
 
-    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding CountText}" Classes="muted" FontSize="12" />
+    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding CountText}" Classes="muted caption" />
 
   </Grid>
 

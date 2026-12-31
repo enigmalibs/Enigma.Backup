@@ -64,9 +64,10 @@ Two production projects (`src/`), both `net10.0` on purpose:
   *before* it is silently ignored. Colours are the library's `Enigma*` brush keys, **always `DynamicResource`** —
   `StaticResource` freezes the colour and the control stops following a theme switch. The window's own
   `Background` is ours to set (`EnigmaBackgroundBrush`): the theme paints controls, not windows.
-  A look that more than one view uses (`muted`, `section`, `validation`, `glyphrow`, `glyph`, `inline`, `mono`) is a
-  class in `Styles/Shared.axaml`, included in `Application.Styles` after `<FluentTheme />` so every window
-  has it; `MainWindow`'s own `Window.Styles` holds only what that window alone uses.
+  A look that more than one view uses (`muted`, `caption`, `section`, `validation`, `glyphrow`, `glyph`,
+  `inline`, `mono`) is a class in `Styles/Shared.axaml`, included in `Application.Styles` after
+  `<FluentTheme />` so every window has it; `MainWindow`'s own `Window.Styles` holds only what that window
+  alone uses.
   Icons come from `Enigma.Icons.Phosphor` through `xmlns:ei="https://github.com/josueclement/Enigma.Icons"`.
 
 Invariants that are easy to violate and must be preserved:
