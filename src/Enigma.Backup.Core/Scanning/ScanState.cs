@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -122,6 +123,46 @@ internal sealed class ScanState
         }
 
         return name;
+    }
+
+    /// <summary>
+    /// Says, once for the whole scan, that some of what will be archived has a name Windows cannot hold.
+    /// </summary>
+    /// <remarks>
+    /// A top-level name is made portable instead, by <see cref="AllocateRootName"/>: it is the archive's own.
+    /// The names below it belong to the user's files and stay as they are.
+    /// </remarks>
+    public void WarnAboutUnportableNames()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string? first = null;
+        int count = 0;
+
+        foreach (ScanEntry entry in Entries)
+        {
+            int separator = entry.ArchivePath.LastIndexOf('/');
+
+            if (separator >= 0 && !PortableFileName.IsUsableOnWindows(entry.ArchivePath[(separator + 1)..]))
+            {
+                first ??= entry.SourcePath;
+                count++;
+            }
+        }
+
+        if (first is not null)
+        {
+            string message = count == 1
+                ? $"'{first}' has a name Windows cannot hold. It is in the archive, but can only be restored on a system like this one."
+                : string.Create(
+                    CultureInfo.CurrentCulture,
+                    $"{count:N0} files and folders, starting with '{first}', have names Windows cannot hold. They are in the archive, but can only be restored on a system like this one.");
+
+            Warnings.Add(new ScanWarning(ScanWarningKind.NameNotPortable, first, message));
+        }
     }
 
     /// <summary>What is said about a link that was left alone.</summary>

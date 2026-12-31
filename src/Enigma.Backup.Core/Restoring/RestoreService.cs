@@ -32,9 +32,9 @@ namespace Enigma.Backup.Core.Restoring;
 /// its contents reach the destination.
 /// </para>
 /// <para>
-/// Entry names are checked before they are used: an absolute path, a <c>..</c> segment or a hidden
-/// separator would let an archive write outside the directory the user picked, so such an archive is
-/// rejected outright.
+/// Entry names are checked before they are used: a <c>..</c> segment or, on Windows, a hidden separator
+/// would let an archive write outside the directory the user picked. Such an entry is never written; it
+/// is listed as left out, and the rest of the archive is restored.
 /// </para>
 /// <para>
 /// A file only gets its real name once it is complete: it is written under a temporary name in the same
@@ -216,7 +216,8 @@ public sealed class RestoreService : IRestoreService
 
             if (!ArchiveEntryPath.TryResolve(state.DestinationRoot, entry.Name, out string destinationPath))
             {
-                throw RefusedEntry(entry.Name);
+                state.Skipped.Add(RefusedEntry(entry.Name));
+                continue;
             }
 
             ArchivedEntry archived = new(entry.Name, entry.Length, entry.ModificationTime, entry.Mode);
@@ -279,7 +280,9 @@ public sealed class RestoreService : IRestoreService
 
                 if (!ArchiveEntryPath.TryResolve(state.DestinationRoot, entry.FullName, out string destinationPath))
                 {
-                    throw RefusedEntry(entry.FullName);
+                    state.Skipped.Add(RefusedEntry(entry.FullName));
+                    consumed += entry.CompressedLength;
+                    continue;
                 }
 
                 // No Unix mode: a zip has nowhere to record one, so nothing is applied rather than a
@@ -319,9 +322,9 @@ public sealed class RestoreService : IRestoreService
     private static bool IsDirectory(ZipArchiveEntry entry) =>
         entry.FullName.EndsWith('/') || string.IsNullOrEmpty(entry.Name);
 
-    /// <summary>The refusal for an entry name that would write outside the destination.</summary>
-    private static ArchiveFormatException RefusedEntry(string entryName) =>
-        new($"The archive contains the entry '{entryName}', which does not resolve to a path inside the destination directory. Nothing further was restored.");
+    /// <summary>What is said about an entry whose name is no path inside the destination.</summary>
+    private static SkippedEntry RefusedEntry(string entryName) =>
+        new(entryName, $"'{entryName}' is not a name that can be restored inside the destination folder, so it was left out.");
 
     /// <summary>The report for an archive whose bytes ran out or did not say what they claimed.</summary>
     private static ArchiveFormatException Damaged(string archivePath, Exception exception) =>

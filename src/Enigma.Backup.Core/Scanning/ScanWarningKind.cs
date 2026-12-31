@@ -27,4 +27,10 @@ public enum ScanWarningKind
     /// that does not mean what its author thought.
     /// </summary>
     PatternMatchedNothing,
+
+    /// <summary>
+    /// Files or folders inside the inputs have names Windows cannot hold. They are archived as they are and
+    /// restored on the system they came from; Windows would leave them out. Reported once for all of them.
+    /// </summary>
+    NameNotPortable,
 }

@@ -192,6 +192,47 @@ public sealed class InputScannerTests
         Assert.Equal(ScanWarningKind.RootNameSanitized, Assert.Single(result.Warnings).Kind);
     }
 
+    [Theory]
+    [InlineData("a:b.txt")]
+    [InlineData(@"a\b.txt")]
+    [InlineData("a\nb.txt")]
+    [InlineData("what?.txt")]
+    [InlineData("ends with a dot.")]
+    [InlineData("ends with a space ")]
+    [InlineData("con.txt")]
+    public async Task ScanAsync_NameThatWindowsCouldNotRestore_IsKeptAndWarnedAbout(string name)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows cannot hold these names.");
+
+        using TempDirectory temp = new();
+        temp.WriteFile("data/fine.txt");
+        string file = temp.WriteFile($"data/{name}");
+
+        ScanResult result = await ScanAsync(Profile(temp.Resolve("data")));
+
+        Assert.Contains($"data/{name}", ArchivePaths(result));
+        ScanWarning warning = Assert.Single(result.Warnings);
+        Assert.Equal(ScanWarningKind.NameNotPortable, warning.Kind);
+        Assert.Equal(file, warning.Path);
+        Assert.StartsWith($"'{file}' has a name Windows cannot hold", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ScanAsync_SeveralNamesThatWindowsCouldNotRestore_AreOneWarning()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows cannot hold these names.");
+
+        using TempDirectory temp = new();
+        temp.WriteFile("data/12:30/a:b.txt");
+        temp.WriteFile("data/12:30/fine.txt");
+
+        ScanResult result = await ScanAsync(Profile(temp.Resolve("data")));
+
+        ScanWarning warning = Assert.Single(result.Warnings);
+        Assert.Equal(temp.Resolve("data/12:30"), warning.Path);
+        Assert.StartsWith("2 files and folders, starting with", warning.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ScanAsync_ExcludeGlobEndingInDoubleStar_PrunesTheDirectoryItNames()
     {

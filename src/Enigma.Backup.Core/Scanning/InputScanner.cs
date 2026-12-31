@@ -60,6 +60,8 @@ public sealed class InputScanner : IInputScanner
             await PatternInputWalk.ScanAsync(patternInput, state, cancellationToken).ConfigureAwait(false);
         }
 
+        state.WarnAboutUnportableNames();
+
         return new ScanResult(state.Entries, state.Warnings, state.Skipped);
     }
 

@@ -1,6 +1,6 @@
 # CODE-REVIEW-795F — [Critical] Restore every name archived
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-795f-restore-every-name`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

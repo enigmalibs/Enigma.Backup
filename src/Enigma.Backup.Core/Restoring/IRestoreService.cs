@@ -32,7 +32,7 @@ public interface IRestoreService
     /// A restore that ends early deletes the one file it had not finished. If that fails, the exception it
     /// ends with says so in <c>LeftoverFile</c> (<see cref="Errors.LeftoverFileExtensions"/>).
     /// </remarks>
-    /// <exception cref="ArchiveFormatException">The file is not a readable archive, or contains an entry that would be written outside the destination.</exception>
+    /// <exception cref="ArchiveFormatException">The file is not a readable archive.</exception>
     /// <exception cref="EncryptedArchiveException">The archive is encrypted and the password is missing or wrong, or the container is damaged.</exception>
     /// <exception cref="OperationCanceledException">The restore was cancelled.</exception>
     Task<RestoreResult> RestoreAsync(

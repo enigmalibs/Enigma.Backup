@@ -203,18 +203,19 @@ public sealed class ZipFormatTests
     [InlineData("../escaped.txt")]
     [InlineData("source/../../escaped.txt")]
     [InlineData("source/./a.txt")]
-    public async Task Restore_RefusesAZipEntryThatWouldNotLandInTheDestination(string entryName)
+    public async Task Restore_LeavesOutAZipEntryThatWouldNotLandInTheDestination(string entryName)
     {
         using TempDirectory temp = new();
         string archive = temp.Resolve("out/hand-made.zip");
-        await WriteZipAsync(archive, (entryName, "gotcha"));
+        await WriteZipAsync(archive, (entryName, "gotcha"), ("source/after.txt", "hello"));
 
-        ArchiveFormatException exception = await Assert.ThrowsAsync<ArchiveFormatException>(() =>
-            RestoreAsync(archive, temp.Resolve("restored")));
+        RestoreResult result = await RestoreAsync(archive, temp.Resolve("restored"));
 
-        Assert.Contains("destination", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(entryName, Assert.Single(result.Skipped).Path);
         Assert.False(File.Exists(temp.Resolve("escaped.txt")));
-        Assert.Empty(Directory.GetFiles(temp.Resolve("restored"), "*", SearchOption.AllDirectories));
+        Assert.Equal(
+            [temp.Resolve("restored/source/after.txt")],
+            Directory.GetFiles(temp.Resolve("restored"), "*", SearchOption.AllDirectories));
     }
 
     [Fact]

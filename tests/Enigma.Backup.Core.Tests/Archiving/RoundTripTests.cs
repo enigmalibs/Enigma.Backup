@@ -76,6 +76,35 @@ public sealed class RoundTripTests
         }
     }
 
+    /// <remarks>
+    /// Each of these is an ordinary character to Linux and something else to a program: a separator, an
+    /// alternate stream, the end of a line in a PAX header.
+    /// </remarks>
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd)]
+    [InlineData(CompressionAlgorithm.Gzip)]
+    [InlineData(CompressionAlgorithm.Zip)]
+    public async Task BackupAndRestore_KeepNamesThatOnlyLinuxAllows(CompressionAlgorithm compression)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows cannot hold these names.");
+
+        using TempDirectory temp = new();
+        temp.WriteFile(@"source/system-getty\x2dtty1.service", "backslash");
+        temp.WriteFile("source/12:30 meeting.txt", "colon");
+        temp.WriteFile("source/two\nlines.txt", "newline");
+        temp.WriteFile($"source/two\nlines {new string('n', 200)}.txt", "newline, and too long for a header");
+        temp.WriteFile("source/a\\folder:with\neverything/a.txt", "inside");
+        temp.WriteFile("source/zzz.txt", "after all of them");
+
+        BackupResult backup = await RunBackupAsync(temp, compression);
+        RestoreResult restore = await RestoreAsync(backup.OutputPath, temp.Resolve("restored"));
+
+        Assert.Empty(restore.Skipped);
+        Assert.Equal(
+            FileTree.Snapshot(temp.Resolve("source")),
+            FileTree.Snapshot(temp.Resolve("restored/source")));
+    }
+
     [Fact]
     public async Task Restore_KeepsFileAndDirectoryTimestamps()
     {

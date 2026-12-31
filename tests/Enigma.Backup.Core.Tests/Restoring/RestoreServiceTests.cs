@@ -158,18 +158,24 @@ public sealed class RestoreServiceTests
     [InlineData("../escaped.txt")]
     [InlineData("source/../../escaped.txt")]
     [InlineData("source/./a.txt")]
-    public async Task RestoreAsync_RefusesAnEntryThatWouldNotLandInTheDestination(string entryName)
+    public async Task RestoreAsync_LeavesOutAnEntryThatWouldNotLandInTheDestination(string entryName)
     {
         using TempDirectory temp = new();
         string archive = temp.Resolve("out/hand-made.tar.gz");
-        await WriteTarballAsync(archive, (TarEntryType.RegularFile, entryName, "gotcha"));
+        await WriteTarballAsync(
+            archive,
+            (TarEntryType.RegularFile, entryName, "gotcha"),
+            (TarEntryType.RegularFile, "source/after.txt", "hello"));
 
-        ArchiveFormatException exception = await Assert.ThrowsAsync<ArchiveFormatException>(() =>
-            RestoreAsync(archive, temp.Resolve("restored")));
+        RestoreResult result = await RestoreAsync(archive, temp.Resolve("restored"));
 
-        Assert.Contains("destination", exception.Message, StringComparison.Ordinal);
+        SkippedEntry skipped = Assert.Single(result.Skipped);
+        Assert.Equal(entryName, skipped.Path);
+        Assert.Contains("inside the destination folder", skipped.Reason, StringComparison.Ordinal);
         Assert.False(File.Exists(temp.Resolve("escaped.txt")));
-        Assert.Empty(Directory.GetFiles(temp.Resolve("restored"), "*", SearchOption.AllDirectories));
+        Assert.Equal(
+            [temp.Resolve("restored/source/after.txt")],
+            Directory.GetFiles(temp.Resolve("restored"), "*", SearchOption.AllDirectories));
     }
 
     [Fact]
