@@ -111,7 +111,7 @@
 | CODE-REVIEW-9701 | [Medium] Padded file is not a success        | DONE      | docs/plan/CODE-REVIEW-9701.md |
 | CODE-REVIEW-7DA3 | [Medium] Log what a run left out             | DONE      | docs/plan/CODE-REVIEW-7DA3.md |
 | CODE-REVIEW-53DE | [Medium] Cancel test without a clock         | DONE      | docs/plan/CODE-REVIEW-53DE.md |
-| CODE-REVIEW-3528 | [Medium] Runners for the pages' runs         | TODO      | docs/plan/CODE-REVIEW-3528.md |
+| CODE-REVIEW-3528 | [Medium] Runners for the pages' runs         | DONE      | docs/plan/CODE-REVIEW-3528.md |
 | CODE-REVIEW-083E | [Medium] Split ProfileEditorViewModel        | TODO      | docs/plan/CODE-REVIEW-083E.md |
 | CODE-REVIEW-5DA5 | [Medium] Check an archive's contents         | TODO      | docs/plan/CODE-REVIEW-5DA5.md |
 | CODE-REVIEW-AACF | [Low] Archives start private                 | TODO      | docs/plan/CODE-REVIEW-AACF.md |

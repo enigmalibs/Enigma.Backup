@@ -69,6 +69,13 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton<RunCoordinator>();
             services.TryAddSingleton<ProfileCatalog>();
 
+            // What the pages do, apart from what they show. They hold nothing between two calls.
+            services.TryAddSingleton<BackupRunner>();
+            services.TryAddSingleton<RestoreRunner>();
+            services.TryAddSingleton<VerificationRunner>();
+            services.TryAddSingleton<ProfileFormFactory>();
+            services.TryAddSingleton<ProfileOperations>();
+
             // An editor is a working copy, never shared: the Backup page holds two, and every form the
             // Profiles page opens has its own. So the container hands out the way to make one, not an
             // editor — a page says "a new one" itself, instead of relying on how the editor happens to be

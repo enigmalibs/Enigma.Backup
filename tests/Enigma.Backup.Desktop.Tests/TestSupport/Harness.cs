@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Enigma.Backup.Core.Profiles;
+using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -19,9 +20,17 @@ internal sealed class Harness
     {
         Runs = new RunCoordinator(RunDialog, Dispatcher, RunLog);
         Catalog = new ProfileCatalog(Profiles, Dialogs, NullLogger<ProfileCatalog>.Instance);
-        BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, ProfileDialogs, Runs);
-        VerifyRestorePage = new VerifyRestorePageViewModel(Restores, Verifications, FilePicker, Dialogs, Runs);
-        ProfilesPage = new ProfilesPageViewModel(Catalog, CreateEditor, FilePicker, Dialogs, ProfileDialogs, Lifetime);
+        BackupPage = new BackupPageViewModel(new BackupRunner(Backups, Dialogs, Runs), CreateEditor, Catalog, ProfileDialogs);
+        VerifyRestorePage = new VerifyRestorePageViewModel(
+            new RestoreRunner(Restores, Dialogs, Runs),
+            new VerificationRunner(Verifications, Dialogs, Runs),
+            FilePicker,
+            Runs);
+        ProfilesPage = new ProfilesPageViewModel(
+            Catalog,
+            new ProfileFormFactory(Catalog, CreateEditor, Dialogs, Lifetime),
+            new ProfileOperations(Catalog, FilePicker, Dialogs, Lifetime),
+            ProfileDialogs);
         SettingsPage = new SettingsPageViewModel(AppSettings, Themes, Launcher, Dialogs);
         Shell = new MainWindowViewModel(BackupPage, VerifyRestorePage, ProfilesPage, SettingsPage);
     }

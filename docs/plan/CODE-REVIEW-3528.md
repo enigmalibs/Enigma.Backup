@@ -1,6 +1,6 @@
 # CODE-REVIEW-3528 — [Medium] Runners for the pages' runs
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-3528-page-runners`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes
