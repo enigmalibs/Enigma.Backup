@@ -95,7 +95,7 @@
 | - PHASE01        | Avalonia 12.2.2 & Enigma libraries           | DONE   | (in FEATURE-D02A.md)          |
 | - PHASE02        | Enigma.Core 3, MS Extensions 11              | DONE   | (in FEATURE-D02A.md)          |
 | - PHASE03        | ZstdSharp.Port 0.9.1                         | DONE   | (in FEATURE-D02A.md)          |
-| FEATURE-1AB0     | Exclude patterns behind a toggle             | TODO   | docs/plan/FEATURE-1AB0.md     |
+| FEATURE-1AB0     | Exclude patterns behind a toggle             | DONE   | docs/plan/FEATURE-1AB0.md     |
 | FEATURE-5494     | Profiles in a searchable list                | TODO   | docs/plan/FEATURE-5494.md     |
 | - PHASE01        | Choose a profile in a dialog                 | TODO   | (in FEATURE-5494.md)          |
 | - PHASE02        | Profiles page: list and form dialog          | TODO   | (in FEATURE-5494.md)          |

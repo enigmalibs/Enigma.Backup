@@ -89,8 +89,9 @@ drop-down of your profiles and a summary of what the chosen one backs up, as las
    a rule instead of a path: pick the folder it applies to, type the glob, and the row reads
    `folder ▸ pattern`. It is re-resolved on every run, so a pattern that matches nothing today simply
    says so in the run summary.
-2. **Input → Exclude patterns** — optional globs applied during the scan, one per line: `**/bin/**`,
-   `*.log`, `**/node_modules/**`.
+2. **Input → Exclude patterns** — optional, and hidden until you switch them to `Shown`: globs applied
+   during the scan, such as `**/bin/**`, `*.log` or `**/node_modules/**`. The switch only shows and hides
+   them; the card says how many apply, and a profile that has some opens with them shown.
 3. **Output → Save backups in** — the output folder. It is always excluded from the backup itself, so
    pointing it inside an input folder is safe.
 4. **Output → Compression** — Zstandard (`.tar.zst`, the default: faster and smaller), gzip

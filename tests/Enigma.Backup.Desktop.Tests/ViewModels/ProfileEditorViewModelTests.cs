@@ -240,6 +240,61 @@ public sealed class ProfileEditorViewModelTests
     }
 
     [Fact]
+    public void TheExcludePatterns_AreHiddenUntilAskedFor_AndShownForAProfileThatHasSome()
+    {
+        ProfileEditorViewModel editor = Editor();
+        Assert.False(editor.ShowExcludes);
+
+        editor.LoadFrom(Harness.Profile(excludeGlobs: ["*.tmp"]));
+        Assert.True(editor.ShowExcludes);
+
+        editor.LoadFrom(Harness.Profile());
+        Assert.False(editor.ShowExcludes);
+
+        editor.ShowExcludes = true;
+        editor.Reset();
+        Assert.False(editor.ShowExcludes);
+    }
+
+    /// <remarks>
+    /// The switch hides a list, not a rule: a pattern that went away with it, or a profile that asked to be
+    /// saved because somebody looked at it, would both be wrong.
+    /// </remarks>
+    [Fact]
+    public void HidingTheExcludePatterns_KeepsThem_AndIsNotAnEdit()
+    {
+        ProfileEditorViewModel editor = Editor();
+        editor.LoadFrom(Harness.Profile(excludeGlobs: ["*.tmp", "**/obj/**"]));
+        int changes = 0;
+        editor.Changed += (_, _) => changes++;
+
+        editor.ShowExcludes = false;
+
+        Assert.False(editor.IsDirty);
+        Assert.Equal(0, changes);
+        Assert.Equal(["*.tmp", "**/obj/**"], editor.ToProfile("Documents").ExcludeGlobs);
+        Assert.StartsWith("2 patterns leave ", editor.ExcludesDescription, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheExcludeCard_CountsThePatternsThatApply()
+    {
+        ProfileEditorViewModel editor = Editor();
+        int announced = 0;
+        editor.PropertyChanged += (_, e) => announced += e.PropertyName == nameof(ProfileEditorViewModel.ExcludesDescription) ? 1 : 0;
+        Assert.StartsWith("Leave files and folders out", editor.ExcludesDescription, StringComparison.Ordinal);
+
+        editor.NewExcludeGlob = "*.log";
+        editor.AddExcludeCommand.Execute(null);
+        Assert.StartsWith("1 pattern leaves ", editor.ExcludesDescription, StringComparison.Ordinal);
+
+        editor.SelectedExcludeGlob = "*.log";
+        editor.RemoveExcludeCommand.Execute(null);
+        Assert.StartsWith("Leave files and folders out", editor.ExcludesDescription, StringComparison.Ordinal);
+        Assert.Equal(2, announced);
+    }
+
+    [Fact]
     public void RemoveCommands_NeedASelection()
     {
         ProfileEditorViewModel editor = Editor();

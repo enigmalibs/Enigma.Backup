@@ -89,7 +89,7 @@ asks for the password before reading it (6.2), and the app keeps a log (8.16).
 | 3.1 | `Add files…` and `Add folder…` both add to the list — on Backup and on Profiles alike | ☐ | ☐ |
 | 3.2 | Dropping files/folders on the Backup page (on **Files and folders**) or the Profiles page adds them to that page's list; on the other pages, and on Backup while **A profile** is chosen, a drop is refused | ☐ | ☐ |
 | 3.3 | `Remove` takes out the selected entry; `Remove all` empties the list | ☐ | ☐ |
-| 3.4 | Typing `**/build/**` in the exclude field and pressing **Enter** (or `Add`) lists it; `Remove` takes it away | ☐ | ☐ |
+| 3.4 | *Exclude patterns* is a card whose switch reads `Hidden`; switched to `Shown`, typing `**/build/**` in its field and pressing **Enter** (or `Add`) lists it, and `Remove` takes it away. Switched back to `Hidden` with a pattern listed, the card still counts it and the backup still leaves `build/` out | ☐ | ☐ |
 | 3.5 | **Back up** is disabled with no inputs, and with no output folder — and the line beside it says which is missing | ☐ | ☐ |
 | 3.6 | Every editor control is disabled while a run is in progress (and covered by the run dialog's dim) | ☐ | ☐ |
 | 3.7 | *Output* shows **Save backups in**, then **Compression** and **Encrypt with a password** as two cards; the compression text under the card changes with the choice | ☐ | ☐ |

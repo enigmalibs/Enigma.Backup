@@ -1,6 +1,6 @@
 # FEATURE-1AB0 — Exclude patterns behind a toggle
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** `feature/feature-1ab0-exclude-toggle`
 **Run:** feature/2026-12-31-packages-profile-list
