@@ -73,18 +73,28 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
-    public void ADrop_OnTheProfilesPage_AddsToTheProfile()
+    public async Task ADrop_OnTheProfilesPage_AddsToTheProfileBeingEdited_AndNeedsOne()
     {
         Harness harness = new();
         harness.Shell.CurrentPage = AppPage.Profiles;
+        bool acceptedByTheForm = false;
+        harness.ProfileDialogs.Edits.Enqueue(form =>
+        {
+            acceptedByTheForm = harness.Shell.CanAcceptDrop;
+            harness.Shell.AddDroppedInputs(["/home/jo/Pictures"]);
+
+            return Task.CompletedTask;
+        });
 
         Assert.True(harness.Shell.IsProfilesPage);
-        Assert.True(harness.Shell.CanAcceptDrop);
+        Assert.False(harness.Shell.CanAcceptDrop);
 
-        harness.Shell.AddDroppedInputs(["/home/jo/Pictures"]);
+        await harness.ProfilesPage.NewProfileCommand.ExecuteAsync(null);
 
-        Assert.Equal("/home/jo/Pictures", Assert.Single(harness.ProfileEditor.Inputs).Path);
+        Assert.True(acceptedByTheForm);
+        Assert.Equal("/home/jo/Pictures", Assert.Single(Assert.Single(harness.ProfileDialogs.Forms).Editor.Inputs).Path);
         Assert.Empty(harness.BackupEditor.Inputs);
+        Assert.False(harness.Shell.CanAcceptDrop);
     }
 
     [Fact]

@@ -91,3 +91,12 @@
 | CODE-REVIEW-1FF2 | [Low] Measure and trim glob matching         | DONE   | docs/plan/CODE-REVIEW-1FF2.md |
 | BUG-91FE         | Progress floods the window                   | DONE   | docs/plan/BUG-91FE.md         |
 | FEATURE-5C20     | Release 1.7.0                                | DONE   | docs/plan/FEATURE-5C20.md     |
+| FEATURE-D02A     | Every NuGet package at its latest            | DONE   | docs/plan/FEATURE-D02A.md     |
+| - PHASE01        | Avalonia 12.2.2 & Enigma libraries           | DONE   | (in FEATURE-D02A.md)          |
+| - PHASE02        | Enigma.Core 3, MS Extensions 11              | DONE   | (in FEATURE-D02A.md)          |
+| - PHASE03        | ZstdSharp.Port 0.9.1                         | DONE   | (in FEATURE-D02A.md)          |
+| FEATURE-1AB0     | Exclude patterns behind a toggle             | DONE   | docs/plan/FEATURE-1AB0.md     |
+| FEATURE-5494     | Profiles in a searchable list                | DONE   | docs/plan/FEATURE-5494.md     |
+| - PHASE01        | Choose a profile in a dialog                 | DONE   | (in FEATURE-5494.md)          |
+| - PHASE02        | Profiles page: list and form dialog          | DONE   | (in FEATURE-5494.md)          |
+| FEATURE-A669     | Release 1.8.0                                | DONE   | docs/plan/FEATURE-A669.md     |

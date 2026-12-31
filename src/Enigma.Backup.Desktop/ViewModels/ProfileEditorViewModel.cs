@@ -106,6 +106,32 @@ public sealed class ProfileEditorViewModel : ObservableObject
         }
     } = string.Empty;
 
+    /// <summary>
+    /// Whether the exclude patterns are on screen. They are rarely used, so they start hidden — but a
+    /// profile that has some opens with them shown.
+    /// </summary>
+    /// <remarks>
+    /// It shows and hides, and nothing else: a hidden pattern still leaves files out, which is why
+    /// <see cref="ExcludesDescription"/> counts them. It is not part of the profile, so changing it is not
+    /// an edit.
+    /// </remarks>
+    public bool ShowExcludes
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
+    /// <summary>
+    /// What the exclude card says: what the patterns are for while there is none, and otherwise how many
+    /// apply, whether or not they are shown.
+    /// </summary>
+    public string ExcludesDescription => ExcludeGlobs.Count switch
+    {
+        0 => "Leave files and folders out of the backup by name, such as *.log.",
+        1 => "1 pattern leaves files and folders out of the backup.",
+        int count => $"{DisplayFormat.Count(count, "pattern", "patterns")} leave files and folders out of the backup.",
+    };
+
     /// <summary>Where the timestamped archive and its checksum file are written.</summary>
     public string OutputDirectory
     {
@@ -242,6 +268,9 @@ public sealed class ProfileEditorViewModel : ObservableObject
             {
                 ExcludeGlobs.Add(glob);
             }
+
+            // What leaves files out of a backup is never hidden from somebody opening the profile.
+            ShowExcludes = ExcludeGlobs.Count > 0;
 
             SelectedInput = null;
             SelectedExcludeGlob = null;
@@ -442,7 +471,11 @@ public sealed class ProfileEditorViewModel : ObservableObject
         MarkChanged();
     }
 
-    private void OnExcludesChanged(object? sender, NotifyCollectionChangedEventArgs e) => MarkChanged();
+    private void OnExcludesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(ExcludesDescription));
+        MarkChanged();
+    }
 
     private void RefreshCommands()
     {

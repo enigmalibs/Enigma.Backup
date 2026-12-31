@@ -30,12 +30,6 @@ public interface IDialogService
     /// <returns>The password, or <see langword="null"/> when the prompt was cancelled.</returns>
     Task<string?> RequestPasswordAsync(PasswordPurpose purpose, string subject, CancellationToken cancellationToken = default);
 
-    /// <summary>Asks for a profile name.</summary>
-    /// <param name="request">What to ask, and which names are already taken.</param>
-    /// <param name="cancellationToken">Cancels waiting for the answer.</param>
-    /// <returns>The name, or <see langword="null"/> when the prompt was cancelled.</returns>
-    Task<string?> RequestProfileNameAsync(ProfileNameRequest request, CancellationToken cancellationToken = default);
-
     /// <summary>Asks for a pattern input: the folder it applies to, and the glob matched inside it.</summary>
     /// <param name="cancellationToken">Cancels waiting for the answer.</param>
     /// <returns>The pattern, or <see langword="null"/> when the prompt was cancelled.</returns>

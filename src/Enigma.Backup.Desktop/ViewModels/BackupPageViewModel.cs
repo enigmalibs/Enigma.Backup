@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -38,6 +36,7 @@ public sealed class BackupPageViewModel : ObservableObject
     private readonly IBackupService _backups;
     private readonly ProfileCatalog _catalog;
     private readonly IDialogService _dialogs;
+    private readonly IProfileDialogs _profileDialogs;
     private readonly RunCoordinator _runs;
 
     /// <summary>Whether the user has picked a mode; until they have, the first reload picks one for them.</summary>
@@ -49,25 +48,29 @@ public sealed class BackupPageViewModel : ObservableObject
     /// <summary>Creates the page's view model, on a one-off backup.</summary>
     /// <param name="backups">Runs a backup.</param>
     /// <param name="createEditor">Makes the page's two editors: the one-off's, and the one a profile is shown in.</param>
-    /// <param name="catalog">The saved profiles the drop-down lists.</param>
+    /// <param name="catalog">The saved profiles there are to choose from.</param>
     /// <param name="dialogs">Asks for the password of an encrypted backup, and what to do about a file that cannot be read.</param>
+    /// <param name="profileDialogs">Asks which profile to back up.</param>
     /// <param name="runs">Runs one operation at a time and shows it in the run dialog.</param>
     public BackupPageViewModel(
         IBackupService backups,
         Func<ProfileEditorViewModel> createEditor,
         ProfileCatalog catalog,
         IDialogService dialogs,
+        IProfileDialogs profileDialogs,
         RunCoordinator runs)
     {
         ArgumentNullException.ThrowIfNull(backups);
         ArgumentNullException.ThrowIfNull(createEditor);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(profileDialogs);
         ArgumentNullException.ThrowIfNull(runs);
 
         _backups = backups;
         _catalog = catalog;
         _dialogs = dialogs;
+        _profileDialogs = profileDialogs;
         _runs = runs;
 
         Single = createEditor();
@@ -79,6 +82,7 @@ public sealed class BackupPageViewModel : ObservableObject
         _catalog.Reloaded += OnCatalogReloaded;
 
         BackupCommand = new AsyncRelayCommand(OnBackupAsync, () => !IsBusy && CanRun);
+        ChooseProfileCommand = new AsyncRelayCommand(OnChooseProfileAsync, () => HasProfiles);
     }
 
     /// <summary>The one-off backup: its inputs, exclude patterns, output folder and archive options.</summary>
@@ -125,9 +129,6 @@ public sealed class BackupPageViewModel : ObservableObject
     /// <summary>Whether the Output section can be changed — only for a one-off; a profile's is changed on the Profiles page.</summary>
     public bool IsOutputEditable => !UseProfile;
 
-    /// <summary>Every saved profile, by name.</summary>
-    public ObservableCollection<string> ProfileNames => _catalog.Names;
-
     /// <summary>Whether there is any saved profile to choose.</summary>
     public bool HasProfiles => _catalog.Names.Count > 0;
 
@@ -144,22 +145,8 @@ public sealed class BackupPageViewModel : ObservableObject
         }
     }
 
-    /// <summary>The first line of the profile's summary — what it backs up, in a sentence — or <see langword="null"/> when none is chosen.</summary>
-    public string? SummaryLead
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    }
-
-    /// <summary>What the profile backs up: each folder or file, and each pattern as "pattern in folder".</summary>
-    public IReadOnlyList<string> SummaryItems
-    {
-        get;
-        private set => SetProperty(ref field, value);
-    } = [];
-
-    /// <summary>What the profile leaves out, in a line, or <see langword="null"/> when it leaves nothing out.</summary>
-    public string? SummaryExcludes
+    /// <summary>What the chosen profile does, as last saved, or <see langword="null"/> when none is chosen.</summary>
+    public ProfileSummary? Summary
     {
         get;
         private set => SetProperty(ref field, value);
@@ -192,6 +179,9 @@ public sealed class BackupPageViewModel : ObservableObject
 
     /// <summary>Runs a backup of the one-off, or of the chosen profile as last saved.</summary>
     public AsyncRelayCommand BackupCommand { get; }
+
+    /// <summary>Asks which profile to back up, among all of them. Cancelling keeps the one there was.</summary>
+    public AsyncRelayCommand ChooseProfileCommand { get; }
 
     private bool CanRun => UseProfile
         ? SelectedProfileName is not null && FromProfile.CanRun
@@ -258,9 +248,9 @@ public sealed class BackupPageViewModel : ObservableObject
     private void OnModeChanged()
     {
         // Switching to a profile with none chosen yet opens onto the first, as the Profiles page does.
-        if (UseProfile && SelectedProfileName is null && ProfileNames.Count > 0)
+        if (UseProfile && SelectedProfileName is null && HasProfiles)
         {
-            SelectedProfileName = ProfileNames[0];
+            SelectedProfileName = _catalog.Names[0];
         }
 
         OnPropertyChanged(nameof(IsSingleMode));
@@ -275,43 +265,17 @@ public sealed class BackupPageViewModel : ObservableObject
         if (SelectedProfileName is string name && _catalog.TryGet(name, out BackupProfile? profile))
         {
             FromProfile.LoadFrom(profile);
-            Summarize(profile);
+            Summary = new ProfileSummary(profile);
         }
         else
         {
             // Nothing chosen shows nothing: an Output section with a previous profile's folder in it
             // would say where an archive goes that is not going to be written.
             FromProfile.Reset();
-            Summarize(null);
+            Summary = null;
         }
 
         Refresh();
-    }
-
-    private void Summarize(BackupProfile? profile)
-    {
-        if (profile is null)
-        {
-            SummaryLead = null;
-            SummaryItems = [];
-            SummaryExcludes = null;
-
-            return;
-        }
-
-        List<string> items =
-        [
-            .. profile.Inputs,
-            .. profile.PatternInputs.Select(static pattern => $"{pattern.Pattern} in {pattern.BaseDirectory}"),
-        ];
-
-        SummaryLead = items.Count == 0
-            ? "This profile backs up nothing yet."
-            : $"Backs up {DisplayFormat.Count(items.Count, "item", "items")}, as last saved:";
-        SummaryItems = items;
-        SummaryExcludes = profile.ExcludeGlobs.Count == 0
-            ? null
-            : $"Leaves out {string.Join(", ", profile.ExcludeGlobs)}";
     }
 
     /// <summary>
@@ -324,6 +288,7 @@ public sealed class BackupPageViewModel : ObservableObject
         _loadedOnce = true;
 
         OnPropertyChanged(nameof(HasProfiles));
+        ChooseProfileCommand.NotifyCanExecuteChanged();
 
         if (SelectedProfileName is string name && !_catalog.Contains(name))
         {
@@ -360,6 +325,23 @@ public sealed class BackupPageViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(MissingForBackup));
         BackupCommand.NotifyCanExecuteChanged();
+    }
+
+    private async Task OnChooseProfileAsync()
+    {
+        ProfileListViewModel profiles = new(_catalog);
+        if (SelectedProfileName is string current)
+        {
+            profiles.Show(current);
+        }
+
+        ProfileChooserViewModel chooser = new(profiles);
+        await _profileDialogs.ChooseAsync(chooser);
+
+        if (chooser.Result is string chosen)
+        {
+            SelectedProfileName = chosen;
+        }
     }
 
     private async Task OnBackupAsync()

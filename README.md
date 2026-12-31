@@ -6,11 +6,11 @@ A cross-platform desktop backup tool for Windows and Linux. It packs any number 
 and folders into a single compressed — optionally password-encrypted — archive, restores them again,
 and verifies what it wrote.
 
-> **What's new in 1.7.0** — more dependable when something goes wrong. A restore never leaves half a file
-> under a real name or costs you the one it was replacing, the window stays responsive during any run, an
-> error says which side failed, and a log keeps what each run did. 1.6.0 brought the rail of pages and the
-> run dialog. The archive container, the file names and every existing profile are untouched, so all your
-> archives still open. See [RELEASENOTES.md](RELEASENOTES.md).
+> **What's new in 1.8.0** — made for many profiles. A profile is found by typing part of its name, a folder
+> or a pattern, and edited in a form that never drops a change without asking. The exclude patterns stay
+> hidden until you want them, and every package is at its latest version. The archive container, the file
+> names and every existing profile are untouched, so all your archives still open. See
+> [RELEASENOTES.md](RELEASENOTES.md).
 
 ## Capabilities
 
@@ -47,8 +47,8 @@ It is self-contained — **no .NET runtime needs to be installed.**
 
 | Platform | Zip | Run |
 |----------|-----|-----|
-| Windows x64 | `Enigma.Backup-1.7.0-win-x64.zip` | `Enigma.Backup.Desktop.exe` |
-| Linux x64 | `Enigma.Backup-1.7.0-linux-x64.zip` | `./Enigma.Backup.Desktop` |
+| Windows x64 | `Enigma.Backup-1.8.0-win-x64.zip` | `Enigma.Backup.Desktop.exe` |
+| Linux x64 | `Enigma.Backup-1.8.0-linux-x64.zip` | `./Enigma.Backup.Desktop` |
 
 The zip needs no installer and writes nothing outside your home directory. To uninstall, delete the
 executable and its `app.ico` and — if you want your profiles gone too — the config folder listed below.
@@ -79,9 +79,10 @@ preferences survive an uninstall — nor any backup you wrote.
 The window has a narrow rail on the left — hover an icon for its name — that switches between its
 pages: **Backup**, **Verify & Restore** and **Profiles**, with **Settings** at its foot. **Backup**
 comes first, in two sections, top to bottom. **Input** starts with a choice: **Files and folders**,
-picked on the page for this backup only, or **A profile** saved on the Profiles page — then a
-drop-down of your profiles and a summary of what the chosen one backs up, as last saved, while
-**Output** shows its folder and options without letting you change them here. The page opens on
+picked on the page for this backup only, or **A profile** saved on the Profiles page. `Choose…` lists
+your profiles in a large dialog, with a summary of the selected one: type part of a name, a folder or a
+pattern to find it, and press Enter. The page then shows what the chosen profile backs up, as last
+saved, and **Output** its folder and options, without letting you change them here. The page opens on
 **A profile** when you have one. For files and folders:
 
 1. **Input → Files, folders and patterns to back up** — `Add files…`, `Add folder…`, or drop them on
@@ -89,8 +90,9 @@ drop-down of your profiles and a summary of what the chosen one backs up, as las
    a rule instead of a path: pick the folder it applies to, type the glob, and the row reads
    `folder ▸ pattern`. It is re-resolved on every run, so a pattern that matches nothing today simply
    says so in the run summary.
-2. **Input → Exclude patterns** — optional globs applied during the scan, one per line: `**/bin/**`,
-   `*.log`, `**/node_modules/**`.
+2. **Input → Exclude patterns** — optional, and hidden until you switch them to `Shown`: globs applied
+   during the scan, such as `**/bin/**`, `*.log` or `**/node_modules/**`. The switch only shows and hides
+   them; the card says how many apply, and a profile that has some opens with them shown.
 3. **Output → Save backups in** — the output folder. It is always excluded from the backup itself, so
    pointing it inside an input folder is safe.
 4. **Output → Compression** — Zstandard (`.tar.zst`, the default: faster and smaller), gzip
@@ -104,10 +106,11 @@ drop-down of your profiles and a summary of what the chosen one backs up, as las
    shows the phase, the current file, the percentage and `Cancel`. When the run ends, the same dialog
    turns to the outcome: how it went, the counts, the duration, the output path, and a prominent list
    of anything skipped — including any pattern that matched nothing. `Close` puts it away.
-7. **Profiles** is a page of its own: pick a saved profile from the drop-down, or start from `New`. A
-   profile is the same Input and Output, saved under a name to run again from the Backup page; `Save`,
-   `Save as…`, `Rename…`, `Delete…`, `Import…` and `Export…` are under the drop-down. Unsaved edits
-   are marked `Unsaved changes.` on the Profile card, and switching profiles discards them.
+7. **Profiles** is a page of its own: the same searchable list as `Choose…`, with a summary of the
+   selected profile. A profile is the same Input and Output, saved under a name to run again from the
+   Backup page. `New…`, `Edit…` (or Enter, or a double-click) and `Duplicate…` open it in a form of its
+   own, where the name can be changed too; `Save` closes the form, and leaving it with unsaved changes
+   asks first. `Delete…`, `Import…` and `Export…` are beside them.
 8. **Verify & Restore** is a page of its own on the rail, because neither one reads anything from a
    profile: **Verify…** re-reads an archive and checks it against its sidecar, **Restore…** asks for
    an archive and a destination. Both run in the same dialog as a backup.

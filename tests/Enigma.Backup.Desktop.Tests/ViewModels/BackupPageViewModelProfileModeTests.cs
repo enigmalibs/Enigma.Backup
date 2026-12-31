@@ -66,9 +66,9 @@ public sealed class BackupPageViewModelProfileModeTests
 
         await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
 
-        Assert.Equal("Backs up 3 items, as last saved:", harness.BackupPage.SummaryLead);
-        Assert.Equal(["/docs", "/notes", "*.log in /var/log"], harness.BackupPage.SummaryItems);
-        Assert.Equal("Leaves out **/bin/**, *.tmp", harness.BackupPage.SummaryExcludes);
+        Assert.Equal("Backs up 3 items, as last saved:", harness.BackupPage.Summary?.Lead);
+        Assert.Equal(["/docs", "/notes", "*.log in /var/log"], harness.BackupPage.Summary?.Items);
+        Assert.Equal("Leaves out **/bin/**, *.tmp", harness.BackupPage.Summary?.Excludes);
     }
 
     [Fact]
@@ -79,9 +79,9 @@ public sealed class BackupPageViewModelProfileModeTests
 
         await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
 
-        Assert.Equal("This profile backs up nothing yet.", harness.BackupPage.SummaryLead);
-        Assert.Empty(harness.BackupPage.SummaryItems);
-        Assert.Null(harness.BackupPage.SummaryExcludes);
+        Assert.Equal("This profile backs up nothing yet.", harness.BackupPage.Summary?.Lead);
+        Assert.Equal([], harness.BackupPage.Summary?.Items);
+        Assert.Null(harness.BackupPage.Summary?.Excludes);
         Assert.False(harness.BackupPage.BackupCommand.CanExecute(null));
         Assert.Equal("This profile backs up nothing yet — add to it on the Profiles page.", harness.BackupPage.MissingForBackup);
     }
@@ -95,7 +95,7 @@ public sealed class BackupPageViewModelProfileModeTests
 
         Assert.False(harness.BackupPage.BackupCommand.CanExecute(null));
         Assert.Equal("Create a profile on the Profiles page first.", harness.BackupPage.MissingForBackup);
-        Assert.Null(harness.BackupPage.SummaryLead);
+        Assert.Null(harness.BackupPage.Summary);
     }
 
     [Fact]
@@ -132,8 +132,14 @@ public sealed class BackupPageViewModelProfileModeTests
         harness.Profiles.Seed(Harness.Profile("Documents", inputs: ["/docs"], compression: CompressionAlgorithm.Gzip, excludeGlobs: ["*.tmp"]));
         await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
 
-        // An edit on the Profiles page that has not been saved is not what a profile backup runs.
-        harness.ProfileEditor.AddInputs(["/unsaved"]);
+        // An edit on the Profiles page that was not saved is not what a profile backup runs.
+        harness.ProfileDialogs.Edits.Enqueue(static form =>
+        {
+            form.Editor.AddInputs(["/unsaved"]);
+
+            return Task.CompletedTask;
+        });
+        await harness.ProfilesPage.EditProfileCommand.ExecuteAsync(null);
 
         Assert.True(harness.BackupPage.BackupCommand.CanExecute(null));
         await harness.BackupPage.BackupCommand.ExecuteAsync(null);
@@ -187,12 +193,12 @@ public sealed class BackupPageViewModelProfileModeTests
         harness.Profiles.Seed(Harness.Profile("Documents", inputs: ["/docs"]));
         await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
 
-        harness.ProfileEditor.AddInputs(["/more"]);
-        await harness.ProfilesPage.SaveProfileCommand.ExecuteAsync(null);
+        harness.ProfileDialogs.Save(static form => form.Editor.AddInputs(["/more"]));
+        await harness.ProfilesPage.EditProfileCommand.ExecuteAsync(null);
 
         Assert.Equal("Documents", harness.BackupPage.SelectedProfileName);
         Assert.Equal(2, harness.FromProfileEditor.Inputs.Count);
-        Assert.Equal("Backs up 2 items, as last saved:", harness.BackupPage.SummaryLead);
+        Assert.Equal("Backs up 2 items, as last saved:", harness.BackupPage.Summary?.Lead);
     }
 
     [Fact]
@@ -208,9 +214,64 @@ public sealed class BackupPageViewModelProfileModeTests
         await harness.ProfilesPage.DeleteProfileCommand.ExecuteAsync(null);
 
         Assert.Null(harness.BackupPage.SelectedProfileName);
-        Assert.Null(harness.BackupPage.SummaryLead);
-        Assert.Equal(["Photos"], harness.BackupPage.ProfileNames);
+        Assert.Null(harness.BackupPage.Summary);
+        Assert.Equal(["Photos"], harness.Catalog.Names);
         Assert.False(harness.BackupPage.BackupCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Choosing_OpensOnTheCurrentProfile_AndShowsTheChosenOne()
+    {
+        Harness harness = new();
+        harness.Profiles.Seed(Harness.Profile("Documents"));
+        harness.Profiles.Seed(Harness.Profile("Music"));
+        harness.Profiles.Seed(Harness.Profile("Photos", inputs: ["/pics"]));
+        await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
+        harness.BackupPage.SelectedProfileName = "Music";
+        harness.ProfileDialogs.Choices.Enqueue(chooser =>
+        {
+            Assert.Equal("Music", chooser.Profiles.Selected?.Name);
+
+            chooser.Profiles.SearchText = "pics";
+            chooser.ChooseCommand.Execute(null);
+        });
+
+        await harness.BackupPage.ChooseProfileCommand.ExecuteAsync(null);
+
+        Assert.Single(harness.ProfileDialogs.Choosers);
+        Assert.Equal("Photos", harness.BackupPage.SelectedProfileName);
+        Assert.Equal("Photos", harness.BackupPage.Summary?.Name);
+        Assert.Equal("/pics", Assert.Single(harness.FromProfileEditor.Inputs).Path);
+    }
+
+    [Fact]
+    public async Task CancellingTheChoice_ChangesNothing()
+    {
+        Harness harness = new();
+        harness.Profiles.Seed(Harness.Profile("Documents"));
+        harness.Profiles.Seed(Harness.Profile("Photos"));
+        await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
+        harness.ProfileDialogs.Choices.Enqueue(static chooser => chooser.Profiles.Show("Photos"));
+
+        await harness.BackupPage.ChooseProfileCommand.ExecuteAsync(null);
+
+        Assert.Single(harness.ProfileDialogs.Choosers);
+        Assert.Equal("Documents", harness.BackupPage.SelectedProfileName);
+    }
+
+    [Fact]
+    public async Task ThereIsAChoice_OnceThereIsAProfile()
+    {
+        Harness harness = new();
+        int changes = 0;
+        harness.BackupPage.ChooseProfileCommand.CanExecuteChanged += (_, _) => changes++;
+        Assert.False(harness.BackupPage.ChooseProfileCommand.CanExecute(null));
+
+        harness.Profiles.Seed(Harness.Profile("Documents"));
+        await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
+
+        Assert.True(harness.BackupPage.ChooseProfileCommand.CanExecute(null));
+        Assert.NotEqual(0, changes);
     }
 
     [Fact]

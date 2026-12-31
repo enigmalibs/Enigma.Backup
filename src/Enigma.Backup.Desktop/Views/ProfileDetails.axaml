@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
+             xmlns:views="using:Enigma.Backup.Desktop.Views"
+             x:Class="Enigma.Backup.Desktop.Views.ProfileDetails"
+             x:DataType="vm:ProfileSummary">
+
+  <StackPanel Spacing="14">
+
+    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+
+    <views:ProfileContents />
+
+    <StackPanel Spacing="2">
+      <TextBlock Text="Saved in" Classes="muted" />
+      <SelectableTextBlock Text="{Binding OutputDirectory}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel Spacing="2">
+      <TextBlock Text="Compression" Classes="muted" />
+      <TextBlock Text="{Binding Compression}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel Spacing="2">
+      <TextBlock Text="Encryption" Classes="muted" />
+      <TextBlock Text="{Binding Encryption}" TextWrapping="Wrap" />
+    </StackPanel>
+
+  </StackPanel>
+
+</UserControl>

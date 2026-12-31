@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,8 +12,7 @@ using Xunit;
 namespace Enigma.Backup.Desktop.Tests.ViewModels;
 
 /// <summary>
-/// The profiles every page lists: what a reload reads, what it leaves out, and how little it disturbs a
-/// list that is bound to more than one drop-down.
+/// The profiles every page lists: what a reload reads, what it leaves out, and what a change leaves behind.
 /// </summary>
 public sealed class ProfileCatalogTests
 {
@@ -77,36 +75,6 @@ public sealed class ProfileCatalogTests
         Assert.DoesNotContain("The disk went away.", message, System.StringComparison.Ordinal);
     }
 
-    /// <remarks>
-    /// The list is bound to a drop-down on more than one page. Rebuilding it from scratch would make
-    /// every one of them drop its selection; touching only what changed keeps a selection whose profile
-    /// is still there.
-    /// </remarks>
-    [Fact]
-    public async Task Reload_ChangesOnlyTheNamesThatChanged()
-    {
-        Harness harness = new();
-        harness.Profiles.Seed(Harness.Profile("Documents"));
-        harness.Profiles.Seed(Harness.Profile("Photos"));
-        await harness.Catalog.ReloadAsync(Token);
-
-        List<NotifyCollectionChangedAction> changes = [];
-        harness.Catalog.Names.CollectionChanged += (_, e) => changes.Add(e.Action);
-
-        harness.Profiles.Seed(Harness.Profile("Music"));
-        await harness.Catalog.ReloadAsync(Token);
-
-        Assert.Equal([NotifyCollectionChangedAction.Add], changes);
-        Assert.Equal(["Documents", "Music", "Photos"], harness.Catalog.Names);
-
-        changes.Clear();
-        await harness.Profiles.DeleteAsync("Documents", Token);
-        await harness.Catalog.ReloadAsync(Token);
-
-        Assert.Equal([NotifyCollectionChangedAction.Remove], changes);
-        Assert.Equal(["Music", "Photos"], harness.Catalog.Names);
-    }
-
     [Fact]
     public async Task Reload_TreatsANameChangedOnlyInCaseAsTheNewName()
     {
@@ -128,7 +96,7 @@ public sealed class ProfileCatalogTests
         harness.Catalog.Reloaded += (_, _) => reloads++;
 
         Assert.True(await harness.Catalog.SaveAsync(Harness.Profile("Documents"), Token));
-        Assert.True(await harness.Catalog.RenameAsync("Documents", "Papers", Token));
+        Assert.True(await harness.Catalog.UpdateAsync("Documents", Harness.Profile("Papers"), Token));
         Assert.Equal(["Papers"], harness.Catalog.Names);
         Assert.Equal(2, reloads);
 
@@ -138,6 +106,60 @@ public sealed class ProfileCatalogTests
         Assert.True(await harness.Catalog.DeleteAsync("Papers", Token));
         Assert.Empty(harness.Catalog.Names);
         Assert.Equal(3, reloads);
+    }
+
+    [Fact]
+    public async Task AnUpdate_WritesWhatTheProfileHolds_ThenItsNewName_AndReloadsOnce()
+    {
+        Harness harness = new();
+        harness.Profiles.Seed(Harness.Profile("Documents", inputs: ["/old"]));
+        await harness.Catalog.ReloadAsync(Token);
+        harness.Profiles.Calls.Clear();
+        int reloads = 0;
+        harness.Catalog.Reloaded += (_, _) => reloads++;
+
+        Assert.True(await harness.Catalog.UpdateAsync("Documents", Harness.Profile("Papers", inputs: ["/new"]), Token));
+
+        Assert.Equal(["Save:Documents", "Rename:Documents->Papers", "List", "Load:Papers"], harness.Profiles.Calls);
+        Assert.Equal("/new", Assert.Single(harness.Profiles.Stored("Papers").Inputs));
+        Assert.Equal(1, harness.Profiles.Count);
+        Assert.Equal(1, reloads);
+    }
+
+    [Fact]
+    public async Task AnUpdateUnderTheSameName_RenamesNothing_ButANameChangedInCaseIsANewOne()
+    {
+        Harness harness = new();
+        harness.Profiles.Seed(Harness.Profile("documents"));
+        await harness.Catalog.ReloadAsync(Token);
+        harness.Profiles.Calls.Clear();
+
+        Assert.True(await harness.Catalog.UpdateAsync("documents", Harness.Profile("documents"), Token));
+        Assert.Equal(["Save:documents", "List", "Load:documents"], harness.Profiles.Calls);
+
+        Assert.True(await harness.Catalog.UpdateAsync("documents", Harness.Profile("Documents"), Token));
+        Assert.Equal(["Documents"], harness.Catalog.Names);
+    }
+
+    /// <remarks>
+    /// The one state between the two steps. The profile is whole, under the name the caller still has, so the
+    /// same change can be tried again.
+    /// </remarks>
+    [Fact]
+    public async Task AnUpdateWhoseNameIsRefused_KeepsWhatItSaved_UnderTheOldName()
+    {
+        Harness harness = new();
+        harness.Profiles.Seed(Harness.Profile("Documents", inputs: ["/old"]));
+        harness.Profiles.Seed(Harness.Profile("Photos", inputs: ["/pics"]));
+        await harness.Catalog.ReloadAsync(Token);
+
+        Assert.False(await harness.Catalog.UpdateAsync("Documents", Harness.Profile("Photos", inputs: ["/new"]), Token));
+
+        Assert.Equal("The profile could not be renamed", Assert.Single(harness.Dialogs.Messages).Title);
+        Assert.Equal(["Documents", "Photos"], harness.Catalog.Names);
+        Assert.True(harness.Catalog.TryGet("Documents", out BackupProfile? documents));
+        Assert.Equal("/new", Assert.Single(documents.Inputs));
+        Assert.Equal("/pics", Assert.Single(harness.Profiles.Stored("Photos").Inputs));
     }
 
     [Fact]
@@ -174,14 +196,16 @@ public sealed class ProfileCatalogTests
         ProfileCatalog catalog = new(store, new FakeDialogService(), log);
 
         await catalog.ReloadAsync(Token);
-        await catalog.RenameAsync("Documents", "Photos", Token);
+        await catalog.UpdateAsync("Documents", Harness.Profile("Photos"), Token);
         store.FailNextWrite = new IOException("The disk is full.");
         await catalog.SaveAsync(Harness.Profile("Music"), Token);
 
         Assert.Equal(
             [
                 (LogLevel.Warning, typeof(ProfileFormatException), "The profile Photos could not be read."),
+                (LogLevel.Information, null, "Saved the profile Documents."),
                 (LogLevel.Warning, typeof(ProfileAlreadyExistsException), "The profile Documents could not be renamed."),
+                (LogLevel.Warning, typeof(ProfileFormatException), "The profile Photos could not be read."),
                 (LogLevel.Error, typeof(IOException), "The profile Music could not be saved."),
             ],
             log.Entries.ConvertAll(static entry => (entry.Level, entry.Exception?.GetType(), entry.Message)));

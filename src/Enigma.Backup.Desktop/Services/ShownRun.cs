@@ -64,7 +64,7 @@ public sealed class ShownRun
     private void OnRunChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_run is RunViewModel run
-            && e.PropertyName is nameof(RunViewModel.IsRunning) or nameof(RunViewModel.IsCancelling) or nameof(RunViewModel.DialogTitle))
+            && e.PropertyName is nameof(RunViewModel.IsRunning) or nameof(RunViewModel.DialogTitle))
         {
             _onChanged(run);
         }

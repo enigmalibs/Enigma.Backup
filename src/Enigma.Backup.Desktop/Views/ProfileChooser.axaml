@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
+             xmlns:views="using:Enigma.Backup.Desktop.Views"
+             x:Class="Enigma.Backup.Desktop.Views.ProfileChooser"
+             x:DataType="vm:ProfileChooserViewModel">
+
+  <views:ProfileBrowser x:Name="Browser" DataContext="{Binding Profiles}" />
+
+</UserControl>
