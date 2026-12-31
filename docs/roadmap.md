@@ -115,7 +115,7 @@
 | CODE-REVIEW-083E | [Medium] Split ProfileEditorViewModel        | DONE      | docs/plan/CODE-REVIEW-083E.md |
 | CODE-REVIEW-5DA5 | [Medium] Check an archive's contents         | DONE      | docs/plan/CODE-REVIEW-5DA5.md |
 | CODE-REVIEW-AACF | [Low] Archives start private                 | DONE      | docs/plan/CODE-REVIEW-AACF.md |
-| CODE-REVIEW-845D | [Low] Unicode forms of a password            | TODO      | docs/plan/CODE-REVIEW-845D.md |
+| CODE-REVIEW-845D | [Low] Unicode forms of a password            | DONE      | docs/plan/CODE-REVIEW-845D.md |
 | CODE-REVIEW-CEEF | [Low] Injected restore file system           | TODO      | docs/plan/CODE-REVIEW-CEEF.md |
 | CODE-REVIEW-1C5A | [Low] One caption text style                 | TODO      | docs/plan/CODE-REVIEW-1C5A.md |
 | CODE-REVIEW-2B41 | [Low] Record the blocking bridge             | TODO      | docs/plan/CODE-REVIEW-2B41.md |

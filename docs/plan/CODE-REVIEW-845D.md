@@ -1,6 +1,6 @@
 # CODE-REVIEW-845D — [Low] Unicode forms of a password
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-845d-password-forms`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes
