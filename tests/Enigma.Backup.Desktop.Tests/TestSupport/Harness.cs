@@ -20,9 +20,9 @@ internal sealed class Harness
     {
         Runs = new RunCoordinator(RunDialog, Dispatcher, RunLog);
         Catalog = new ProfileCatalog(Profiles, Dialogs, NullLogger<ProfileCatalog>.Instance);
-        BackupPage = new BackupPageViewModel(new BackupRunner(Backups, Dialogs, Runs), CreateEditor, Catalog, ProfileDialogs);
+        BackupPage = new BackupPageViewModel(new BackupRunner(Backups, new BackupCheck(Verifications, AppSettings, CheckLog), Dialogs, Runs), CreateEditor, Catalog, ProfileDialogs);
         VerifyRestorePage = new VerifyRestorePageViewModel(
-            new RestoreRunner(Restores, Dialogs, Runs),
+            new RestoreRunner(Restores, Verifications, Dialogs, Runs),
             new VerificationRunner(Verifications, Dialogs, Runs),
             FilePicker,
             Runs);
@@ -64,6 +64,9 @@ internal sealed class Harness
 
     /// <summary>What the runs wrote to the log.</summary>
     public RecordingLogger<RunCoordinator> RunLog { get; } = new();
+
+    /// <summary>What the check after a backup wrote to the log.</summary>
+    public RecordingLogger<BackupCheck> CheckLog { get; } = new();
 
     /// <summary>The dispatcher that runs everything inline.</summary>
     public ImmediateUiDispatcher Dispatcher { get; } = new();

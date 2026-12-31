@@ -111,6 +111,8 @@ public sealed class RunSummaryTests
     [InlineData(VerificationOutcome.Succeeded, RunSummaryKind.Success)]
     [InlineData(VerificationOutcome.HashMismatch, RunSummaryKind.Failure)]
     [InlineData(VerificationOutcome.AuthenticationFailed, RunSummaryKind.Failure)]
+    [InlineData(VerificationOutcome.ContentsUnreadable, RunSummaryKind.Failure)]
+    [InlineData(VerificationOutcome.ContentsIncomplete, RunSummaryKind.Warning)]
     [InlineData(VerificationOutcome.PasswordRequired, RunSummaryKind.Warning)]
     [InlineData(VerificationOutcome.SidecarMissing, RunSummaryKind.Warning)]
     [InlineData(VerificationOutcome.SidecarUnreadable, RunSummaryKind.Warning)]
@@ -125,17 +127,39 @@ public sealed class RunSummaryTests
     }
 
     [Theory]
-    [InlineData(true, "every block passed its authentication check")]
-    [InlineData(false, "a block failed its authentication check")]
-    [InlineData(null, "not checked — no password was given")]
-    public void AnEncryptedArchiveSaysWhetherItsContentsWereOpened(bool? authenticated, string expected)
+    [InlineData(VerificationOutcome.Succeeded, true, "every block passed its authentication check")]
+    [InlineData(VerificationOutcome.AuthenticationFailed, false, "a block failed its authentication check")]
+    [InlineData(VerificationOutcome.PasswordRequired, null, "not checked — no password was given")]
+    [InlineData(VerificationOutcome.ContentsUnreadable, null, "not all of them could be read")]
+    public void AnEncryptedArchiveSaysWhetherItsContentsWereOpened(VerificationOutcome outcome, bool? authenticated, string expected)
     {
         RunSummary summary = RunSummary.FromVerification(Results.Verification(
+            outcome: outcome,
             isEncrypted: true,
             payloadAuthenticated: authenticated));
 
         SummaryDetail detail = Assert.Single(summary.Details, candidate => candidate.Label == "Encrypted contents");
         Assert.Equal(expected, detail.Value);
+    }
+
+    [Fact]
+    public void AVerificationSaysWhatItReadAndWhatARestoreWouldLeaveOut()
+    {
+        RunSummary summary = RunSummary.FromVerification(Results.Verification(
+            outcome: VerificationOutcome.ContentsIncomplete,
+            leftOut: [new SkippedEntry("../x", "'../x' was left out.")]));
+
+        Assert.Contains(summary.Details, detail => detail is { Label: "Contents", Value: "12 files · 1 folder" });
+        Assert.Equal("'../x' was left out.", Assert.Single(summary.Skipped));
+    }
+
+    [Fact]
+    public void ARestoreOfAnArchiveThatHadChanged_IsNoPlainSuccess()
+    {
+        RunSummary summary = RunSummary.FromRestore(Results.Restore(), archiveHasChanged: true);
+
+        Assert.True(summary.IsWarning);
+        Assert.Contains("did not match its checksum", Assert.Single(summary.Warnings), StringComparison.Ordinal);
     }
 
     [Fact]

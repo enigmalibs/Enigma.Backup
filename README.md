@@ -22,8 +22,9 @@ and verifies what it wrote.
   size is bounded by disk, not memory.
 - **Optional encryption** — AES-256-GCM in chunked segments, key derived with Argon2id; the
   password is prompted per run and never stored.
-- **Restore and verify** — restore from the app with conflict handling, and re-check an archive
-  against its sidecar (and every GCM tag, when encrypted).
+- **Restore and verify** — restore from the app with conflict handling, and check an archive long after it was
+  written: against its sidecar, and by reading its contents to the end as a restore would, without writing
+  anything. A setting does the same after every backup.
 - **Pattern inputs** — a base folder plus a glob (`/var/log` + `*.log`, or `DirPrefix*`), worked out
   again on every run rather than fixed when you add it. `*` matches inside one folder level and `**`
   at any depth; a pattern that matches a folder's name takes that folder with everything in it.
@@ -112,9 +113,11 @@ saved, and **Output** its folder and options, without letting you change them he
    own, where the name can be changed too; `Save` closes the form, and leaving it with unsaved changes
    asks first. `Delete…`, `Import…` and `Export…` are beside them.
 8. **Verify & Restore** is a page of its own on the rail, because neither one reads anything from a
-   profile: **Verify…** re-reads an archive and checks it against its sidecar, **Restore…** asks for
-   an archive and a destination. Both run in the same dialog as a backup.
-9. **Settings** — the gear at the foot of the rail: the theme, an `Open folder` button on the folder
+   profile: **Verify…** checks an archive against its sidecar and reads its contents to the end,
+   **Restore…** asks for an archive and a destination. An unencrypted archive that no longer matches its
+   sidecar is not restored before you have said so. Both run in the same dialog as a backup.
+9. **Settings** — the gear at the foot of the rail: the theme, whether each archive is checked after it is
+   written (off by default, because the whole archive is read again), an `Open folder` button on the folder
    your profiles and preferences are kept in, and **About** — the version, the build it was cut from,
    and the copyright.
 
@@ -134,7 +137,7 @@ starting, the same dialog appears in a small window of its own, and closing it e
 Profiles live in `%APPDATA%\Enigma.Backup\profiles` on Windows and
 `~/.config/Enigma.Backup/profiles` on Linux, one `.json` file per profile. The app's own preferences
 sit in `settings.json` beside that folder. It appears the first time you change one, and deleting it
-simply returns the app to following the system. `Settings` names that folder and has an `Open folder`
+simply returns the app to its defaults. `Settings` names that folder and has an `Open folder`
 button that shows it in your file manager — making it first if you have not saved anything yet.
 
 What the app did — each run, how it ended, what it left out, and any error — is also written to

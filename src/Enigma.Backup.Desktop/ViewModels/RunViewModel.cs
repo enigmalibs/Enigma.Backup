@@ -1,5 +1,6 @@
 using System;
 using CommunityToolkit.Mvvm.Input;
+using Enigma.Backup.Core.Verification;
 
 namespace Enigma.Backup.Desktop.ViewModels;
 
@@ -156,6 +157,16 @@ public sealed class RunViewModel : DialogViewModel
         Percent = percent;
         IsIndeterminate = isIndeterminate;
     }
+
+    /// <summary>Moves the run on while an archive is read from end to end, which has no item within it to name.</summary>
+    /// <param name="what">What it is read for, as "Checking".</param>
+    /// <param name="progress">How much of it has been read.</param>
+    public void ReportReading(string what, VerificationProgress progress) =>
+        Report(
+            $"{what} — {DisplayFormat.Bytes(progress.BytesProcessed)} of {DisplayFormat.Bytes(progress.TotalBytes)}",
+            currentItem: null,
+            progress.PercentComplete,
+            isIndeterminate: false);
 
     /// <summary>Ends the run: the dialog turns to its outcome and can be closed.</summary>
     /// <param name="summary">What the run left behind.</param>

@@ -50,6 +50,9 @@ public sealed class AppSettingsStore : IAppSettingsStore
 
     private readonly ILogger<AppSettingsStore> _logger;
 
+    /// <summary>What could not be written: it applies until the app closes, so it is what is read.</summary>
+    private AppSettings? _unsaved;
+
     /// <summary>Creates a store over the per-user configuration folder.</summary>
     /// <param name="logger">Records the files that could not be read or written.</param>
     public AppSettingsStore(ILogger<AppSettingsStore> logger)
@@ -87,6 +90,11 @@ public sealed class AppSettingsStore : IAppSettingsStore
     /// <inheritdoc />
     public AppSettings Load()
     {
+        if (_unsaved is not null)
+        {
+            return _unsaved;
+        }
+
         if (!File.Exists(FilePath))
         {
             // The normal case until the first preference is changed: nothing to read, nothing wrong.
@@ -133,12 +141,14 @@ public sealed class AppSettingsStore : IAppSettingsStore
             // previous choice intact rather than a half-written file the next start has to reject.
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, SerializerOptions));
             File.Move(temporaryPath, FilePath, overwrite: true);
+            _unsaved = null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The choice still applies to the running app; it just will not survive a restart. That
             // is not worth a dialog, and it is certainly not worth taking the app down for.
             _logger.LogWarning(exception, "The settings file {Path} could not be written.", FilePath);
+            _unsaved = settings;
 
             TryDelete(temporaryPath);
         }

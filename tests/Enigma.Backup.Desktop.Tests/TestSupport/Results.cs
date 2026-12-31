@@ -66,7 +66,8 @@ internal static class Results
         VerificationOutcome outcome = VerificationOutcome.Succeeded,
         string message = "'Documents_2026-08-01_120000.tar.zst' matches its checksum: the archive is intact.",
         bool isEncrypted = false,
-        bool? payloadAuthenticated = null) =>
+        bool? payloadAuthenticated = null,
+        IReadOnlyList<SkippedEntry>? leftOut = null) =>
         new()
         {
             ArchivePath = archivePath,
@@ -79,5 +80,9 @@ internal static class Results
             Message = message,
             IsEncrypted = isEncrypted,
             PayloadAuthenticated = payloadAuthenticated,
+            ContentsRead = outcome is VerificationOutcome.Succeeded or VerificationOutcome.ContentsIncomplete,
+            FileCount = 12,
+            DirectoryCount = 1,
+            LeftOut = leftOut ?? [],
         };
 }

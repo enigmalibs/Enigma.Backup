@@ -143,7 +143,7 @@ public sealed class Ebk1ContainerTests
     }
 
     [Fact]
-    public async Task NeedsPassword_IsNoWhereAPasswordWouldChangeNothing()
+    public async Task NeedsPassword_IsAboutTheArchiveAloneWhateverItsChecksumFileSays()
     {
         using TempDirectory temp = new();
         temp.WriteFile("source/a.txt", "hello");
@@ -154,11 +154,10 @@ public sealed class Ebk1ContainerTests
 
         Assert.False(await Pipeline.Verification().NeedsPasswordAsync(unencrypted.OutputPath, Token));
 
-        // Without a digest to compare against, the check ends before the contents are looked at.
         await File.WriteAllTextAsync(encrypted.SidecarPath, "not a digest", Token);
-        Assert.False(await Pipeline.Verification().NeedsPasswordAsync(encrypted.OutputPath, Token));
+        Assert.True(await Pipeline.Verification().NeedsPasswordAsync(encrypted.OutputPath, Token));
         File.Delete(encrypted.SidecarPath);
-        Assert.False(await Pipeline.Verification().NeedsPasswordAsync(encrypted.OutputPath, Token));
+        Assert.True(await Pipeline.Verification().NeedsPasswordAsync(encrypted.OutputPath, Token));
 
         await Assert.ThrowsAsync<FileNotFoundException>(() =>
             Pipeline.Verification().NeedsPasswordAsync(temp.Resolve("out/gone.tar.zst"), Token));

@@ -10,8 +10,8 @@ namespace Enigma.Backup.Desktop.Settings;
 /// </para>
 /// <para>
 /// Neither call throws. A missing, unreadable or malformed file reads as the defaults, and a write
-/// that fails is logged and dropped: a preference is worth a line in the log, never an exception in
-/// front of the user.
+/// that fails is logged, and the choice then lasts until the app closes: a preference is worth a line in
+/// the log, never an exception in front of the user.
 /// </para>
 /// </remarks>
 public interface IAppSettingsStore

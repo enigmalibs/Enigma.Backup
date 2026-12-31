@@ -14,7 +14,7 @@
                       Classes="pageColumn"
                       Icon="Gear"
                       Title="Settings"
-                      Description="How Enigma Backup looks, and where it keeps your profiles." />
+                      Description="How Enigma Backup looks and works, and where it keeps your profiles." />
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <!-- Settings rows read badly stretched across a wide window, and a column sized to its content
@@ -37,6 +37,16 @@
               </DataTemplate>
             </ComboBox.ItemTemplate>
           </ComboBox>
+        </controls:SettingsCard>
+
+        <TextBlock Text="Backups" Classes="sectionHeader" />
+        <controls:SettingsCard Header="Check each archive after writing it"
+                               Description="Reads the archive back to make sure that it can be restored. A backup then takes longer."
+                               IconData="{ei:IconGeometry SealCheck}">
+          <ToggleSwitch IsChecked="{Binding CheckAfterBackup}"
+                        OnContent="On"
+                        OffContent="Off"
+                        AutomationProperties.Name="Check each archive after writing it" />
         </controls:SettingsCard>
 
         <TextBlock Text="Storage" Classes="sectionHeader" />

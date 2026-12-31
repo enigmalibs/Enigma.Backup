@@ -41,7 +41,7 @@ public sealed class VerificationRunner
         return _runs.RunAsync("verification", "Checking the archive", discardsOutput: false, async (run, token) =>
         {
             // Asked before the check rather than after a first one, so that a large archive is read once.
-            // Without an answer the checksum is still compared, and the outcome says what was left out.
+            // Without an answer the checksum is still compared, and the outcome says what was not checked.
             string? password = await _verifications.NeedsPasswordAsync(archive, token)
                 ? await _dialogs.RequestPasswordAsync(PasswordPurpose.OpenArchive, Path.GetFileName(archive), token)
                 : null;
@@ -49,18 +49,10 @@ public sealed class VerificationRunner
             VerificationResult result = await _verifications.VerifyAsync(
                 archive,
                 password,
-                run.CreateProgress<VerificationProgress>(ApplyProgress),
+                run.CreateProgress<VerificationProgress>(static (shown, progress) => shown.ReportReading("Checking", progress)),
                 token);
 
             return RunSummary.FromVerification(result);
         });
     }
-
-    // A verification reads one file from end to end, so there is no item within it to name.
-    private static void ApplyProgress(RunViewModel run, VerificationProgress progress) =>
-        run.Report(
-            $"Checking — {DisplayFormat.Bytes(progress.BytesProcessed)} of {DisplayFormat.Bytes(progress.TotalBytes)}",
-            currentItem: null,
-            progress.PercentComplete,
-            isIndeterminate: false);
 }

@@ -1,6 +1,6 @@
 # CODE-REVIEW-5DA5 — [Medium] Check an archive's contents
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-5da5-check-contents`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

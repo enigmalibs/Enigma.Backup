@@ -17,19 +17,23 @@ namespace Enigma.Backup.Desktop.Services;
 public sealed class BackupRunner
 {
     private readonly IBackupService _backups;
+    private readonly BackupCheck _check;
     private readonly IDialogService _dialogs;
 
     /// <summary>Creates the runner.</summary>
     /// <param name="backups">Runs a backup.</param>
+    /// <param name="check">Reads the archive back afterwards, if that is wanted.</param>
     /// <param name="dialogs">Asks for the password, and what to do about a file that cannot be read.</param>
     /// <param name="runs">Runs one operation at a time and shows it in the run dialog.</param>
-    public BackupRunner(IBackupService backups, IDialogService dialogs, RunCoordinator runs)
+    public BackupRunner(IBackupService backups, BackupCheck check, IDialogService dialogs, RunCoordinator runs)
     {
         ArgumentNullException.ThrowIfNull(backups);
+        ArgumentNullException.ThrowIfNull(check);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(runs);
 
         _backups = backups;
+        _check = check;
         _dialogs = dialogs;
         Runs = runs;
     }
@@ -63,7 +67,7 @@ public sealed class BackupRunner
 
             BackupResult result = await _backups.RunAsync(profile, password, errors, progress, token);
 
-            return RunSummary.FromBackup(result);
+            return await _check.RunAsync(result, password, run, token);
         });
 
         return true;

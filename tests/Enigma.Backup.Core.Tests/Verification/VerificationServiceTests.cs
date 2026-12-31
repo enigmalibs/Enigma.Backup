@@ -72,7 +72,7 @@ public sealed class VerificationServiceTests
     }
 
     [Fact]
-    public async Task VerifyAsync_WithoutASidecar_SaysThereIsNothingToCompareAgainst()
+    public async Task VerifyAsync_WithoutASidecar_SaysSoAndGivesTheDigestItFound()
     {
         using TempDirectory temp = new();
         BackupResult backup = await BackupAsync(temp);
@@ -82,8 +82,8 @@ public sealed class VerificationServiceTests
 
         Assert.Equal(VerificationOutcome.SidecarMissing, result.Outcome);
         Assert.Null(result.ExpectedSha256);
-        Assert.Null(result.ActualSha256);
-        Assert.Equal(0, result.BytesRead);
+        Assert.Equal(backup.Sha256, result.ActualSha256);
+        Assert.Equal(backup.ArchiveBytes, result.BytesRead);
     }
 
     [Theory]

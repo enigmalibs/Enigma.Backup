@@ -46,5 +46,5 @@ internal sealed class FakeAppSettingsStore : IAppSettingsStore
     }
 
     private static AppSettings Copy(AppSettings settings) =>
-        new() { FormatVersion = settings.FormatVersion, Theme = settings.Theme };
+        new() { FormatVersion = settings.FormatVersion, Theme = settings.Theme, CheckAfterBackup = settings.CheckAfterBackup };
 }

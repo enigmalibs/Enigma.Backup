@@ -8,25 +8,25 @@ using Enigma.Backup.Core.Encryption;
 namespace Enigma.Backup.Core.Verification;
 
 /// <summary>
-/// The <see cref="IVerificationService"/>: re-reads the archive, recomputes its SHA-256 and compares
-/// it with what the backup recorded — and, for an encrypted archive, opens every chunk to prove the
-/// payload authenticates as well.
+/// The <see cref="IVerificationService"/>: recomputes an archive's SHA-256 and compares it with what the backup
+/// recorded, and reads its contents to the end, as a restore would.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The digest catches what a backup is actually at risk of — bit rot, a truncated copy, a bad transfer
 /// to another disk — because it was taken from the bytes that were written, so any difference in the
-/// bytes that are read shows up.
+/// bytes that are read shows up. It says nothing about whether those bytes can be restored, which is what
+/// reading the contents is for: the same <see cref="ArchiveReader"/> a restore uses takes them, and only
+/// writing them is left out.
 /// </para>
 /// <para>
-/// For an encrypted archive both halves come out of a single read of the file: the container is
-/// decrypted <em>through</em> the hashing stream, so the disk is not read twice. The two halves answer
-/// different questions, and the messages say which — a file whose digest matches but whose chunks do
-/// not open has not been damaged, the password is simply wrong.
+/// Both come out of a single read of the file, because the contents are read <em>through</em> the hashing
+/// stream. A zip is the exception: it is read by seeking, so its digest is a read of its own.
 /// </para>
 /// <para>
 /// A missing or unreadable sidecar is reported as an outcome rather than thrown: an archive whose
-/// sidecar was lost is a normal situation the user has to be told about, not a program error.
+/// sidecar was lost is a normal situation the user has to be told about, not a program error. Its contents
+/// are read all the same. <see cref="Verdict"/> puts the two answers into words.
 /// </para>
 /// </remarks>
 public sealed class VerificationService : IVerificationService
@@ -58,12 +58,6 @@ public sealed class VerificationService : IVerificationService
 
         ThrowIfMissing(archivePath);
 
-        string sidecarPath = Sha256Sidecar.GetPath(archivePath);
-        if (!File.Exists(sidecarPath) || await ReadExpectedDigestAsync(sidecarPath, cancellationToken).ConfigureAwait(false) is null)
-        {
-            return false;
-        }
-
         await using FileStream archive = OpenArchive(archivePath);
 
         return await IsEncryptedAsync(archive, cancellationToken).ConfigureAwait(false);
@@ -79,53 +73,65 @@ public sealed class VerificationService : IVerificationService
         ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
 
         long startedAt = _timeProvider.GetTimestamp();
-        string sidecarPath = Sha256Sidecar.GetPath(archivePath);
-        string name = Path.GetFileName(archivePath);
 
         ThrowIfMissing(archivePath);
 
-        if (!File.Exists(sidecarPath))
+        (ChecksumState checksum, string? expected) = await ReadChecksumAsync(archivePath, cancellationToken).ConfigureAwait(false);
+        (ContentsReading contents, string? actual, long bytesRead) =
+            await ReadArchiveAsync(archivePath, password, hasChecksum: expected is not null, progress, cancellationToken).ConfigureAwait(false);
+
+        if (expected is not null && !string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
         {
-            return Build(
-                archivePath,
-                sidecarPath,
-                VerificationOutcome.SidecarMissing,
-                expected: null,
-                actual: null,
-                bytesRead: 0,
-                _timeProvider.GetElapsedTime(startedAt),
-                $"There is no checksum file beside '{name}', so it cannot be verified.");
+            checksum = ChecksumState.Differs;
         }
 
-        if (await ReadExpectedDigestAsync(sidecarPath, cancellationToken).ConfigureAwait(false) is not string expected)
+        (VerificationOutcome outcome, string message) = Verdict.Of(Path.GetFileName(archivePath), checksum, contents);
+
+        return new VerificationResult
         {
-            return Build(
-                archivePath,
-                sidecarPath,
-                VerificationOutcome.SidecarUnreadable,
-                expected: null,
-                actual: null,
-                bytesRead: 0,
-                _timeProvider.GetElapsedTime(startedAt),
-                $"The checksum file '{Path.GetFileName(sidecarPath)}' does not contain a SHA-256 digest.");
+            ArchivePath = archivePath,
+            SidecarPath = Sha256Sidecar.GetPath(archivePath),
+            Outcome = outcome,
+            ExpectedSha256 = expected,
+            ActualSha256 = actual,
+            BytesRead = bytesRead,
+            Duration = _timeProvider.GetElapsedTime(startedAt),
+            Message = message,
+            IsEncrypted = contents.IsEncrypted,
+            PayloadAuthenticated = contents.IsAuthenticated,
+            ContentsRead = contents.ReachedTheEnd,
+            FileCount = contents.FileCount,
+            DirectoryCount = contents.DirectoryCount,
+            LeftOut = contents.LeftOut,
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<VerificationOutcome> CompareChecksumAsync(
+        string archivePath,
+        IProgress<VerificationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
+
+        ThrowIfMissing(archivePath);
+
+        (ChecksumState checksum, string? expected) = await ReadChecksumAsync(archivePath, cancellationToken).ConfigureAwait(false);
+        if (expected is null)
+        {
+            return checksum == ChecksumState.Missing ? VerificationOutcome.SidecarMissing : VerificationOutcome.SidecarUnreadable;
         }
 
-        ArchiveReading reading = await ReadArchiveAsync(archivePath, password, progress, cancellationToken).ConfigureAwait(false);
-        bool matches = string.Equals(expected, reading.HashHex, StringComparison.OrdinalIgnoreCase);
+        await using FileStream archive = OpenArchive(archivePath);
+        ProgressMeter meter = new(progress, archive.Length);
+        await using HashingReadStream hashing = new(archive, meter.Report);
 
-        (VerificationOutcome outcome, string message) = Judge(name, matches, reading);
+        await hashing.CopyToAsync(Stream.Null, BufferSize, cancellationToken).ConfigureAwait(false);
+        meter.Finish();
 
-        return Build(
-            archivePath,
-            sidecarPath,
-            outcome,
-            expected,
-            reading.HashHex,
-            reading.BytesRead,
-            _timeProvider.GetElapsedTime(startedAt),
-            message,
-            reading.IsEncrypted,
-            reading.Authenticated);
+        return string.Equals(expected, hashing.GetHashHex(), StringComparison.OrdinalIgnoreCase)
+            ? VerificationOutcome.Succeeded
+            : VerificationOutcome.HashMismatch;
     }
 
     private static void ThrowIfMissing(string archivePath)
@@ -136,17 +142,20 @@ public sealed class VerificationService : IVerificationService
         }
     }
 
-    /// <summary>The digest a checksum file holds, or <see langword="null"/> when it holds none.</summary>
-    private static async Task<string?> ReadExpectedDigestAsync(string sidecarPath, CancellationToken cancellationToken)
+    /// <summary>Reads the checksum file beside an archive, if it can be used.</summary>
+    /// <returns>The digest it holds, which nothing has been compared with yet, or why there is none.</returns>
+    private static async Task<(ChecksumState State, string? Digest)> ReadChecksumAsync(string archivePath, CancellationToken cancellationToken)
     {
-        if (new FileInfo(sidecarPath).IsTooLargeToReadWhole)
+        FileInfo sidecar = new(Sha256Sidecar.GetPath(archivePath));
+        if (!sidecar.Exists)
         {
-            return null;
+            return (ChecksumState.Missing, null);
         }
 
-        string contents = await File.ReadAllTextAsync(sidecarPath, cancellationToken).ConfigureAwait(false);
-
-        return Sha256Sidecar.TryParse(contents, out string digest) ? digest : null;
+        return !sidecar.IsTooLargeToReadWhole
+            && Sha256Sidecar.TryParse(await File.ReadAllTextAsync(sidecar.FullName, cancellationToken).ConfigureAwait(false), out string digest)
+                ? (ChecksumState.Matches, digest)
+                : (ChecksumState.Unreadable, null);
     }
 
     private static FileStream OpenArchive(string archivePath) => new(
@@ -160,106 +169,97 @@ public sealed class VerificationService : IVerificationService
             BufferSize = BufferSize,
         });
 
-    /// <summary>Turns what the read found into an outcome and the sentence that explains it.</summary>
-    private static (VerificationOutcome Outcome, string Message) Judge(string name, bool matches, ArchiveReading reading)
-    {
-        if (!matches)
-        {
-            return (
-                VerificationOutcome.HashMismatch,
-                $"'{name}' does not match its checksum: the file has changed since it was written.");
-        }
-
-        if (reading.IsEncrypted && reading.Authenticated is null)
-        {
-            return (
-                VerificationOutcome.PasswordRequired,
-                $"'{name}' matches its checksum, so the file itself is unchanged — but it is encrypted, and its contents cannot be checked without the password.");
-        }
-
-        if (reading.Authenticated == false)
-        {
-            // The digest already proved the file is byte-for-byte what the backup wrote, so the
-            // container's own "wrong password or damaged" collapses to just the one possibility.
-            string detail = reading.Problem?.Problem == EncryptedArchiveProblem.WrongPasswordOrCorrupted
-                ? "which means the password is wrong."
-                : $"but its contents could not be read: {reading.Problem?.Message}";
-
-            return (
-                VerificationOutcome.AuthenticationFailed,
-                $"'{name}' matches its checksum, so the file has not changed since it was written, {detail}");
-        }
-
-        return (
-            VerificationOutcome.Succeeded,
-            reading.IsEncrypted
-                ? $"'{name}' matches its checksum and every encrypted block passed its authentication check: the archive is intact and opens with this password."
-                : $"'{name}' matches its checksum: the archive is intact.");
-    }
-
-    /// <summary>
-    /// Reads the archive once: the digest always, and — for an encrypted archive with a password —
-    /// every chunk opened and authenticated on the way past.
-    /// </summary>
-    private async Task<ArchiveReading> ReadArchiveAsync(
+    /// <summary>Reads the archive: its digest, when there is one to compare it with, and its contents.</summary>
+    private async Task<(ContentsReading Contents, string? Digest, long BytesRead)> ReadArchiveAsync(
         string archivePath,
         string? password,
+        bool hasChecksum,
         IProgress<VerificationProgress>? progress,
         CancellationToken cancellationToken)
     {
         await using FileStream archive = OpenArchive(archivePath);
 
-        long total = archive.Length;
-        long lastReported = 0;
-        progress?.Report(new VerificationProgress(0, total));
+        ArchiveLayer? layer = null;
+        Exception? problem = null;
 
-        bool encrypted = await IsEncryptedAsync(archive, cancellationToken).ConfigureAwait(false);
-
-        await using HashingReadStream hashing = new(
-            archive,
-            read =>
-            {
-                if (progress is not null && read - lastReported >= ReportInterval)
-                {
-                    lastReported = read;
-                    progress.Report(new VerificationProgress(read, total));
-                }
-            });
-
-        bool? authenticated = null;
-        EncryptedArchiveException? problem = null;
-
-        if (encrypted && !string.IsNullOrEmpty(password))
+        try
         {
-            try
-            {
-                await using Ebk1DecryptStream decryptor =
-                    await Ebk1DecryptStream.CreateAsync(hashing, password, _keyDerivation, leaveOpen: true, cancellationToken).ConfigureAwait(false);
-
-                await decryptor.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
-                authenticated = true;
-            }
-            catch (EncryptedArchiveException exception)
-            {
-                authenticated = false;
-                problem = exception;
-            }
+            layer = await ArchiveFormatDetector.DetectAsync(archive, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ArchiveFormatException exception)
+        {
+            // Not an archive at all. Its digest is still worth comparing, so this is not the end of it.
+            problem = exception;
         }
 
-        // Whatever the container did or did not consume, the rest of the file still has to go through
-        // the digest — the checksum is about the file, not about the payload inside it.
-        await hashing.CopyToAsync(Stream.Null, BufferSize, cancellationToken).ConfigureAwait(false);
-        progress?.Report(new VerificationProgress(hashing.BytesRead, total));
+        bool encrypted = layer == ArchiveLayer.Ebk1;
+        bool readable = !encrypted || !string.IsNullOrEmpty(password);
 
-        return new ArchiveReading(hashing.GetHashHex(), hashing.BytesRead, encrypted, authenticated, problem);
+        if (!readable && !hasChecksum)
+        {
+            return (new ContentsReading { IsEncrypted = true, WasAttempted = false }, null, 0);
+        }
+
+        // A zip's table is at its end, so it cannot be read on the way past: its digest comes first, on its own.
+        bool zip = layer == ArchiveLayer.Zip;
+        bool twice = zip && hasChecksum;
+        ProgressMeter meter = new(progress, twice ? 2 * archive.Length : archive.Length);
+        await using HashingReadStream hashing = new(archive, meter.Report);
+
+        ContentsCheck check = new(zip ? () => meter.Report(hashing.BytesRead + archive.Position) : null);
+
+        if (layer is ArchiveLayer tar && !zip && readable)
+        {
+            problem = await TryReadAsync(
+                () => ArchiveReader.ReadTarAsync(hashing, archivePath, tar, password, _keyDerivation, check, cancellationToken)).ConfigureAwait(false);
+        }
+
+        if (!zip || hasChecksum)
+        {
+            // Whatever the contents did or did not consume, the rest of the file still has to go through the
+            // digest: the checksum is about the file.
+            await hashing.CopyToAsync(Stream.Null, BufferSize, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (zip)
+        {
+            archive.Seek(0, SeekOrigin.Begin);
+            problem = await TryReadAsync(
+                () => ArchiveReader.ReadZipAsync(archive, archivePath, check, static _ => { }, cancellationToken)).ConfigureAwait(false);
+        }
+
+        meter.Finish();
+
+        ContentsReading contents = new()
+        {
+            IsEncrypted = encrypted,
+            WasAttempted = readable,
+            Problem = problem,
+            FileCount = check.FileCount,
+            DirectoryCount = check.DirectoryCount,
+            LeftOut = check.LeftOut,
+        };
+
+        return (contents, !zip || hasChecksum ? hashing.GetHashHex() : null, archive.Length);
+    }
+
+    /// <summary>Reads the contents, and returns what is wrong with them if they cannot be.</summary>
+    /// <remarks>A disk that fails is not among it: that says nothing about the archive, and ends the check.</remarks>
+    private static async Task<Exception?> TryReadAsync(Func<Task> read)
+    {
+        try
+        {
+            await read().ConfigureAwait(false);
+
+            return null;
+        }
+        catch (Exception exception) when (exception is ArchiveFormatException or EncryptedArchiveException)
+        {
+            return exception;
+        }
     }
 
     /// <summary>Tells whether the file starts with the <c>EBK1</c> marker, and rewinds it.</summary>
-    /// <remarks>
-    /// Only that one question is asked. A verification is about whether a file still equals its
-    /// checksum, so a file this application would refuse to restore is still hashed and reported on
-    /// rather than rejected out of hand.
-    /// </remarks>
     private static async Task<bool> IsEncryptedAsync(Stream archive, CancellationToken cancellationToken)
     {
         byte[] signature = new byte[Ebk1Header.Magic.Length];
@@ -269,41 +269,29 @@ public sealed class VerificationService : IVerificationService
         return read == signature.Length && signature.AsSpan().SequenceEqual(Ebk1Header.Magic);
     }
 
-    private static VerificationResult Build(
-        string archivePath,
-        string sidecarPath,
-        VerificationOutcome outcome,
-        string? expected,
-        string? actual,
-        long bytesRead,
-        TimeSpan duration,
-        string message,
-        bool isEncrypted = false,
-        bool? payloadAuthenticated = null) =>
-        new()
-        {
-            ArchivePath = archivePath,
-            SidecarPath = sidecarPath,
-            Outcome = outcome,
-            ExpectedSha256 = expected,
-            ActualSha256 = actual,
-            BytesRead = bytesRead,
-            Duration = duration,
-            Message = message,
-            IsEncrypted = isEncrypted,
-            PayloadAuthenticated = payloadAuthenticated,
-        };
+    /// <summary>Reports how far a check has got, now and then and never backwards.</summary>
+    private sealed class ProgressMeter
+    {
+        private readonly IProgress<VerificationProgress>? _progress;
+        private readonly long _total;
+        private long _lastReported;
 
-    /// <summary>What one pass over the archive found.</summary>
-    /// <param name="HashHex">The digest of the whole file.</param>
-    /// <param name="BytesRead">How many bytes went through the digest.</param>
-    /// <param name="IsEncrypted">Whether the file is an <c>EBK1</c> container.</param>
-    /// <param name="Authenticated">Whether every chunk opened; <see langword="null"/> when not attempted.</param>
-    /// <param name="Problem">Why the container would not open, when it would not.</param>
-    private readonly record struct ArchiveReading(
-        string HashHex,
-        long BytesRead,
-        bool IsEncrypted,
-        bool? Authenticated,
-        EncryptedArchiveException? Problem);
+        public ProgressMeter(IProgress<VerificationProgress>? progress, long total)
+        {
+            _progress = progress;
+            _total = total;
+            _progress?.Report(new VerificationProgress(0, total));
+        }
+
+        public void Report(long processed)
+        {
+            if (processed - _lastReported >= ReportInterval)
+            {
+                _lastReported = processed;
+                _progress?.Report(new VerificationProgress(processed, _total));
+            }
+        }
+
+        public void Finish() => _progress?.Report(new VerificationProgress(_total, _total));
+    }
 }

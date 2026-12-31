@@ -59,6 +59,7 @@ public sealed class SettingsPageViewModel : ObservableObject
         OpenAboutCommand = new AsyncRelayCommand(() => dialogs.ShowAboutAsync());
 
         SelectedTheme = ThemeOption.For(_stored.Theme);
+        CheckAfterBackup = _stored.CheckAfterBackup;
     }
 
     /// <summary>
@@ -73,7 +74,7 @@ public sealed class SettingsPageViewModel : ObservableObject
 
     /// <summary>Where the app's files are, and the one of them that is safe to delete.</summary>
     public string StorageDescription =>
-        $"Your profiles, preferences and logs are kept in {StorageFolder}. Delete settings.json from there and the app goes back to following the system.";
+        $"Your profiles, preferences and logs are kept in {StorageFolder}. Delete settings.json from there and the app goes back to its defaults.";
 
     /// <summary>Opens the folder the app's files live in, creating it if this is a fresh install.</summary>
     public AsyncRelayCommand OpenStorageFolderCommand { get; }
@@ -114,6 +115,24 @@ public sealed class SettingsPageViewModel : ObservableObject
             _store.Save(_stored);
         }
     } = ThemeOption.All[0];
+
+    /// <summary>
+    /// Whether a finished archive is read back to make sure that it can be restored. Written out at once, and
+    /// used from the next backup on.
+    /// </summary>
+    public bool CheckAfterBackup
+    {
+        get;
+        set
+        {
+            // As with the theme: landing on the stored value is not a change.
+            if (SetProperty(ref field, value) && value != _stored.CheckAfterBackup)
+            {
+                _stored.CheckAfterBackup = value;
+                _store.Save(_stored);
+            }
+        }
+    }
 
     /// <summary>The folder a settings file sits in, which is also where the profiles are.</summary>
     /// <param name="settingsFilePath">The store's own file.</param>

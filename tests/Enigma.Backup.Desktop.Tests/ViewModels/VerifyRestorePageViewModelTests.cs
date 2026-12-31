@@ -79,18 +79,10 @@ public sealed class VerifyRestorePageViewModelTests
     }
 
     [Fact]
-    public async Task Restore_AsksForThePasswordOnlyWhenTheArchiveTurnsOutToBeEncrypted()
+    public async Task Restore_AsksForThePasswordFirst_AndRestoresOnce()
     {
-        Harness harness = new();
-        harness.FilePicker.Archives.Enqueue("/backups/x.tar.zst.enc");
-        harness.FilePicker.Folders.Enqueue("/restored");
+        Harness harness = RestoringHarness(encrypted: true);
         harness.Dialogs.Passwords.Enqueue("s3cret");
-
-        harness.Restores.Behaviour = (archive, destination, password, _, _, _, _) => password is null
-            ? throw new EncryptedArchiveException(
-                EncryptedArchiveProblem.PasswordRequired,
-                "'x.tar.zst.enc' is encrypted, so its password is needed to restore it.")
-            : Task.FromResult(Results.Restore(archive, destination));
 
         await harness.VerifyRestorePage.RestoreCommand.ExecuteAsync(null);
 
@@ -98,51 +90,81 @@ public sealed class VerifyRestorePageViewModelTests
 
         Assert.Equal(PasswordPurpose.OpenArchive, purpose);
         Assert.Equal("x.tar.zst.enc", subject);
-        Assert.Equal(2, harness.Restores.Attempts);
+        Assert.Equal(1, harness.Restores.Attempts);
         Assert.Equal("s3cret", harness.Restores.LastPassword);
         Assert.True(harness.RunDialog.LastSummary?.IsSuccess);
+
+        // Its blocks authenticate themselves as they are restored; reading it all first would prove nothing more.
+        Assert.Equal(0, harness.Verifications.Comparisons);
     }
 
     [Fact]
     public async Task Restore_StopsWhenThePasswordPromptIsCancelled()
     {
-        Harness harness = new();
-        harness.FilePicker.Archives.Enqueue("/backups/x.tar.zst.enc");
-        harness.FilePicker.Folders.Enqueue("/restored");
-
-        harness.Restores.Behaviour = (_, _, _, _, _, _, _) => throw new EncryptedArchiveException(
-            EncryptedArchiveProblem.PasswordRequired,
-            "'x.tar.zst.enc' is encrypted, so its password is needed to restore it.");
+        Harness harness = RestoringHarness(encrypted: true);
 
         await harness.VerifyRestorePage.RestoreCommand.ExecuteAsync(null);
 
         RunSummary summary = Assert.IsType<RunSummary>(harness.RunDialog.LastSummary);
 
-        Assert.Equal(1, harness.Restores.Attempts);
+        Assert.Equal(0, harness.Restores.Attempts);
         Assert.Equal("The restore was cancelled.", summary.Headline);
     }
 
     [Fact]
     public async Task Restore_AWrongPasswordIsReportedRatherThanRetriedForever()
     {
-        Harness harness = new();
-        harness.FilePicker.Archives.Enqueue("/backups/x.tar.zst.enc");
-        harness.FilePicker.Folders.Enqueue("/restored");
+        Harness harness = RestoringHarness(encrypted: true);
         harness.Dialogs.Passwords.Enqueue("wrong");
-
-        harness.Restores.Behaviour = (_, _, password, _, _, _, _) => password is null
-            ? throw new EncryptedArchiveException(EncryptedArchiveProblem.PasswordRequired, "A password is needed.")
-            : throw new EncryptedArchiveException(
-                EncryptedArchiveProblem.WrongPasswordOrCorrupted,
-                "'x.tar.zst.enc' could not be opened: the password is wrong, or the file has been altered.");
+        harness.Restores.Behaviour = (_, _, _, _, _, _, _) => throw new EncryptedArchiveException(
+            EncryptedArchiveProblem.WrongPasswordOrCorrupted,
+            "'x.tar.zst.enc' could not be opened: the password is wrong, or the file has been altered.");
 
         await harness.VerifyRestorePage.RestoreCommand.ExecuteAsync(null);
 
         RunSummary summary = Assert.IsType<RunSummary>(harness.RunDialog.LastSummary);
 
-        Assert.Equal(2, harness.Restores.Attempts);
+        Assert.Equal(1, harness.Restores.Attempts);
         Assert.True(summary.IsFailure);
         Assert.Contains("the password is wrong", summary.Headline, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(VerificationOutcome.Succeeded)]
+    [InlineData(VerificationOutcome.SidecarMissing)]
+    [InlineData(VerificationOutcome.SidecarUnreadable)]
+    public async Task Restore_AsksNothingAboutAnArchiveThatIsNotKnownToHaveChanged(VerificationOutcome checksum)
+    {
+        Harness harness = RestoringHarness();
+        harness.Verifications.Checksum = checksum;
+
+        await harness.VerifyRestorePage.RestoreCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, harness.Verifications.Comparisons);
+        Assert.Empty(harness.Dialogs.ConfirmationRequests);
+        Assert.Equal(1, harness.Restores.Attempts);
+        Assert.True(harness.RunDialog.LastSummary?.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restore_AsksBeforeAChangedArchiveIsRestored(bool goOn)
+    {
+        Harness harness = RestoringHarness();
+        harness.Verifications.Checksum = VerificationOutcome.HashMismatch;
+        harness.Dialogs.Confirmations.Enqueue(goOn);
+
+        await harness.VerifyRestorePage.RestoreCommand.ExecuteAsync(null);
+
+        RunSummary summary = Assert.IsType<RunSummary>(harness.RunDialog.LastSummary);
+        (string _, string message, string confirm) = Assert.Single(harness.Dialogs.ConfirmationRequests);
+
+        Assert.Contains("does not match its checksum", message, StringComparison.Ordinal);
+        Assert.Equal("Restore anyway", confirm);
+        Assert.Equal(goOn ? 1 : 0, harness.Restores.Attempts);
+        Assert.Equal(goOn, summary.HasWarnings);
+        Assert.Equal(!goOn, summary.Headline == "The restore was cancelled.");
     }
 
     [Fact]
@@ -230,5 +252,15 @@ public sealed class VerifyRestorePageViewModelTests
         await harness.VerifyRestorePage.VerifyCommand.ExecuteAsync(null);
 
         Assert.True(harness.RunDialog.LastSummary?.IsFailure);
+    }
+
+    private static Harness RestoringHarness(bool encrypted = false)
+    {
+        Harness harness = new();
+        harness.FilePicker.Archives.Enqueue(encrypted ? "/backups/x.tar.zst.enc" : "/backups/x.tar.zst");
+        harness.FilePicker.Folders.Enqueue("/restored");
+        harness.Verifications.NeedsPassword = encrypted;
+
+        return harness;
     }
 }

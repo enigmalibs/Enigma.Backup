@@ -70,6 +70,7 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton<ProfileCatalog>();
 
             // What the pages do, apart from what they show. They hold nothing between two calls.
+            services.TryAddSingleton<BackupCheck>();
             services.TryAddSingleton<BackupRunner>();
             services.TryAddSingleton<RestoreRunner>();
             services.TryAddSingleton<VerificationRunner>();

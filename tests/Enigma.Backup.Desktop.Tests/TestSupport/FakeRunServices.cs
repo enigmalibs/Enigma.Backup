@@ -129,6 +129,23 @@ internal sealed class FakeVerificationService : IVerificationService
     /// <summary>The password the last check was given.</summary>
     public string? LastPassword { get; private set; }
 
+    /// <summary>What comparing an archive with its checksum finds.</summary>
+    public VerificationOutcome Checksum { get; set; } = VerificationOutcome.Succeeded;
+
+    /// <summary>How many times that was compared on its own.</summary>
+    public int Comparisons { get; private set; }
+
+    /// <inheritdoc />
+    public Task<VerificationOutcome> CompareChecksumAsync(
+        string archivePath,
+        IProgress<VerificationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        Comparisons++;
+
+        return Task.FromResult(Checksum);
+    }
+
     /// <inheritdoc />
     public Task<bool> NeedsPasswordAsync(string archivePath, CancellationToken cancellationToken = default) =>
         Task.FromResult(NeedsPassword);

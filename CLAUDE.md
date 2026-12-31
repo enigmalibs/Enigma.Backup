@@ -155,7 +155,8 @@ Invariants that are easy to violate and must be preserved:
   `StartupErrorWindow` the main window instead: the same dialog on a host of its own, configured by hand
   because `DialogService` may be what failed. Closing it ends the app.
 - **The app's own preferences are Desktop-owned, and losing them is never fatal.** The theme variant
-  (`System` / `Light` / `Dark`, default `System`) lives in `Desktop/Settings/` and is written to
+  (`System` / `Light` / `Dark`, default `System`) and whether `BackupCheck` reads each archive back after it is
+  written (default no) live in `Desktop/Settings/` and are written to
   `<config>/Enigma.Backup/settings.json`, beside the `profiles/` folder — deliberately *not* in Core: a
   theme variant means nothing to a CLI, so a settings concept there would be UI leaking inward past the
   first invariant above. `IAppSettingsStore` is synchronous because the stored variant has to be applied
@@ -181,9 +182,8 @@ Invariants that are easy to violate and must be preserved:
   `CompressionAlgorithm` because the user's choice is "what kind of file do I get" — one control — but
   a zip is an archive, not a stream codec, so it does **not** go through `CompressionStreams`:
   `BackupService` writes through the internal `IArchiveEntryWriter` seam (`TarEntryWriter` /
-  `ZipEntryWriter`), and `RestoreService` branches to a zip reader that feeds the *same* traversal
-  check, conflict handler and progress. `VerificationService` needs no zip arm at all — it hashes
-  bytes against the sidecar. Two things are load-bearing: `HashingWriteStream.CanSeek` is `false`, which
+  `ZipEntryWriter`), and `ArchiveReader` has a method for each kind, which apply the *same* name check and
+  hand their entries to the *same* `IArchiveVisitor`. Two things are load-bearing: `HashingWriteStream.CanSeek` is `false`, which
   is what makes `ZipArchive` write trailing data descriptors instead of seeking back to patch a header
   the digest already covered; and `ZipEntryWriter` writes **local** wall-clock timestamps, because a DOS
   date carries no zone and every tool — including `ZipArchiveEntry.LastWriteTime` on the way back in —
@@ -192,6 +192,11 @@ Invariants that are easy to violate and must be preserved:
   unreachable rather than merely unwanted. `ArchiveFormatDetector` knows **two** zip signatures:
   `PK\x03\x04`, and `PK\x05\x06` for an entry-less archive, which a run whose every input was skipped
   really does produce.
+- **A check of an archive reads it exactly as a restore does.** `ArchiveReader` is the only code that walks an
+  archive's entries; `RestoreService` gives it a visitor that writes (`EntryRestorer`), `VerificationService`
+  one that reads and forgets (`ContentsCheck`). A second way of reading would make the check prove nothing. A
+  tar is read *through* the hashing stream, so its digest and its contents take one read of the disk; a zip is
+  read by seeking, so it takes two. `Verdict` alone words the outcome, and what each outcome does not prove.
 - **Composition roots are the two `AddEnigmaBackup*` extensions** (`Core/Hosting/`,
   `Desktop/Hosting/ServiceCollectionExtensions.cs`). Register services there; nothing news up a
   service.

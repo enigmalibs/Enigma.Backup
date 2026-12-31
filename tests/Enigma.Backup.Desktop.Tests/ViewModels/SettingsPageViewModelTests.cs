@@ -98,6 +98,33 @@ public sealed class SettingsPageViewModelTests
     }
 
     [Fact]
+    public void TheCheckAfterABackupIsOff_AndTurningItOnIsPersistedAtOnce()
+    {
+        FakeAppSettingsStore store = new() { Stored = new AppSettings { Theme = AppTheme.Dark } };
+        FakeThemeSwitcher themes = new();
+        SettingsPageViewModel viewModel = new(store, themes, new FakeShellLauncher(), new FakeDialogService());
+
+        Assert.False(viewModel.CheckAfterBackup);
+
+        viewModel.CheckAfterBackup = true;
+
+        Assert.True(store.Stored.CheckAfterBackup);
+        Assert.Equal(AppTheme.Dark, Assert.Single(store.Saves));
+        Assert.Empty(themes.Applied);
+    }
+
+    [Fact]
+    public void ItOpensOnTheStoredCheckAfterABackup_AndTouchesNothing()
+    {
+        FakeAppSettingsStore store = new() { Stored = new AppSettings { CheckAfterBackup = true } };
+
+        SettingsPageViewModel viewModel = new(store, new FakeThemeSwitcher(), new FakeShellLauncher(), new FakeDialogService());
+
+        Assert.True(viewModel.CheckAfterBackup);
+        Assert.Empty(store.Saves);
+    }
+
+    [Fact]
     public void TheDropDownOffersTheThreeThemesInOrder()
     {
         SettingsPageViewModel viewModel = Build();

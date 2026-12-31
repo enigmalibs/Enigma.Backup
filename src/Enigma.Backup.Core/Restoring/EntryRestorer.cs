@@ -10,57 +10,67 @@ namespace Enigma.Backup.Core.Restoring;
 
 /// <summary>
 /// The part of <see cref="RestoreService"/> that writes what an archive holds, whichever format it was read
-/// out of.
+/// out of. One is made for each restore.
 /// </summary>
-internal static class EntryRestorer
+internal sealed class EntryRestorer : IArchiveVisitor
 {
     private const long ReportInterval = 1024 * 1024;
 
+    private readonly RestoreState _state;
+
+    /// <summary>Creates the writer of one restore.</summary>
+    /// <param name="state">What the restore accumulates.</param>
+    public EntryRestorer(RestoreState state) => _state = state;
+
+    /// <inheritdoc />
+    public string Root => _state.DestinationRoot;
+
+    /// <inheritdoc />
+    public bool IsStopped => _state.Outcome == RestoreOutcome.Aborted;
+
+    /// <inheritdoc />
+    public void LeaveOut(SkippedEntry entry) => _state.Skipped.Add(entry);
+
     /// <summary>Creates a directory, whose date and mode wait for <see cref="ApplyDirectoryMetadata"/>.</summary>
-    public static async Task RestoreDirectoryAsync(ArchivedEntry entry, string destinationPath, RestoreState state, CancellationToken cancellationToken)
+    public async Task VisitDirectoryAsync(ArchivedEntry entry, string path, CancellationToken cancellationToken)
     {
-        if (await TryAsync(() => Directory.CreateDirectory(destinationPath), destinationPath, state, cancellationToken).ConfigureAwait(false))
+        if (await TryAsync(() => Directory.CreateDirectory(path), path, cancellationToken).ConfigureAwait(false))
         {
-            state.Directories.Add(new RestoredDirectory(destinationPath, entry.ModificationTime, entry.Mode));
+            _state.Directories.Add(new RestoredDirectory(path, entry.ModificationTime, entry.Mode));
         }
     }
 
     /// <summary>Writes a file, asking first when one is already there.</summary>
-    public static async Task RestoreFileAsync(
-        ArchivedEntry entry,
-        Stream? data,
-        string destinationPath,
-        RestoreState state,
-        CancellationToken cancellationToken)
+    public async Task VisitFileAsync(ArchivedEntry entry, Stream? data, string path, CancellationToken cancellationToken)
     {
-        if (Directory.Exists(destinationPath))
+        if (Directory.Exists(path))
         {
-            state.Skipped.Add(new SkippedEntry(
+            _state.Skipped.Add(new SkippedEntry(
                 entry.Name,
-                $"'{destinationPath}' is a directory, so the file '{entry.Name}' was not restored over it."));
+                $"'{path}' is a directory, so the file '{entry.Name}' was not restored over it."));
             return;
         }
 
-        if (File.Exists(destinationPath) && !await ResolveConflictAsync(entry, destinationPath, state, cancellationToken).ConfigureAwait(false))
+        if (File.Exists(path) && !await ResolveConflictAsync(entry, path, cancellationToken).ConfigureAwait(false))
         {
             return;
         }
 
-        state.CurrentPath = entry.Name;
-        state.Report();
+        _state.CurrentPath = entry.Name;
+        _state.Report();
 
-        long restoredBefore = state.BytesRestored;
+        long restoredBefore = _state.BytesRestored;
 
-        if (await WriteFileAsync(entry, data, destinationPath, state, cancellationToken).ConfigureAwait(false))
+        if (await WriteFileAsync(entry, data, path, cancellationToken).ConfigureAwait(false))
         {
-            state.FileCount++;
+            _state.FileCount++;
         }
         else
         {
-            state.BytesRestored = restoredBefore;
+            _state.BytesRestored = restoredBefore;
         }
 
-        state.Report();
+        _state.Report();
     }
 
     /// <summary>
@@ -74,14 +84,13 @@ internal static class EntryRestorer
     /// its owner can read it.
     /// </remarks>
     /// <returns><see langword="false"/> when the file could not be written and has been left out.</returns>
-    private static async Task<bool> WriteFileAsync(
+    private async Task<bool> WriteFileAsync(
         ArchivedEntry entry,
         Stream? data,
         string destinationPath,
-        RestoreState state,
         CancellationToken cancellationToken)
     {
-        string directory = Path.GetDirectoryName(destinationPath) ?? state.DestinationRoot;
+        string directory = Path.GetDirectoryName(destinationPath) ?? _state.DestinationRoot;
 
         // Not derived from the entry's own name, which may already be as long as the file system allows.
         string temporaryPath = Path.Combine(directory, $".{Path.GetRandomFileName()}.restoring");
@@ -89,8 +98,8 @@ internal static class EntryRestorer
 
         try
         {
-            written = await FillAsync(entry, data, directory, temporaryPath, destinationPath, state, cancellationToken).ConfigureAwait(false)
-                && await TryAsync(() => File.Move(temporaryPath, destinationPath, overwrite: true), destinationPath, state, cancellationToken).ConfigureAwait(false);
+            written = await FillAsync(entry, data, directory, temporaryPath, destinationPath, cancellationToken).ConfigureAwait(false)
+                && await TryAsync(() => File.Move(temporaryPath, destinationPath, overwrite: true), destinationPath, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -104,7 +113,7 @@ internal static class EntryRestorer
 
         if (!written && !TryDelete(temporaryPath))
         {
-            state.AddLeftover(temporaryPath);
+            _state.AddLeftover(temporaryPath);
         }
 
         return written;
@@ -112,13 +121,12 @@ internal static class EntryRestorer
 
     /// <summary>Writes the temporary file: its folder, its contents, its date and its mode.</summary>
     /// <returns><see langword="false"/> when the file has been left out.</returns>
-    private static async Task<bool> FillAsync(
+    private async Task<bool> FillAsync(
         ArchivedEntry entry,
         Stream? data,
         string directory,
         string temporaryPath,
         string destinationPath,
-        RestoreState state,
         CancellationToken cancellationToken)
     {
         FileStreamOptions options = new()
@@ -147,20 +155,20 @@ internal static class EntryRestorer
             target = new FileStream(temporaryPath, options);
         }
 
-        if (!await TryAsync(Open, destinationPath, state, cancellationToken).ConfigureAwait(false) || target is null)
+        if (!await TryAsync(Open, destinationPath, cancellationToken).ConfigureAwait(false) || target is null)
         {
             return false;
         }
 
         await using (target)
         {
-            if (data is not null && !await CopyAsync(data, entry, target.SafeFileHandle, destinationPath, state, cancellationToken).ConfigureAwait(false))
+            if (data is not null && !await CopyAsync(data, entry, target.SafeFileHandle, destinationPath, cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }
         }
 
-        ApplyMetadata(new FileInfo(temporaryPath), destinationPath, entry.ModificationTime, entry.Mode, state);
+        ApplyMetadata(new FileInfo(temporaryPath), destinationPath, entry.ModificationTime, entry.Mode);
 
         return true;
     }
@@ -168,10 +176,9 @@ internal static class EntryRestorer
     /// <summary>Takes one step of writing an entry, again and again for as long as the answer to its failure is Retry.</summary>
     /// <param name="step">The step.</param>
     /// <param name="path">What the question calls the entry: where it belongs, not its temporary name.</param>
-    /// <param name="state">The restore, whose policy is asked and whose list a skipped entry goes on.</param>
     /// <param name="cancellationToken">Stops waiting for the answer.</param>
     /// <returns><see langword="false"/> when the entry has been left out.</returns>
-    private static async Task<bool> TryAsync(Action step, string path, RestoreState state, CancellationToken cancellationToken)
+    private async Task<bool> TryAsync(Action step, string path, CancellationToken cancellationToken)
     {
         while (true)
         {
@@ -183,7 +190,7 @@ internal static class EntryRestorer
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                if (!await AskToRetryAsync(exception, path, state, cancellationToken).ConfigureAwait(false))
+                if (!await AskToRetryAsync(exception, path, cancellationToken).ConfigureAwait(false))
                 {
                     return false;
                 }
@@ -191,10 +198,10 @@ internal static class EntryRestorer
         }
     }
 
-    private static Task<bool> AskToRetryAsync(Exception cause, string path, RestoreState state, CancellationToken cancellationToken) =>
-        state.Errors.AskToRetryAsync(
+    private Task<bool> AskToRetryAsync(Exception cause, string path, CancellationToken cancellationToken) =>
+        _state.Errors.AskToRetryAsync(
             new BackupError(BackupErrorKind.WriteFailed, path, $"'{path}' could not be written: {cause.Message}", cause),
-            state.Skipped,
+            _state.Skipped,
             cancellationToken);
 
     /// <summary>
@@ -208,8 +215,7 @@ internal static class EntryRestorer
     /// <param name="path">What a warning calls it, since a file still has its temporary name here.</param>
     /// <param name="modificationTime">The date to apply.</param>
     /// <param name="mode">The mode to apply.</param>
-    /// <param name="state">The restore, which collects the refusals.</param>
-    private static void ApplyMetadata(FileSystemInfo target, string path, DateTimeOffset modificationTime, UnixFileMode mode, RestoreState state)
+    private void ApplyMetadata(FileSystemInfo target, string path, DateTimeOffset modificationTime, UnixFileMode mode)
     {
         try
         {
@@ -217,7 +223,7 @@ internal static class EntryRestorer
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            state.AddWarning(RestoreWarningKind.TimestampNotApplied, path);
+            _state.AddWarning(RestoreWarningKind.TimestampNotApplied, path);
         }
 
         try
@@ -226,7 +232,7 @@ internal static class EntryRestorer
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            state.AddWarning(RestoreWarningKind.ModeNotApplied, path);
+            _state.AddWarning(RestoreWarningKind.ModeNotApplied, path);
         }
     }
 
@@ -249,7 +255,7 @@ internal static class EntryRestorer
 
     /// <summary>Asks about a file that is already there.</summary>
     /// <returns><see langword="true"/> when the entry should be written anyway.</returns>
-    private static async Task<bool> ResolveConflictAsync(ArchivedEntry entry, string destinationPath, RestoreState state, CancellationToken cancellationToken)
+    private async Task<bool> ResolveConflictAsync(ArchivedEntry entry, string destinationPath, CancellationToken cancellationToken)
     {
         FileInfo existing = new(destinationPath);
         RestoreConflict conflict = new(
@@ -260,7 +266,7 @@ internal static class EntryRestorer
             existing.Length,
             existing.LastWriteTimeUtc);
 
-        RestoreConflictDecision decision = await state.Policy.HandleAsync(conflict, cancellationToken).ConfigureAwait(false);
+        RestoreConflictDecision decision = await _state.Policy.HandleAsync(conflict, cancellationToken).ConfigureAwait(false);
 
         switch (decision.Action)
         {
@@ -268,11 +274,11 @@ internal static class EntryRestorer
                 return true;
 
             case RestoreConflictAction.Abort:
-                state.Outcome = RestoreOutcome.Aborted;
+                _state.Outcome = RestoreOutcome.Aborted;
                 return false;
 
             default:
-                state.Skipped.Add(new SkippedEntry(destinationPath, $"'{destinationPath}' already exists and was left as it is."));
+                _state.Skipped.Add(new SkippedEntry(destinationPath, $"'{destinationPath}' already exists and was left as it is."));
                 return false;
         }
     }
@@ -285,15 +291,14 @@ internal static class EntryRestorer
     /// </remarks>
     /// <returns><see langword="false"/> when the file has been left out.</returns>
     /// <exception cref="InvalidDataException">The archive ran out before the entry did.</exception>
-    private static async Task<bool> CopyAsync(
+    private async Task<bool> CopyAsync(
         Stream source,
         ArchivedEntry entry,
         SafeFileHandle target,
         string path,
-        RestoreState state,
         CancellationToken cancellationToken)
     {
-        byte[] buffer = state.Buffer;
+        byte[] buffer = _state.Buffer;
         long written = 0;
         long sinceReport = 0;
 
@@ -302,11 +307,10 @@ internal static class EntryRestorer
             int read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                // The layers below report an archive that was cut short themselves. This is the last chance
-                // to notice before the file gets its real name, so it is not left to them.
-                return written == entry.Length
-                    ? true
-                    : throw new InvalidDataException($"'{entry.Name}' ends after {written} of its {entry.Length} bytes.");
+                // Before the file gets its real name.
+                entry.EnsureComplete(written);
+
+                return true;
             }
 
             while (true)
@@ -318,7 +322,7 @@ internal static class EntryRestorer
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    if (!await AskToRetryAsync(exception, path, state, cancellationToken).ConfigureAwait(false))
+                    if (!await AskToRetryAsync(exception, path, cancellationToken).ConfigureAwait(false))
                     {
                         return false;
                     }
@@ -326,13 +330,13 @@ internal static class EntryRestorer
             }
 
             written += read;
-            state.BytesRestored += read;
+            _state.BytesRestored += read;
             sinceReport += read;
 
             if (sinceReport >= ReportInterval)
             {
                 sinceReport = 0;
-                state.Report();
+                _state.Report();
             }
         }
     }
@@ -340,15 +344,15 @@ internal static class EntryRestorer
     /// <summary>
     /// Stamps the restored directories with their archived timestamp and mode, deepest first.
     /// </summary>
-    public static void ApplyDirectoryMetadata(RestoreState state)
+    public void ApplyDirectoryMetadata()
     {
-        state.Directories.Sort(static (left, right) => right.Path.Length.CompareTo(left.Path.Length));
+        _state.Directories.Sort(static (left, right) => right.Path.Length.CompareTo(left.Path.Length));
 
-        foreach (RestoredDirectory directory in state.Directories)
+        foreach (RestoredDirectory directory in _state.Directories)
         {
             if (Directory.Exists(directory.Path))
             {
-                ApplyMetadata(new DirectoryInfo(directory.Path), directory.Path, directory.ModificationTime, directory.Mode, state);
+                ApplyMetadata(new DirectoryInfo(directory.Path), directory.Path, directory.ModificationTime, directory.Mode);
             }
         }
     }

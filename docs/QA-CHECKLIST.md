@@ -134,16 +134,18 @@ exclude patterns are behind a switch that starts at `Hidden`, or at `Shown` in a
 | 5.5 | *Apply to all* on that dialog stops it reappearing for the remaining files | ☐ | ☐ |
 | 5.6 | The run dialog says `Restoring` (not `Backing up`) and its `Cancel` stops the restore | ☐ | ☐ |
 | 5.7 | Restoring a large file over an existing one with **Overwrite**, and pressing `Cancel` part-way, leaves the existing file as it was, and no `.….restoring` file beside it | ☐ | ☐ |
+| 5.8 | Flipping one byte in an unencrypted archive and restoring it asks **The archive has changed** before anything is written; `Cancel` leaves the destination untouched | ☐ | ☐ |
 
 ## 6. Verify
 
 | # | Check | L | W |
 |---|-------|---|---|
 | 6.1 | Verifying a fresh archive succeeds — **Done**, green | ☐ | ☐ |
-| 6.2 | Verifying the encrypted archive prompts in-window for the password **before** it starts reading, and authenticates every block; dismissing the prompt still compares the checksum, and the outcome says what was left out | ☐ | ☐ |
+| 6.2 | Verifying the encrypted archive prompts in-window for the password **before** it starts reading, and authenticates every block; dismissing the prompt still compares the checksum, and the outcome says what was not checked | ☐ | ☐ |
 | 6.3 | Flipping one byte in the archive makes verify fail — **Something went wrong**, red, with the reason in the outcome | ☐ | ☐ |
-| 6.4 | Editing the `.sha256` sidecar makes verify fail | ☐ | ☐ |
+| 6.4 | Editing the `.sha256` sidecar makes verify fail; for the encrypted archive, with its password, the outcome says that the checksum file may be what is wrong | ☐ | ☐ |
 | 6.5 | The run dialog says `Checking the archive`, and each run opens a dialog of its own — nothing of the previous run is left on screen | ☐ | ☐ |
+| 6.6 | Without its `.sha256` sidecar, the encrypted archive still asks for its password and verifies green; the unencrypted one is read to the end and ends amber | ☐ | ☐ |
 
 ## 7. Errors and cancellation
 
@@ -170,7 +172,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 
 | # | Check | L | W |
 |---|-------|---|---|
-| 8.1 | The gear at the foot of the rail opens the **Settings** page: an **Appearance**, a **Storage** and an **About** section, laid out like Enigma.Launchpad's | ☐ | ☐ |
+| 8.1 | The gear at the foot of the rail opens the **Settings** page: an **Appearance**, a **Backups**, a **Storage** and an **About** section, laid out like Enigma.Launchpad's | ☐ | ☐ |
 | 8.2 | Choosing `Light` and then `Dark` repaints the whole app at once — the rail, the pages, editors, cards and buttons | ☐ | ☐ |
 | 8.3 | `System` returns the app to following the desktop's own light/dark setting | ☐ | ☐ |
 | 8.4 | There is no OK button: the choice is already applied, and leaving the page keeps it | ☐ | ☐ |
@@ -184,8 +186,9 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.12 | On a fresh config — nothing written yet — `Open folder` **creates** the folder and opens it rather than reporting an error | ☐ | ☐ |
 | 8.13 | `About Enigma Backup` on the About card (beside `Version 1.8.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.8.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
-| 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
+| 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, the check after a backup, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
 | 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
+| 8.17 | With *Check each archive after writing it* on, a backup goes on to `Checking what was written` in the same dialog and ends with *It was read back and is intact*; `Cancel` during the check keeps the archive and says that it was not checked | ☐ | ☐ |
 
 ## 9. Pattern inputs
 
