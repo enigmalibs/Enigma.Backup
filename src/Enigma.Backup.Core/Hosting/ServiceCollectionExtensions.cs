@@ -40,6 +40,8 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton(new Ebk1Options());
             services.TryAddSingleton<IKeyDerivation, Argon2idKeyDerivation>();
 
+            services.TryAddSingleton<IRestoreFileSystem, RestoreFileSystem>();
+
             services.TryAddSingleton<IBackupService, BackupService>();
             services.TryAddSingleton<IRestoreService, RestoreService>();
             services.TryAddSingleton<IVerificationService, VerificationService>();

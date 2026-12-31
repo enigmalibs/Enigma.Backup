@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Archiving;
 using Enigma.Backup.Core.Errors;
-using Microsoft.Win32.SafeHandles;
 
 namespace Enigma.Backup.Core.Restoring;
 
@@ -16,11 +15,17 @@ internal sealed class EntryRestorer : IArchiveVisitor
 {
     private const long ReportInterval = 1024 * 1024;
 
+    private readonly IRestoreFileSystem _files;
     private readonly RestoreState _state;
 
     /// <summary>Creates the writer of one restore.</summary>
+    /// <param name="files">Where it writes.</param>
     /// <param name="state">What the restore accumulates.</param>
-    public EntryRestorer(RestoreState state) => _state = state;
+    public EntryRestorer(IRestoreFileSystem files, RestoreState state)
+    {
+        _files = files;
+        _state = state;
+    }
 
     /// <inheritdoc />
     public string Root => _state.DestinationRoot;
@@ -34,7 +39,7 @@ internal sealed class EntryRestorer : IArchiveVisitor
     /// <summary>Creates a directory, whose date and mode wait for <see cref="ApplyDirectoryMetadata"/>.</summary>
     public async Task VisitDirectoryAsync(ArchivedEntry entry, string path, CancellationToken cancellationToken)
     {
-        if (await TryAsync(() => Directory.CreateDirectory(path), path, cancellationToken).ConfigureAwait(false))
+        if (await TryAsync(() => _files.CreateDirectory(path), path, cancellationToken).ConfigureAwait(false))
         {
             _state.Directories.Add(new RestoredDirectory(path, entry.ModificationTime, entry.Mode));
         }
@@ -99,7 +104,7 @@ internal sealed class EntryRestorer : IArchiveVisitor
         try
         {
             written = await FillAsync(entry, data, directory, temporaryPath, destinationPath, cancellationToken).ConfigureAwait(false)
-                && await TryAsync(() => File.Move(temporaryPath, destinationPath, overwrite: true), destinationPath, cancellationToken).ConfigureAwait(false);
+                && await TryAsync(() => _files.Move(temporaryPath, destinationPath), destinationPath, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -129,30 +134,15 @@ internal sealed class EntryRestorer : IArchiveVisitor
         string destinationPath,
         CancellationToken cancellationToken)
     {
-        FileStreamOptions options = new()
-        {
-            Mode = FileMode.CreateNew,
-            Access = FileAccess.Write,
-            Share = FileShare.None,
-            Options = FileOptions.Asynchronous,
-
-            // Whole blocks are written, each at its own place in the file, so there is nothing to buffer.
-            BufferSize = 0,
-        };
-
-        // Its own mode only goes on at the end, and may be one that lets nobody else read it. An entry
-        // without a mode, as in a zip, keeps the default one, so it can have it from the start.
-        if (!OperatingSystem.IsWindows() && entry.Mode != UnixFileMode.None)
-        {
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        }
-
-        FileStream? target = null;
+        Stream? target = null;
 
         void Open()
         {
-            Directory.CreateDirectory(directory);
-            target = new FileStream(temporaryPath, options);
+            _files.CreateDirectory(directory);
+
+            // Its own mode only goes on at the end, and may be one that lets nobody else read it. An entry
+            // without a mode, as in a zip, keeps the default one, so it can have it from the start.
+            target = _files.CreateFile(temporaryPath, ownerOnly: entry.Mode != UnixFileMode.None);
         }
 
         if (!await TryAsync(Open, destinationPath, cancellationToken).ConfigureAwait(false) || target is null)
@@ -162,7 +152,7 @@ internal sealed class EntryRestorer : IArchiveVisitor
 
         await using (target)
         {
-            if (data is not null && !await CopyAsync(data, entry, target.SafeFileHandle, destinationPath, cancellationToken).ConfigureAwait(false))
+            if (data is not null && !await CopyAsync(data, entry, target, destinationPath, cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }
@@ -219,7 +209,7 @@ internal sealed class EntryRestorer : IArchiveVisitor
     {
         try
         {
-            target.LastWriteTimeUtc = modificationTime.UtcDateTime;
+            _files.SetModificationTime(target, modificationTime);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -228,7 +218,7 @@ internal sealed class EntryRestorer : IArchiveVisitor
 
         try
         {
-            UnixPermissions.Apply(target.FullName, mode);
+            _files.SetMode(target, mode);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -238,11 +228,11 @@ internal sealed class EntryRestorer : IArchiveVisitor
 
     /// <summary>Deletes an unfinished file, without letting a failure to do so hide what stopped the restore.</summary>
     /// <returns><see langword="true"/> when the file is gone.</returns>
-    private static bool TryDelete(string path)
+    private bool TryDelete(string path)
     {
         try
         {
-            File.Delete(path);
+            _files.Delete(path);
 
             return true;
         }
@@ -294,7 +284,7 @@ internal sealed class EntryRestorer : IArchiveVisitor
     private async Task<bool> CopyAsync(
         Stream source,
         ArchivedEntry entry,
-        SafeFileHandle target,
+        Stream target,
         string path,
         CancellationToken cancellationToken)
     {
@@ -317,7 +307,8 @@ internal sealed class EntryRestorer : IArchiveVisitor
             {
                 try
                 {
-                    await RandomAccess.WriteAsync(target, buffer.AsMemory(0, read), written, cancellationToken).ConfigureAwait(false);
+                    target.Position = written;
+                    await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     break;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

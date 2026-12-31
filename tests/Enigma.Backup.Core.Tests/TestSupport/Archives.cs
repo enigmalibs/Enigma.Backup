@@ -37,13 +37,15 @@ public static class Archives
     /// <param name="conflicts">Answers for files that are already there.</param>
     /// <param name="errors">Answers for files that cannot be written.</param>
     /// <param name="progress">Lets a test act during the restore.</param>
+    /// <param name="files">Where it writes; the disk when omitted.</param>
     public static Task<RestoreResult> RestoreAsync(
         string archive,
         string destination,
         IRestoreConflictHandler? conflicts = null,
         IBackupErrorHandler? errors = null,
-        IProgress<RestoreProgress>? progress = null) =>
-        Pipeline.Restore().RestoreAsync(
+        IProgress<RestoreProgress>? progress = null,
+        IRestoreFileSystem? files = null) =>
+        Pipeline.Restore(files: files).RestoreAsync(
             archive,
             destination,
             password: null,

@@ -1,6 +1,6 @@
 # CODE-REVIEW-CEEF — [Low] Injected restore file system
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-ceef-restore-file-system`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

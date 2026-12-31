@@ -42,17 +42,21 @@ public sealed class RestoreService : IRestoreService
 {
     private readonly TimeProvider _timeProvider;
     private readonly IKeyDerivation _keyDerivation;
+    private readonly IRestoreFileSystem _files;
 
     /// <summary>Creates a restore service.</summary>
     /// <param name="timeProvider">Measures how long a restore took.</param>
     /// <param name="keyDerivation">Turns a password into the key of an encrypted archive.</param>
-    public RestoreService(TimeProvider timeProvider, IKeyDerivation keyDerivation)
+    /// <param name="files">Where the files go.</param>
+    public RestoreService(TimeProvider timeProvider, IKeyDerivation keyDerivation, IRestoreFileSystem files)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(keyDerivation);
+        ArgumentNullException.ThrowIfNull(files);
 
         _timeProvider = timeProvider;
         _keyDerivation = keyDerivation;
+        _files = files;
     }
 
     /// <inheritdoc />
@@ -80,7 +84,7 @@ public sealed class RestoreService : IRestoreService
         }
 
         string destinationRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destinationDirectory));
-        Directory.CreateDirectory(destinationRoot);
+        _files.CreateDirectory(destinationRoot);
 
         RestoreState state = new()
         {
@@ -90,7 +94,7 @@ public sealed class RestoreService : IRestoreService
             Progress = progress,
         };
 
-        EntryRestorer restorer = new(state);
+        EntryRestorer restorer = new(_files, state);
 
         FileStreamOptions options = new()
         {
