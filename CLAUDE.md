@@ -169,8 +169,10 @@ Invariants that are easy to violate and must be preserved:
   start that fails is written by `App` itself, because the host's logging may be what failed.
 - **Passwords are parameters, never state.** They cross the API as a parameter, are prompted per run,
   and are never persisted, logged, or cached.
-- **The pipeline is single-pass and streaming.** No temp files, constant memory regardless of archive
-  size; the SHA-256 sidecar is computed on the output bytes while writing. The one documented
+- **The pipeline is single-pass and streaming.** Nothing is staged elsewhere, constant memory regardless of
+  archive size; the SHA-256 sidecar is computed on the output bytes while writing. The archive is written as
+  `<name>.partial` and renamed only once it is flushed to the device, so its real name always means a finished
+  one. The one documented
   exception is zip's central directory, which is held until the archive closes — ~100 bytes per
   *entry*, linear in entry count and still independent of archive size. A restore writes each file once
   too, under a temporary name in its own destination folder, and moves it into place when it is complete

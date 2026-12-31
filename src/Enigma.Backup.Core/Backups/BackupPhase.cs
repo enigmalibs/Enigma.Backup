@@ -9,6 +9,12 @@ public enum BackupPhase
     /// <summary>Entries are being written to the archive.</summary>
     Archiving,
 
-    /// <summary>The archive is closed and its sidecar written.</summary>
+    /// <summary>
+    /// Every entry is written, and what the system still holds in memory is on its way to the disk. On a slow
+    /// drive that can take minutes, and it cannot be interrupted.
+    /// </summary>
+    Finishing,
+
+    /// <summary>The archive and its sidecar are complete and on the disk.</summary>
     Completed,
 }

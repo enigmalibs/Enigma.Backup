@@ -22,6 +22,13 @@ internal static class ArchiveNaming
     /// <summary>The extension of a plain zip archive.</summary>
     public const string ZipExtension = ".zip";
 
+    /// <summary>What an archive's name ends in until the archive is finished and on the disk.</summary>
+    public const string PartialExtension = ".partial";
+
+    /// <summary>The path an archive is written under before it gets its own.</summary>
+    /// <param name="archivePath">The archive's path.</param>
+    public static string GetPartialPath(string archivePath) => archivePath + PartialExtension;
+
     /// <summary>Builds the name stem — everything before the extension — for one run.</summary>
     /// <param name="profileName">The profile's name; sanitized so any profile can produce a file.</param>
     /// <param name="timestamp">The run's local start time.</param>
@@ -52,7 +59,7 @@ internal static class ArchiveNaming
 
     /// <summary>
     /// Combines a directory, a stem and an extension into a path nothing occupies yet, adding
-    /// <c>_2</c>, <c>_3</c>, … to the stem while the file exists.
+    /// <c>_2</c>, <c>_3</c>, … to the stem while there is an archive of that name, finished or not.
     /// </summary>
     /// <param name="directory">The output directory.</param>
     /// <param name="stem">The name stem from <see cref="BuildStem"/>.</param>
@@ -61,7 +68,7 @@ internal static class ArchiveNaming
     {
         string path = Path.Combine(directory, stem + extension);
 
-        for (int suffix = 2; File.Exists(path); suffix++)
+        for (int suffix = 2; File.Exists(path) || File.Exists(GetPartialPath(path)); suffix++)
         {
             path = Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"{stem}_{suffix}{extension}"));
         }

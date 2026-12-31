@@ -34,8 +34,10 @@ namespace Enigma.Backup.Core.Backups;
 /// file is even named.
 /// </para>
 /// <para>
-/// If anything goes wrong — a failure, an Abort, a cancellation — the partial archive is deleted:
-/// a half-written backup that looks like a real one is worse than no backup at all.
+/// The archive is written under a name of its own, ending in <c>.partial</c>, and gets the real one only when
+/// it is complete and on the disk. If anything goes wrong — a failure, an Abort, a cancellation — the partial
+/// archive is deleted, and where nothing can delete it, a power cut for one, its name says what it is: a
+/// half-written backup that looks like a real one is worse than no backup at all.
 /// </para>
 /// </remarks>
 public sealed class BackupService : IBackupService
@@ -112,8 +114,9 @@ public sealed class BackupService : IBackupService
         FileStream archive = CreateArchive(
             outputDirectory,
             ArchiveNaming.BuildStem(profile.Name, _timeProvider.GetLocalNow()),
-            ArchiveNaming.BuildExtension(profile.Compression, profile.Encrypt));
-        string outputPath = archive.Name;
+            ArchiveNaming.BuildExtension(profile.Compression, profile.Encrypt),
+            out string outputPath);
+        string writtenPath = archive.Name;
 
         List<SkippedEntry> skipped = [.. scan.Skipped];
         List<BackupWarning> warnings = [];
@@ -125,14 +128,19 @@ public sealed class BackupService : IBackupService
             hashHex = await WriteArchiveAsync(archive, scan, profile, password, reporter, policy, skipped, warnings, cancellationToken)
                 .ConfigureAwait(false);
 
+            // The last moment for Cancel. From here on the backup is made, and only has to be given its name.
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(writtenPath, outputPath);
+            writtenPath = outputPath;
+
             sidecarPath = Sha256Sidecar.GetPath(outputPath);
-            await Sha256Sidecar.WriteAsync(outputPath, hashHex, cancellationToken).ConfigureAwait(false);
+            await Sha256Sidecar.WriteAsync(outputPath, hashHex, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
             // The streams are already disposed by the time this runs, so the file can be removed on
             // Windows too.
-            string? leftover = TryDelete(outputPath) ? null : outputPath;
+            string? leftover = TryDelete(writtenPath) ? null : writtenPath;
 
             if (sidecarPath is not null)
             {
@@ -169,12 +177,17 @@ public sealed class BackupService : IBackupService
         };
     }
 
-    /// <summary>Creates the archive's file under the first name nothing else has.</summary>
+    /// <summary>Creates the archive's partial file, for the first name nothing else has.</summary>
     /// <remarks>
     /// Finding a free name and taking it are two steps, and another backup may take it in between. Creating
-    /// the file is what decides: when the name turns out to be taken, the next free one is tried.
+    /// the partial file is what decides, and holds the name until the archive gets it: when it turns out to be
+    /// taken, the next free one is tried.
     /// </remarks>
-    private static FileStream CreateArchive(string directory, string stem, string extension)
+    /// <param name="directory">The output directory.</param>
+    /// <param name="stem">The name without its extension.</param>
+    /// <param name="extension">The archive's extension.</param>
+    /// <param name="archivePath">The path the finished archive will have.</param>
+    private static FileStream CreateArchive(string directory, string stem, string extension, out string archivePath)
     {
         FileStreamOptions options = new()
         {
@@ -187,20 +200,32 @@ public sealed class BackupService : IBackupService
 
         while (true)
         {
-            string path = ArchiveNaming.ResolveFreePath(directory, stem, extension);
+            archivePath = ArchiveNaming.ResolveFreePath(directory, stem, extension);
+            string partialPath = ArchiveNaming.GetPartialPath(archivePath);
+            FileStream partial;
 
             try
             {
-                return new FileStream(path, options);
+                partial = new FileStream(partialPath, options);
             }
-            catch (IOException) when (File.Exists(path))
+            catch (IOException) when (File.Exists(partialPath))
             {
                 // Taken since it was found free. It exists now, so the next search goes past it.
+                continue;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                throw Unwritable(path, exception);
+                throw Unwritable(archivePath, exception);
             }
+
+            if (!File.Exists(archivePath))
+            {
+                return partial;
+            }
+
+            // The backup that had the name was finished in between: its partial file became the archive.
+            partial.Dispose();
+            TryDelete(partialPath);
         }
     }
 
@@ -208,7 +233,7 @@ public sealed class BackupService : IBackupService
         new($"The archive '{archivePath}' could not be written: {cause.Message}", cause) { LeftoverFile = leftover };
 
     /// <summary>
-    /// Writes the whole archive, closes its file and returns its SHA-256 digest as lowercase hex.
+    /// Writes the whole archive to the disk, closes its file and returns its SHA-256 digest as lowercase hex.
     /// </summary>
     private async Task<string> WriteArchiveAsync(
         FileStream archive,
@@ -258,6 +283,11 @@ public sealed class BackupService : IBackupService
         // Every layer has flushed its epilogue by now — the compressor's, and the container's
         // end-of-stream marker — so the digest covers the complete file.
         await hashing.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+        // Up to here the system may hold all of it in memory, and somebody told that the backup is made will
+        // unplug the drive.
+        reporter.ReportFinishing();
+        file.Flush(flushToDisk: true);
 
         return hashing.GetHashHex();
     }

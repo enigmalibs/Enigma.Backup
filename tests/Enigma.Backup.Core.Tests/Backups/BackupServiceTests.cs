@@ -80,6 +80,65 @@ public sealed class BackupServiceTests
     }
 
     [Fact]
+    public async Task RunAsync_GivesTheArchiveItsNameOnlyWhenItIsFinished()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        string archive = temp.Resolve("out/Documents_2026-07-31_234506.tar.zst");
+        List<(BackupPhase Phase, string Files)> seen = [];
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (report.Phase != BackupPhase.Scanning)
+            {
+                seen.Add((report.Phase, string.Join(' ', Directory.GetFiles(temp.Resolve("out")).Order(StringComparer.Ordinal))));
+            }
+        });
+
+        await RunAsync(temp, progress: progress);
+
+        Assert.Equal(
+            [
+                (BackupPhase.Archiving, archive + ".partial"),
+                (BackupPhase.Finishing, archive + ".partial"),
+                (BackupPhase.Completed, $"{archive} {archive}.sha256"),
+            ],
+            seen.Distinct());
+    }
+
+    [Fact]
+    public async Task RunAsync_LeavesAnotherRunsUnfinishedArchiveAlone()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        string unfinished = temp.WriteFile("out/Documents_2026-07-31_234506.tar.zst.partial", "of a run that is not done, or never will be");
+
+        BackupResult result = await RunAsync(temp);
+
+        Assert.Equal(temp.Resolve("out/Documents_2026-07-31_234506_2.tar.zst"), result.OutputPath);
+        Assert.Equal("of a run that is not done, or never will be", await File.ReadAllTextAsync(unfinished, Token));
+    }
+
+    [Fact]
+    public async Task RunAsync_CancelledWhileTheDiskIsWaitedFor_LeavesNothingBehind()
+    {
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        using CancellationTokenSource cancellation = new();
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (report.Phase == BackupPhase.Finishing)
+            {
+                cancellation.Cancel();
+            }
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Pipeline.Backup(Clock()).RunAsync(Profile(temp), password: null, Strict(), progress, cancellation.Token));
+
+        Assert.Empty(Directory.GetFiles(temp.Resolve("out")));
+    }
+
+    [Fact]
     public async Task RunAsync_WhenItFails_LeavesAChecksumFileItDidNotWrite()
     {
         using TempDirectory temp = new();

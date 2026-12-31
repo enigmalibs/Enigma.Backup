@@ -122,7 +122,7 @@ If a file cannot be read, the run stops and asks: **Skip**, **Retry** or **Abort
 *apply to all further errors* option. Aborting — like cancelling — deletes the partial archive, so a
 half-written backup is never left behind; should the file refuse to be deleted, the outcome names it.
 Closing the window during a backup does not do that: the unfinished archive stays in the output folder,
-without its `.sha256` file. Use `Cancel` first.
+under a name that ends in `.partial`. Use `Cancel` first.
 
 If something goes wrong that the app did not see coming, it does not just close: a **Something went
 wrong** dialog says what happened and that the app is still running, with the technical details behind a
@@ -150,6 +150,9 @@ Documents_2026-08-01_143012.tar.zst.sha256   its checksum
 
 With Zip selected it is the same pair under a different name — `Documents_2026-08-01_143012.zip` and
 `Documents_2026-08-01_143012.zip.sha256`.
+
+While it is being written, the archive's name ends in `.partial`. It gets its real name once it is complete
+and on the disk, so when the app says a backup is made, the drive can be unplugged.
 
 Encrypted runs add `.enc` to the archive name (`…tar.zst.enc`, with the sidecar alongside it as
 `…tar.zst.enc.sha256`). Nothing is ever overwritten or pruned — the timestamp makes each run a new

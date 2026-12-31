@@ -379,11 +379,12 @@ public sealed class BackupPageViewModel : ObservableObject
         string status = progress.Phase switch
         {
             BackupPhase.Scanning => "Scanning the inputs…",
-            BackupPhase.Completed => "Writing the checksum…",
+            BackupPhase.Finishing => "Waiting for the disk to take the last of it…",
+            BackupPhase.Completed => "Done",
             _ => $"Archiving — {DisplayFormat.Bytes(progress.BytesProcessed)} of {DisplayFormat.Bytes(progress.TotalBytes)}, " +
                  $"{DisplayFormat.Count(progress.FilesProcessed, "file", "files")} done",
         };
 
-        run.Report(status, progress.CurrentPath, progress.PercentComplete, progress.Phase == BackupPhase.Scanning);
+        run.Report(status, progress.CurrentPath, progress.PercentComplete, progress.Phase is BackupPhase.Scanning or BackupPhase.Finishing);
     }
 }

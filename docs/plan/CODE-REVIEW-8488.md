@@ -1,6 +1,6 @@
 # CODE-REVIEW-8488 — [High] Archive on disk before success
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-8488-archive-on-disk`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

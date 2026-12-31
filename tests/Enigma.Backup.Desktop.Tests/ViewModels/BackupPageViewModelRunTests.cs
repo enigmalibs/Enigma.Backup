@@ -146,6 +146,7 @@ public sealed class BackupPageViewModelRunTests
         harness.FillEditor();
 
         bool indeterminateWhileScanning = false;
+        bool indeterminateWhileFinishing = false;
         bool busyWhileRunning = false;
         bool backupBlockedWhileRunning = true;
         double percentWhileArchiving = 0;
@@ -164,12 +165,17 @@ public sealed class BackupPageViewModelRunTests
             busyWhileRunning = harness.BackupPage.IsBusy && run.IsRunning;
             backupBlockedWhileRunning = !harness.BackupPage.BackupCommand.CanExecute(null);
 
+            // How long the disk takes is anybody's guess, so the bar does not claim to know.
+            progress?.Report(new BackupProgress(BackupPhase.Finishing, null, 4, 4, 2048, 2048));
+            indeterminateWhileFinishing = run.IsIndeterminate;
+
             return Task.FromResult(Results.Backup());
         };
 
         await harness.BackupPage.BackupCommand.ExecuteAsync(null);
 
         Assert.True(indeterminateWhileScanning);
+        Assert.True(indeterminateWhileFinishing);
         Assert.True(busyWhileRunning);
         Assert.True(backupBlockedWhileRunning);
         Assert.Equal(25, percentWhileArchiving);

@@ -27,7 +27,7 @@ internal static class Sha256Sidecar
     /// <param name="archivePath">The archive's path.</param>
     public static string GetPath(string archivePath) => archivePath + Extension;
 
-    /// <summary>Writes the sidecar for an archive.</summary>
+    /// <summary>Writes the sidecar for an archive, all the way to the disk.</summary>
     /// <param name="archivePath">The archive the digest was computed from.</param>
     /// <param name="hashHex">The lowercase hex digest.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
@@ -37,7 +37,9 @@ internal static class Sha256Sidecar
         string sidecarPath = GetPath(archivePath);
         string line = string.Create(CultureInfo.InvariantCulture, $"{hashHex}  {Path.GetFileName(archivePath)}\n");
 
-        await File.WriteAllTextAsync(sidecarPath, line, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), cancellationToken).ConfigureAwait(false);
+        await using FileStream sidecar = new(sidecarPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        await sidecar.WriteAsync(Encoding.UTF8.GetBytes(line), cancellationToken).ConfigureAwait(false);
+        sidecar.Flush(flushToDisk: true);
 
         return sidecarPath;
     }
