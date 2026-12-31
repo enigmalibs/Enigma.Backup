@@ -342,6 +342,13 @@ public sealed class BackupService : IBackupService
 
             try
             {
+                // The scan left these out, but that was a while ago, and opening a pipe waits for whoever writes
+                // to it: neither Cancel nor this question would be heard any more.
+                if (FileTypes.DescribeSpecial(entry.SourcePath) is string special)
+                {
+                    throw new IOException($"It is {special} now, not a file.");
+                }
+
                 return new FileStream(entry.SourcePath, options);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

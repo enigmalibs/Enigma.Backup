@@ -1,6 +1,6 @@
 # CODE-REVIEW-5A28 — [High] Archive regular files only
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-5a28-regular-files-only`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

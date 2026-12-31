@@ -104,7 +104,7 @@
 | CODE-REVIEW-A1C6 | [High] Skip or retry a failed entry          | DONE      | docs/plan/CODE-REVIEW-A1C6.md |
 | CODE-REVIEW-DFCD | [High] Cut gzip never looks complete         | DONE      | docs/plan/CODE-REVIEW-DFCD.md |
 | CODE-REVIEW-CDEF | [High] Pre-1970 dates in a tar               | DONE      | docs/plan/CODE-REVIEW-CDEF.md |
-| CODE-REVIEW-5A28 | [High] Archive regular files only            | TODO      | docs/plan/CODE-REVIEW-5A28.md |
+| CODE-REVIEW-5A28 | [High] Archive regular files only            | DONE      | docs/plan/CODE-REVIEW-5A28.md |
 | CODE-REVIEW-8488 | [High] Archive on disk before success        | TODO      | docs/plan/CODE-REVIEW-8488.md |
 | CODE-REVIEW-DCBB | [High] Round trips of untidy trees           | TODO      | docs/plan/CODE-REVIEW-DCBB.md |
 | CODE-REVIEW-C384 | [Medium] Ask about a mid-file read error     | TODO      | docs/plan/CODE-REVIEW-C384.md |
