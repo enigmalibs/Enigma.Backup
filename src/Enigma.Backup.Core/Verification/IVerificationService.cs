@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 namespace Enigma.Backup.Core.Verification;
 
 /// <summary>
-/// Checks an archive against the <c>.sha256</c> sidecar written beside it, on demand, long after the
-/// backup ran — and, for an encrypted archive, that every one of its chunks still authenticates.
+/// Checks an archive on demand, long after the backup ran: against the <c>.sha256</c> sidecar written beside it,
+/// and by reading its contents to the end, exactly as a restore would, without writing anything.
 /// </summary>
 public interface IVerificationService
 {
@@ -17,8 +17,7 @@ public interface IVerificationService
     /// </summary>
     /// <remarks>
     /// Asked first, it saves a caller who can prompt from reading a large archive twice: once to hear that
-    /// a password is needed, and again with it. An encrypted archive with no usable checksum file answers
-    /// <see langword="false"/>, because there <see cref="VerifyAsync"/> stops before a password matters.
+    /// a password is needed, and again with it.
     /// </remarks>
     /// <param name="archivePath">The archive to look at.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -32,7 +31,7 @@ public interface IVerificationService
     /// <param name="password">
     /// The password for an encrypted archive, prompted for this check only. The sidecar comparison
     /// does not need it — it reads the file exactly as it is on disk — but without it the archive's
-    /// contents cannot be opened, and the check reports
+    /// contents cannot be read, and the check reports
     /// <see cref="VerificationOutcome.PasswordRequired"/>.
     /// </param>
     /// <param name="progress">Receives progress reports; may be <see langword="null"/>.</param>
@@ -43,6 +42,24 @@ public interface IVerificationService
     Task<VerificationResult> VerifyAsync(
         string archivePath,
         string? password = null,
+        IProgress<VerificationProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Compares <paramref name="archivePath"/> with its checksum file and does nothing else — what is worth
+    /// knowing before an archive that cannot authenticate itself is restored.
+    /// </summary>
+    /// <param name="archivePath">The archive to check.</param>
+    /// <param name="progress">Receives progress reports; may be <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns>
+    /// <see cref="VerificationOutcome.Succeeded"/>, <see cref="VerificationOutcome.HashMismatch"/>,
+    /// <see cref="VerificationOutcome.SidecarMissing"/> or <see cref="VerificationOutcome.SidecarUnreadable"/>.
+    /// </returns>
+    /// <exception cref="FileNotFoundException">The archive does not exist.</exception>
+    /// <exception cref="OperationCanceledException">The check was cancelled.</exception>
+    Task<VerificationOutcome> CompareChecksumAsync(
+        string archivePath,
         IProgress<VerificationProgress>? progress = null,
         CancellationToken cancellationToken = default);
 }

@@ -12,9 +12,10 @@ namespace Enigma.Backup.Core.Archiving;
 /// <remarks>
 /// Archives written here only ever contain relative, forward-slashed paths. A leading separator is
 /// dropped and the entry lands inside the destination, which is what <c>tar</c> itself does with an
-/// absolute member name. Anything that cannot be made to stay inside — a <c>..</c> segment, a
-/// platform separator hidden inside a segment, a Windows drive — is refused loudly instead, rather
-/// than written somewhere the user did not ask for.
+/// absolute member name. Anything that cannot be made to stay inside — a <c>..</c> segment, on Windows
+/// a separator hidden inside a segment or a drive — is refused instead, rather than written somewhere
+/// the user did not ask for. A refusal costs that one entry: whoever reads the archive lists it and
+/// goes on.
 /// </remarks>
 internal static class ArchiveEntryPath
 {
@@ -46,15 +47,10 @@ internal static class ArchiveEntryPath
                 return false;
             }
 
-            // A backslash is a legal file-name character on Linux but a separator on Windows, so a
-            // segment containing one is only ever ambiguous — and on Windows, an escape route. A
-            // colon is legal on Linux too, and names an alternate data stream on Windows.
-            if (segment.Contains('\\', StringComparison.Ordinal) || segment.Contains(Path.DirectorySeparatorChar))
-            {
-                return false;
-            }
-
-            if (OperatingSystem.IsWindows() && segment.Contains(':', StringComparison.Ordinal))
+            // On Windows a backslash separates, which makes it an escape route inside a segment, and a
+            // colon names an alternate data stream. On Linux both are characters like any other, and a
+            // file the backup found there has to come back under the name it had.
+            if (OperatingSystem.IsWindows() && segment.AsSpan().ContainsAny('\\', ':'))
             {
                 return false;
             }

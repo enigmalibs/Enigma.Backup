@@ -34,8 +34,10 @@ namespace Enigma.Backup.Core.Backups;
 /// file is even named.
 /// </para>
 /// <para>
-/// If anything goes wrong — a failure, an Abort, a cancellation — the partial archive is deleted:
-/// a half-written backup that looks like a real one is worse than no backup at all.
+/// The archive is written under a name of its own, ending in <c>.partial</c>, and gets the real one only when
+/// it is complete and on the disk. If anything goes wrong — a failure, an Abort, a cancellation — the partial
+/// archive is deleted, and where nothing can delete it, a power cut for one, its name says what it is: a
+/// half-written backup that looks like a real one is worse than no backup at all.
 /// </para>
 /// </remarks>
 public sealed class BackupService : IBackupService
@@ -45,20 +47,24 @@ public sealed class BackupService : IBackupService
     private readonly IInputScanner _scanner;
     private readonly TimeProvider _timeProvider;
     private readonly Ebk1Options _encryption;
+    private readonly IKeyDerivation _keyDerivation;
 
     /// <summary>Creates a backup service.</summary>
     /// <param name="scanner">Turns the profile's inputs into the entries to write.</param>
     /// <param name="timeProvider">Supplies the run's timestamp and measures its duration.</param>
     /// <param name="encryption">The parameters new encrypted containers are written with.</param>
-    public BackupService(IInputScanner scanner, TimeProvider timeProvider, Ebk1Options encryption)
+    /// <param name="keyDerivation">Turns a password into the key of such a container.</param>
+    public BackupService(IInputScanner scanner, TimeProvider timeProvider, Ebk1Options encryption, IKeyDerivation keyDerivation)
     {
         ArgumentNullException.ThrowIfNull(scanner);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(encryption);
+        ArgumentNullException.ThrowIfNull(keyDerivation);
 
         _scanner = scanner;
         _timeProvider = timeProvider;
         _encryption = encryption;
+        _keyDerivation = keyDerivation;
     }
 
     /// <inheritdoc />
@@ -112,8 +118,9 @@ public sealed class BackupService : IBackupService
         FileStream archive = CreateArchive(
             outputDirectory,
             ArchiveNaming.BuildStem(profile.Name, _timeProvider.GetLocalNow()),
-            ArchiveNaming.BuildExtension(profile.Compression, profile.Encrypt));
-        string outputPath = archive.Name;
+            ArchiveNaming.BuildExtension(profile.Compression, profile.Encrypt),
+            out string outputPath);
+        string writtenPath = archive.Name;
 
         List<SkippedEntry> skipped = [.. scan.Skipped];
         List<BackupWarning> warnings = [];
@@ -125,14 +132,19 @@ public sealed class BackupService : IBackupService
             hashHex = await WriteArchiveAsync(archive, scan, profile, password, reporter, policy, skipped, warnings, cancellationToken)
                 .ConfigureAwait(false);
 
+            // The last moment for Cancel. From here on the backup is made, and only has to be given its name.
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(writtenPath, outputPath);
+            writtenPath = outputPath;
+
             sidecarPath = Sha256Sidecar.GetPath(outputPath);
-            await Sha256Sidecar.WriteAsync(outputPath, hashHex, cancellationToken).ConfigureAwait(false);
+            await Sha256Sidecar.WriteAsync(outputPath, hashHex, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
             // The streams are already disposed by the time this runs, so the file can be removed on
             // Windows too.
-            string? leftover = TryDelete(outputPath) ? null : outputPath;
+            string? leftover = TryDelete(writtenPath) ? null : writtenPath;
 
             if (sidecarPath is not null)
             {
@@ -169,12 +181,17 @@ public sealed class BackupService : IBackupService
         };
     }
 
-    /// <summary>Creates the archive's file under the first name nothing else has.</summary>
+    /// <summary>Creates the archive's partial file, for the first name nothing else has.</summary>
     /// <remarks>
     /// Finding a free name and taking it are two steps, and another backup may take it in between. Creating
-    /// the file is what decides: when the name turns out to be taken, the next free one is tried.
+    /// the partial file is what decides, and holds the name until the archive gets it: when it turns out to be
+    /// taken, the next free one is tried.
     /// </remarks>
-    private static FileStream CreateArchive(string directory, string stem, string extension)
+    /// <param name="directory">The output directory.</param>
+    /// <param name="stem">The name without its extension.</param>
+    /// <param name="extension">The archive's extension.</param>
+    /// <param name="archivePath">The path the finished archive will have.</param>
+    private static FileStream CreateArchive(string directory, string stem, string extension, out string archivePath)
     {
         FileStreamOptions options = new()
         {
@@ -185,30 +202,60 @@ public sealed class BackupService : IBackupService
             BufferSize = BufferSize,
         };
 
+        if (!OperatingSystem.IsWindows())
+        {
+            // It holds copies of files that others may not be allowed to read, whatever its folder allows. On
+            // Windows it takes the access rules of its folder.
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         while (true)
         {
-            string path = ArchiveNaming.ResolveFreePath(directory, stem, extension);
+            archivePath = ArchiveNaming.ResolveFreePath(directory, stem, extension);
+            string partialPath = ArchiveNaming.GetPartialPath(archivePath);
+            FileStream partial;
 
             try
             {
-                return new FileStream(path, options);
+                partial = new FileStream(partialPath, options);
             }
-            catch (IOException) when (File.Exists(path))
+            catch (IOException exception) when (IsNameTaken(exception))
             {
-                // Taken since it was found free. It exists now, so the next search goes past it.
+                // Taken since it was found free. Looking whether it is still there would not do: the backup
+                // that took it may have finished since, and renamed it.
+                continue;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                throw Unwritable(path, exception);
+                throw Unwritable(archivePath, exception);
             }
+
+            if (!File.Exists(archivePath))
+            {
+                return partial;
+            }
+
+            // The backup that had the name was finished in between: its partial file became the archive.
+            partial.Dispose();
+            TryDelete(partialPath);
         }
+    }
+
+    /// <summary>Whether a file could not be created because there is one of that name.</summary>
+    private static bool IsNameTaken(IOException exception)
+    {
+        // What Linux and macOS call EEXIST, and Windows ERROR_FILE_EXISTS.
+        const int Exists = 17;
+        const int WindowsFileExists = unchecked((int)0x80070050);
+
+        return exception.HResult is Exists or WindowsFileExists;
     }
 
     private static BackupFailedException Unwritable(string archivePath, Exception cause, string? leftover = null) =>
         new($"The archive '{archivePath}' could not be written: {cause.Message}", cause) { LeftoverFile = leftover };
 
     /// <summary>
-    /// Writes the whole archive, closes its file and returns its SHA-256 digest as lowercase hex.
+    /// Writes the whole archive to the disk, closes its file and returns its SHA-256 digest as lowercase hex.
     /// </summary>
     private async Task<string> WriteArchiveAsync(
         FileStream archive,
@@ -232,7 +279,8 @@ public sealed class BackupService : IBackupService
             // Already refused before the scan. Without a password this has to stop, never go on unencrypted.
             ArgumentException.ThrowIfNullOrEmpty(password);
 
-            encryptor = await Ebk1EncryptStream.CreateAsync(hashing, password, _encryption, leaveOpen: true, cancellationToken).ConfigureAwait(false);
+            encryptor = await Ebk1EncryptStream.CreateAsync(hashing, password, _encryption, _keyDerivation, leaveOpen: true, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         await using (encryptor)
@@ -259,6 +307,11 @@ public sealed class BackupService : IBackupService
         // end-of-stream marker — so the digest covers the complete file.
         await hashing.FlushAsync(cancellationToken).ConfigureAwait(false);
 
+        // Up to here the system may hold all of it in memory, and somebody told that the backup is made will
+        // unplug the drive.
+        reporter.ReportFinishing();
+        file.Flush(flushToDisk: true);
+
         return hashing.GetHashHex();
     }
 
@@ -280,7 +333,7 @@ public sealed class BackupService : IBackupService
         List<BackupWarning> warnings,
         CancellationToken cancellationToken)
     {
-        FileStream? source = await OpenSourceAsync(entry, policy, skipped, cancellationToken).ConfigureAwait(false);
+        SourceFile? source = await SourceFile.OpenAsync(entry.SourcePath, policy, skipped, cancellationToken).ConfigureAwait(false);
         if (source is null)
         {
             return;
@@ -290,14 +343,21 @@ public sealed class BackupService : IBackupService
         {
             // The length is taken now, not from the scan, so a file that changed in between is still
             // archived correctly.
-            long length = source.Length;
+            long length = source.Stream.Length;
             reporter.StartFile(entry.SourcePath);
 
-            using FixedLengthReadStream data = new(source, entry.SourcePath, length, reporter.AddBytes);
+            using FixedLengthReadStream data = new(source.Stream, length, source.RecoverAsync, reporter.AddBytes);
 
-            // The entry's header is in the stream before its data, so a failure from here on cannot be
-            // skipped: the archive is compromised and the run has to end. The partial file is deleted.
+            // The entry's header is in the stream before its data, so from here on the entry can only be
+            // completed, never taken back. A source that fails asks about it; a failure to write ends the run.
             await writer.WriteFileAsync(entry, data, cancellationToken).ConfigureAwait(false);
+
+            if (source.Damage is SkippedEntry damage)
+            {
+                skipped.Add(damage);
+
+                return;
+            }
 
             if (data.SourcePadded)
             {
@@ -306,7 +366,7 @@ public sealed class BackupService : IBackupService
                     entry.SourcePath,
                     $"'{entry.SourcePath}' shrank while it was being archived; the entry was padded to the size it declared."));
             }
-            else if (source.Length > length)
+            else if (source.Stream.Length > length)
             {
                 warnings.Add(new BackupWarning(
                     BackupWarningKind.SourceGrewWhileReading,
@@ -315,55 +375,6 @@ public sealed class BackupService : IBackupService
             }
 
             reporter.CompleteFile();
-        }
-    }
-
-    /// <summary>Opens a source file, routing a refusal through the error handler until it is answered.</summary>
-    private static async Task<FileStream?> OpenSourceAsync(
-        ScanEntry entry,
-        ErrorDecisionPolicy policy,
-        List<SkippedEntry> skipped,
-        CancellationToken cancellationToken)
-    {
-        FileStreamOptions options = new()
-        {
-            Mode = FileMode.Open,
-            Access = FileAccess.Read,
-            // A file another program is writing to must still be backed up, so its own lock is not
-            // demanded here; the entry is size-stable either way.
-            Share = FileShare.ReadWrite | FileShare.Delete,
-            Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
-            BufferSize = BufferSize,
-        };
-
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            try
-            {
-                return new FileStream(entry.SourcePath, options);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                BackupErrorKind kind = exception switch
-                {
-                    FileNotFoundException or DirectoryNotFoundException => BackupErrorKind.MissingInput,
-                    UnauthorizedAccessException => BackupErrorKind.AccessDenied,
-                    _ => BackupErrorKind.ReadFailed,
-                };
-
-                BackupError error = new(
-                    kind,
-                    entry.SourcePath,
-                    $"'{entry.SourcePath}' could not be read: {exception.Message}",
-                    exception);
-
-                if (!await policy.AskToRetryAsync(error, skipped, cancellationToken).ConfigureAwait(false))
-                {
-                    return null;
-                }
-            }
         }
     }
 

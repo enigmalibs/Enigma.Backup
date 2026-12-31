@@ -35,7 +35,7 @@ public interface IDialogService
     /// <returns>The pattern, or <see langword="null"/> when the prompt was cancelled.</returns>
     Task<PatternInput?> RequestPatternInputAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Asks what to do about a file a backup could not read.</summary>
+    /// <summary>Asks what to do about a file a backup could not read, or a restore could not write.</summary>
     /// <param name="error">The failure to show.</param>
     /// <param name="cancellationToken">Cancels waiting for the answer.</param>
     /// <returns>Skip, Retry or Abort, and whether it applies to every further error.</returns>

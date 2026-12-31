@@ -228,6 +228,7 @@ public sealed class EncryptedRoundTripTests
             destination,
             password,
             new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             progress: null,
             Token);
 

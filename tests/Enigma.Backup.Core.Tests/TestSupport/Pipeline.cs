@@ -40,17 +40,19 @@ public static class Pipeline
     /// <param name="timeProvider">The clock to use; the system clock when omitted.</param>
     /// <param name="encryption">The container parameters to write with; <see cref="FastEncryption"/> when omitted.</param>
     public static BackupService Backup(TimeProvider? timeProvider = null, Ebk1Options? encryption = null) =>
-        new(new InputScanner(), timeProvider ?? TimeProvider.System, encryption ?? FastEncryption());
+        new(new InputScanner(), timeProvider ?? TimeProvider.System, encryption ?? FastEncryption(), new Argon2idKeyDerivation());
 
     /// <summary>Creates a restore service.</summary>
     /// <param name="timeProvider">The clock to use; the system clock when omitted.</param>
-    public static RestoreService Restore(TimeProvider? timeProvider = null) =>
-        new(timeProvider ?? TimeProvider.System);
+    /// <param name="files">Where it writes; the disk when omitted.</param>
+    public static RestoreService Restore(TimeProvider? timeProvider = null, IRestoreFileSystem? files = null) =>
+        new(timeProvider ?? TimeProvider.System, new Argon2idKeyDerivation(), files ?? new RestoreFileSystem());
 
     /// <summary>Creates a verification service.</summary>
     /// <param name="timeProvider">The clock to use; the system clock when omitted.</param>
-    public static VerificationService Verification(TimeProvider? timeProvider = null) =>
-        new(timeProvider ?? TimeProvider.System);
+    /// <param name="keyDerivation">Turns passwords into keys; the real thing when omitted.</param>
+    public static VerificationService Verification(TimeProvider? timeProvider = null, IKeyDerivation? keyDerivation = null) =>
+        new(timeProvider ?? TimeProvider.System, keyDerivation ?? new Argon2idKeyDerivation());
 
     /// <summary>Builds a profile pointing at the given inputs.</summary>
     /// <param name="name">The profile name, which becomes the archive's name prefix.</param>

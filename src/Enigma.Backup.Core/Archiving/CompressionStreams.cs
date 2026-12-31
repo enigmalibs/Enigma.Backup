@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using Enigma.Backup.Core.Profiles;
 using ZstdSharp;
+using ZstdSharp.Unsafe;
 
 namespace Enigma.Backup.Core.Archiving;
 
@@ -33,12 +34,22 @@ internal static class CompressionStreams
 
         return algorithm switch
         {
-            // Zstd's own default level (3): the point of choosing zstd is the speed/ratio balance,
-            // and a backup that is slower than gzip would defeat it.
-            CompressionAlgorithm.Zstd => new CompressionStream(destination, Compressor.DefaultCompressionLevel, bufferSize: 0, leaveOpen: true),
+            CompressionAlgorithm.Zstd => CreateZstdCompressor(destination),
             CompressionAlgorithm.Gzip => new GZipStream(destination, CompressionLevel.Optimal, leaveOpen: true),
             _ => throw new ArgumentOutOfRangeException(nameof(algorithm), algorithm, "Unknown compression algorithm."),
         };
+    }
+
+    private static CompressionStream CreateZstdCompressor(Stream destination)
+    {
+        // Zstd's own default level (3): the point of choosing zstd is the speed/ratio balance,
+        // and a backup that is slower than gzip would defeat it.
+        CompressionStream compressor = new(destination, Compressor.DefaultCompressionLevel, bufferSize: 0, leaveOpen: true);
+
+        // Off by default, unlike gzip's: without it, a damaged archive can decompress to wrong bytes and no error.
+        compressor.SetParameter(ZSTD_cParameter.ZSTD_c_checksumFlag, 1);
+
+        return compressor;
     }
 
     /// <summary>
@@ -64,7 +75,8 @@ internal static class CompressionStreams
 
         return layer switch
         {
-            // checkEndOfStream makes a truncated file fail instead of returning a short archive.
+            // checkEndOfStream makes a truncated file fail instead of returning a short archive. For gzip the
+            // same takes a runtime switch, System.IO.Compression.UseStrictValidation (Directory.Build.props).
             ArchiveLayer.Zstd => new DecompressionStream(source, bufferSize: 0, checkEndOfStream: true, leaveOpen: true),
             ArchiveLayer.Gzip => new GZipStream(source, CompressionMode.Decompress, leaveOpen: true),
             _ => throw new ArgumentOutOfRangeException(nameof(layer), layer, "The layer is not a compression layer."),

@@ -76,8 +76,7 @@
 
       <TextBlock Grid.Row="2"
                  Text="{Binding CurrentItem}"
-                 Classes="muted"
-                 FontSize="12"
+                 Classes="muted caption"
                  TextTrimming="CharacterEllipsis"
                  ToolTip.Tip="{Binding CurrentItem}"
                  IsVisible="{Binding CurrentItem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -130,7 +129,9 @@
       </StackPanel>
 
       <StackPanel Spacing="4" IsVisible="{Binding Summary.HasWarnings}">
-        <TextBlock Text="{Binding Summary.WarningsHeader}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Summary.WarningsHeader}"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource EnigmaWarningBrush}" />
         <ScrollViewer Classes="entries">
           <ItemsControl ItemsSource="{Binding Summary.Warnings}">
             <ItemsControl.ItemTemplate>

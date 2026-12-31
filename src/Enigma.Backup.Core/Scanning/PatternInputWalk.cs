@@ -180,14 +180,9 @@ internal static class PatternInputWalk
 
                     subdirectories.Add(new PendingDirectory(directory, archivePath, relativePath, parent, selected));
                 }
-                else if (child is FileInfo file && selected)
+                else if (child is FileInfo file && selected && state.CanArchive(file))
                 {
-                    candidates.Add(new PatternCandidate(
-                        new ScanEntry(ScanEntryKind.File, file.FullName, archivePath, file.Length, file.LastWriteTimeUtc),
-                        parent)
-                    {
-                        IsSelected = true,
-                    });
+                    candidates.Add(new PatternCandidate(state.CreateFileEntry(file, archivePath), parent) { IsSelected = true });
                 }
             }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Enigma.Backup.Core.Errors;
 using Enigma.Backup.Core.Scanning;
 
@@ -46,4 +47,13 @@ public sealed class BackupResult
 
     /// <summary>Adjustments made while writing, such as a file that changed during the run.</summary>
     public required IReadOnlyList<BackupWarning> Warnings { get; init; }
+
+    /// <summary>
+    /// Whether the archive holds all that the user can expect of it: nothing was left out, and no warning is about
+    /// the contents. A run that is not complete must not be reported as a plain success.
+    /// </summary>
+    public bool IsComplete =>
+        Skipped.Count == 0
+        && !ScanWarnings.Any(static warning => warning.AffectsContents)
+        && !Warnings.Any(static warning => warning.AffectsContents);
 }

@@ -133,7 +133,7 @@ public sealed class DialogService : IDialogService
                 dialog.PrimaryButtonCommand = viewModel.SkipCommand;
                 dialog.SecondaryButtonText = "Retry";
                 dialog.SecondaryButtonCommand = viewModel.RetryCommand;
-                dialog.CloseButtonText = "Abort the backup";
+                dialog.CloseButtonText = viewModel.AbortLabel;
                 dialog.CloseButtonCommand = viewModel.AbortCommand;
                 dialog.DefaultButton = DefaultButton.Primary;
             },

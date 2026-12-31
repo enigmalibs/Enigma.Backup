@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Enigma.Core.KeyDerivation;
 using Enigma.Core.Padding;
 using Enigma.Core.Symmetric.BlockCiphers;
 
@@ -28,9 +27,6 @@ namespace Enigma.Backup.Core.Encryption;
 /// </remarks>
 internal sealed class Ebk1Cipher : IDisposable
 {
-    /// <summary>AES-256.</summary>
-    private const int KeyLength = 32;
-
     /// <summary>
     /// The cipher's internal loop buffer. Larger than the package's 4 KiB default because a chunk is
     /// megabytes, and every iteration of that loop is pure overhead here.
@@ -56,6 +52,7 @@ internal sealed class Ebk1Cipher : IDisposable
     /// <summary>Derives the container's key from a password.</summary>
     /// <param name="header">The header holding the salt and the Argon2id cost parameters.</param>
     /// <param name="password">The password, used for this call only.</param>
+    /// <param name="keyDerivation">Turns it into the key.</param>
     /// <param name="cancellationToken">Stops waiting for the key.</param>
     /// <remarks>
     /// <para>
@@ -67,14 +64,19 @@ internal sealed class Ebk1Cipher : IDisposable
     /// a cancellation leaves it behind: the caller is free at once, and the key it still produces is wiped.
     /// </para>
     /// </remarks>
-    public static async Task<Ebk1Cipher> CreateAsync(Ebk1Header header, string password, CancellationToken cancellationToken = default)
+    public static async Task<Ebk1Cipher> CreateAsync(
+        Ebk1Header header,
+        string password,
+        IKeyDerivation keyDerivation,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(header);
         ArgumentNullException.ThrowIfNull(password);
+        ArgumentNullException.ThrowIfNull(keyDerivation);
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        Task<byte[]> derivation = Task.Run(() => DeriveKey(header, password), CancellationToken.None);
+        Task<byte[]> derivation = Task.Run(() => DeriveKey(header, password, keyDerivation), CancellationToken.None);
 
         try
         {
@@ -100,21 +102,13 @@ internal sealed class Ebk1Cipher : IDisposable
         }
     }
 
-    private static byte[] DeriveKey(Ebk1Header header, string password)
+    private static byte[] DeriveKey(Ebk1Header header, string password, IKeyDerivation keyDerivation)
     {
         byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
 
         try
         {
-            return new Argon2ServiceFactory().CreateArgon2Service().DeriveKey(
-                passwordBytes,
-                header.Salt,
-                header.Iterations,
-                header.MemoryKiB,
-                header.Parallelism,
-                KeyLength,
-                Argon2Variant.Argon2id,
-                Argon2Version.Version13);
+            return keyDerivation.DeriveKey(passwordBytes, header.Salt, header.MemoryKiB, header.Iterations, header.Parallelism);
         }
         finally
         {

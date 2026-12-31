@@ -16,6 +16,9 @@ internal sealed class RestoreState
 
     public required RestoreConflictPolicy Policy { get; init; }
 
+    /// <summary>What the user decided about a file or folder that cannot be written.</summary>
+    public required ErrorDecisionPolicy Errors { get; init; }
+
     public required IProgress<RestoreProgress>? Progress { get; init; }
 
     /// <summary>
@@ -54,6 +57,10 @@ internal sealed class RestoreState
             refused.Value.FirstPath,
             refused.Value.Count,
             Describe(refused.Key, refused.Value.FirstPath, refused.Value.Count)))];
+
+    /// <summary>Lists an unfinished file that could not be deleted, so nobody takes it for one of theirs.</summary>
+    public void AddLeftover(string path) =>
+        Skipped.Add(new SkippedEntry(path, $"'{path}' is an unfinished file that could not be deleted. It can be deleted by hand."));
 
     private static string Describe(RestoreWarningKind kind, string firstPath, int count)
     {

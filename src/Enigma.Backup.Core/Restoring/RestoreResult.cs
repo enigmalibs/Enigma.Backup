@@ -13,7 +13,7 @@ public sealed class RestoreResult
     /// <summary>The directory everything was written into.</summary>
     public required string DestinationDirectory { get; init; }
 
-    /// <summary>How it ended: <see cref="RestoreOutcome.Aborted"/> when a conflict stopped it early.</summary>
+    /// <summary>How it ended: <see cref="RestoreOutcome.Aborted"/> when a conflict or an error was answered with Abort.</summary>
     public required RestoreOutcome Outcome { get; init; }
 
     /// <summary>How many files were written.</summary>
@@ -29,8 +29,9 @@ public sealed class RestoreResult
     public required TimeSpan Duration { get; init; }
 
     /// <summary>
-    /// Everything left on disk untouched, with the reason — files whose conflict was answered with
-    /// Skip, and entry types this restore does not write.
+    /// Everything the archive holds and this restore did not write, with the reason — files whose conflict
+    /// or whose error was answered with Skip, entry types it does not write, and names that are no path inside
+    /// the destination.
     /// </summary>
     public required IReadOnlyList<SkippedEntry> Skipped { get; init; }
 

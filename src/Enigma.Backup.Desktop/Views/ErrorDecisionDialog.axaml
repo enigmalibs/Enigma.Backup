@@ -22,8 +22,7 @@
               IsChecked="{Binding ApplyToAll}" />
 
     <TextBlock Text="Retry always asks again, even with the box ticked — a failure that never clears would otherwise loop forever."
-               Classes="muted"
-               FontSize="12"
+               Classes="muted caption"
                TextWrapping="Wrap" />
 
   </StackPanel>

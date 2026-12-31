@@ -77,6 +77,13 @@ internal sealed class BackupProgressReporter
         Report(BackupPhase.Archiving, _currentPath);
     }
 
+    /// <summary>Reports that every entry is written and the disk is being waited for.</summary>
+    public void ReportFinishing()
+    {
+        _currentPath = null;
+        Report(BackupPhase.Finishing, path: null);
+    }
+
     /// <summary>Reports that the run has finished.</summary>
     public void ReportCompleted()
     {

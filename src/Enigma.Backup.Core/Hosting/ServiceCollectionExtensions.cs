@@ -38,6 +38,9 @@ public static class ServiceCollectionExtensions
             // header carries everything needed to open it — so replacing this only changes future
             // backups, never the ability to restore old ones.
             services.TryAddSingleton(new Ebk1Options());
+            services.TryAddSingleton<IKeyDerivation, Argon2idKeyDerivation>();
+
+            services.TryAddSingleton<IRestoreFileSystem, RestoreFileSystem>();
 
             services.TryAddSingleton<IBackupService, BackupService>();
             services.TryAddSingleton<IRestoreService, RestoreService>();

@@ -9,7 +9,7 @@
          published separately (neither project is packable), so the version lives here rather
          than in either .csproj. publish.sh / publish.ps1 name the release zips after it, which
          they read back through `dotnet msbuild -getProperty:Version`. -->
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <!-- Explicit usings everywhere: every file declares its own using directives. -->
@@ -19,5 +19,13 @@
     <!-- Enforce the .editorconfig code-style rules (the warning-level subset) at build time. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
+
+  <!-- By default a gzip or zip stream that was cut short just ends early, as if it were whole, and a
+       damaged backup would be restored as a complete one. This makes the runtime check the end of every
+       such stream. It reaches each executable (the app, the test projects) through its
+       runtimeconfig.json; a library has nowhere to put it, so a new executable gets it from here. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.IO.Compression.UseStrictValidation" Value="true" />
+  </ItemGroup>
 
 </Project>

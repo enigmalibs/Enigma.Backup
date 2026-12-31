@@ -109,6 +109,14 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddEnigmaBackupCore_DerivesKeysTheOneWayEveryArchiveNeeds()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        Assert.IsType<Argon2idKeyDerivation>(provider.GetRequiredService<IKeyDerivation>());
+    }
+
+    [Fact]
     public void AddEnigmaBackupCore_ResolvesTheSystemClock()
     {
         using ServiceProvider provider = BuildProvider();

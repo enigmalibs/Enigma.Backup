@@ -22,6 +22,10 @@ namespace Enigma.Backup.Core.Scanning;
 /// <item><description>The output directory and everything inside it is left out, so a backup can never contain itself.</description></item>
 /// <item><description>An input that no longer exists goes to the error handler (Skip / Retry / Abort), as does a directory that cannot be read.</description></item>
 /// <item><description>Directory symbolic links and junctions are never followed, wherever they appear; each is reported as a warning.</description></item>
+/// <item><description>
+/// Links to files are followed, and the scan says so once. A named pipe, socket or device is left out with a
+/// warning: it is no file, and reading one can wait forever.
+/// </description></item>
 /// <item><description>Exclude globs are matched against each entry's path relative to the input it was found under.</description></item>
 /// <item><description>Top-level names are made portable and given a numeric suffix when two inputs would collide.</description></item>
 /// <item><description>
@@ -59,6 +63,9 @@ public sealed class InputScanner : IInputScanner
             cancellationToken.ThrowIfCancellationRequested();
             await PatternInputWalk.ScanAsync(patternInput, state, cancellationToken).ConfigureAwait(false);
         }
+
+        state.WarnAboutFollowedLinks();
+        state.WarnAboutUnportableNames();
 
         return new ScanResult(state.Entries, state.Warnings, state.Skipped);
     }
@@ -158,6 +165,11 @@ public sealed class InputScanner : IInputScanner
             return;
         }
 
+        if (info is FileInfo candidate && !state.CanArchive(candidate))
+        {
+            return;
+        }
+
         string name = state.AllocateRootName(root);
 
         if (info is DirectoryInfo directory)
@@ -166,7 +178,7 @@ public sealed class InputScanner : IInputScanner
         }
         else if (info is FileInfo file)
         {
-            state.Entries.Add(new ScanEntry(ScanEntryKind.File, file.FullName, name, file.Length, file.LastWriteTimeUtc));
+            state.Entries.Add(state.CreateFileEntry(file, name));
         }
     }
 
@@ -246,9 +258,9 @@ public sealed class InputScanner : IInputScanner
 
                     subdirectories.Add(new PendingDirectory(directory, archivePath, relativePath));
                 }
-                else if (child is FileInfo file)
+                else if (child is FileInfo file && state.CanArchive(file))
                 {
-                    state.Entries.Add(new ScanEntry(ScanEntryKind.File, file.FullName, archivePath, file.Length, file.LastWriteTimeUtc));
+                    state.Entries.Add(state.CreateFileEntry(file, archivePath));
                 }
             }
 

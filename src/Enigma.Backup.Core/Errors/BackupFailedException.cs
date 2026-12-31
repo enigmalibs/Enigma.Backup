@@ -4,14 +4,12 @@ using System.IO;
 namespace Enigma.Backup.Core.Errors;
 
 /// <summary>
-/// Thrown when a backup cannot go on: a file it was in the middle of archiving could not be read any
-/// further, or the archive itself could not be written. The message says which, ready to display, and the
-/// inner exception is what the file system answered.
+/// Thrown when a backup cannot go on because the archive itself, or its folder, could not be written. The
+/// message says which, ready to display, and the inner exception is what the file system answered.
 /// </summary>
 /// <remarks>
-/// Neither is a question for the <see cref="IBackupErrorHandler"/>. An entry's header is in the archive
-/// before its data, so an entry that fails half-way cannot be skipped; and an archive that cannot be written
-/// has nothing to do with the file whose turn it was.
+/// This is no question for the <see cref="IBackupErrorHandler"/>: leaving out the file whose turn it was would
+/// not help. A file that cannot be read, not even to its end, is one.
 /// </remarks>
 public sealed class BackupFailedException : IOException
 {

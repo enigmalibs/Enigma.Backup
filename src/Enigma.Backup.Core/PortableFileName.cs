@@ -34,12 +34,18 @@ internal static class PortableFileName
             return false;
         }
 
-        if (name != name.Trim() || name.EndsWith('.'))
-        {
-            return false;
-        }
+        return name == name.Trim() && IsUsableOnWindows(name);
+    }
 
-        if (name is "." or "..")
+    /// <summary>
+    /// Tells whether Windows can hold a file or folder of this name. Unlike <see cref="IsValid"/> it asks
+    /// nothing else of it: this is for names the user's files already have, not for ones the app chooses.
+    /// </summary>
+    /// <param name="name">The name, without its folder.</param>
+    public static bool IsUsableOnWindows(string name)
+    {
+        // Windows drops a trailing dot or space without a word, so the name would come back as another.
+        if (name.Length == 0 || name[^1] is '.' or ' ')
         {
             return false;
         }

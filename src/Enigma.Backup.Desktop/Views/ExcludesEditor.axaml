@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ei="https://github.com/josueclement/Enigma.Icons"
+             xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
+             xmlns:controls="using:Enigma.Avalonia.Desktop.Controls"
+             xmlns:editors="using:Enigma.Avalonia.Desktop.Controls.Editors"
+             x:Class="Enigma.Backup.Desktop.Views.ExcludesEditor"
+             x:DataType="vm:ExcludesEditorViewModel">
+
+  <!-- What is left out of an archive, below what goes into it. -->
+  <StackPanel Spacing="6">
+
+    <!-- Rarely used, so hidden until asked for. The switch reads Shown and Hidden, not On and Off: it does
+         not turn the patterns off, and the description counts those that apply while they are hidden. -->
+    <controls:SettingsCard Header="Exclude patterns"
+                           Description="{Binding Description}"
+                           IconData="{ei:IconGeometry Funnel}"
+                           Margin="0,8,0,0">
+      <ToggleSwitch IsChecked="{Binding IsShown}"
+                    OnContent="Shown"
+                    OffContent="Hidden"
+                    AutomationProperties.Name="Show the exclude patterns" />
+    </controls:SettingsCard>
+
+    <StackPanel Spacing="6" IsVisible="{Binding IsShown}">
+
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+        <editors:TextEditor Grid.Column="0"
+                            Text="{Binding NewGlob}"
+                            PlaceholderText="e.g. **/bin/** or *.log">
+          <editors:TextEditor.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+          </editors:TextEditor.KeyBindings>
+          <editors:TextEditor.ActionContent>
+            <Button Classes="inline" Command="{Binding AddCommand}">
+              <StackPanel Classes="glyphrow">
+                <ei:Icon Kind="Plus" />
+                <TextBlock Text="Add" />
+              </StackPanel>
+            </Button>
+          </editors:TextEditor.ActionContent>
+        </editors:TextEditor>
+        <Button Grid.Column="1" Command="{Binding RemoveCommand}" VerticalAlignment="Center">
+          <StackPanel Classes="glyphrow">
+            <ei:Icon Kind="Minus" />
+            <TextBlock Text="Remove" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <ListBox Classes="framed"
+               ItemsSource="{Binding Globs}"
+               SelectedItem="{Binding SelectedGlob}"
+               Height="76"
+               AutomationProperties.Name="Exclude patterns" />
+
+    </StackPanel>
+
+  </StackPanel>
+
+</UserControl>

@@ -57,7 +57,7 @@ public sealed class MainWindowViewModelTests
         harness.Shell.CurrentPage = AppPage.VerifyRestore;
         harness.Shell.CurrentPage = AppPage.Backup;
 
-        Assert.Equal("/home/jo/Documents", Assert.Single(harness.Shell.BackupPage.Single.Inputs).Path);
+        Assert.Equal("/home/jo/Documents", Assert.Single(harness.Shell.BackupPage.Single.Inputs.Items).Path);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class MainWindowViewModelTests
 
         harness.Shell.AddDroppedInputs(["/home/jo/Pictures", "/home/jo/Music"]);
 
-        Assert.Equal(2, harness.BackupEditor.Inputs.Count);
+        Assert.Equal(2, harness.BackupEditor.Inputs.Items.Count);
     }
 
     [Fact]
@@ -92,8 +92,8 @@ public sealed class MainWindowViewModelTests
         await harness.ProfilesPage.NewProfileCommand.ExecuteAsync(null);
 
         Assert.True(acceptedByTheForm);
-        Assert.Equal("/home/jo/Pictures", Assert.Single(Assert.Single(harness.ProfileDialogs.Forms).Editor.Inputs).Path);
-        Assert.Empty(harness.BackupEditor.Inputs);
+        Assert.Equal("/home/jo/Pictures", Assert.Single(Assert.Single(harness.ProfileDialogs.Forms).Editor.Inputs.Items).Path);
+        Assert.Empty(harness.BackupEditor.Inputs.Items);
         Assert.False(harness.Shell.CanAcceptDrop);
     }
 
@@ -107,8 +107,8 @@ public sealed class MainWindowViewModelTests
 
         harness.Shell.AddDroppedInputs(["/home/jo/Pictures"]);
 
-        Assert.Empty(harness.BackupEditor.Inputs);
-        Assert.Empty(harness.FromProfileEditor.Inputs);
+        Assert.Empty(harness.BackupEditor.Inputs.Items);
+        Assert.Empty(harness.FromProfileEditor.Inputs.Items);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class MainWindowViewModelTests
 
         harness.Shell.AddDroppedInputs(["/home/jo/Pictures"]);
 
-        Assert.Empty(harness.BackupEditor.Inputs);
+        Assert.Empty(harness.BackupEditor.Inputs.Items);
     }
 
     [Fact]

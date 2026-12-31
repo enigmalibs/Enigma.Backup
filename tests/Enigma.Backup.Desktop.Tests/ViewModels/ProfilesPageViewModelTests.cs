@@ -81,13 +81,13 @@ public sealed class ProfilesPageViewModelTests
         {
             Assert.Equal("New profile", form.Title);
             Assert.Equal(string.Empty, form.Name);
-            Assert.Empty(form.Editor.Inputs);
+            Assert.Empty(form.Editor.Inputs.Items);
 
             form.Name = "documents";
             Assert.False(form.CanSave);
 
             form.Name = "Photos";
-            form.Editor.AddInputs(["/pics"]);
+            form.Editor.Inputs.AddPaths(["/pics"]);
             form.Editor.OutputDirectory = "/backups";
         });
 
@@ -125,7 +125,7 @@ public sealed class ProfilesPageViewModelTests
         {
             Assert.Equal("Edit 'Photos'", form.Title);
             Assert.Equal("Photos", form.Name);
-            Assert.Equal("/pics", Assert.Single(form.Editor.Inputs).Path);
+            Assert.Equal("/pics", Assert.Single(form.Editor.Inputs.Items).Path);
             Assert.Equal(CompressionAlgorithm.Gzip, form.Editor.SelectedCompression.Value);
             Assert.False(form.IsDirty);
             Assert.True(form.CanSave);

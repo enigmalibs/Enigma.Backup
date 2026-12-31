@@ -32,7 +32,7 @@ public sealed class ProfileFormViewModelTests
     {
         ProfileFormViewModel form = Form();
 
-        form.Editor.AddInputs(["/docs"]);
+        form.Editor.Inputs.AddPaths(["/docs"]);
 
         Assert.Equal("Give the profile a name.", form.ValidationMessage);
         Assert.False(form.CanSave);
@@ -75,7 +75,7 @@ public sealed class ProfileFormViewModelTests
     {
         ProfileFormViewModel form = Form();
         form.Name = "  Documents  ";
-        form.Editor.AddInputs(["/docs"]);
+        form.Editor.Inputs.AddPaths(["/docs"]);
         form.Editor.OutputDirectory = "/backups";
 
         await form.SaveCommand.ExecuteAsync(null);
@@ -95,7 +95,7 @@ public sealed class ProfileFormViewModelTests
         _storeAccepts = false;
         ProfileFormViewModel form = Form();
         form.Name = "Documents";
-        form.Editor.AddInputs(["/docs"]);
+        form.Editor.Inputs.AddPaths(["/docs"]);
 
         await form.SaveCommand.ExecuteAsync(null);
 
@@ -103,7 +103,7 @@ public sealed class ProfileFormViewModelTests
         Assert.False(form.MayClose);
         Assert.Equal(0, _closes);
         Assert.Equal("Documents", form.Name);
-        Assert.Single(form.Editor.Inputs);
+        Assert.Single(form.Editor.Inputs.Items);
 
         _storeAccepts = true;
         await form.SaveCommand.ExecuteAsync(null);

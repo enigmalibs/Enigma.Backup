@@ -31,7 +31,10 @@
                                        Description="What goes into the profile's archives"
                                        IconData="{ei:IconGeometry Files}"
                                        IsExpanded="True">
-          <views:InputsEditor DataContext="{Binding Editor}" />
+          <StackPanel Spacing="6">
+            <views:InputsEditor DataContext="{Binding Editor.Inputs}" />
+            <views:ExcludesEditor DataContext="{Binding Editor.Excludes}" />
+          </StackPanel>
         </controls:SettingsCardExpander>
 
         <controls:SettingsCardExpander Header="Output"

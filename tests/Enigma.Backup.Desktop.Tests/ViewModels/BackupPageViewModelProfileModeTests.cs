@@ -40,7 +40,7 @@ public sealed class BackupPageViewModelProfileModeTests
         Assert.Equal("Documents", harness.BackupPage.SelectedProfileName);
         Assert.Same(harness.FromProfileEditor, harness.BackupPage.ActiveEditor);
         Assert.False(harness.BackupPage.IsOutputEditable);
-        Assert.Equal("/docs", Assert.Single(harness.FromProfileEditor.Inputs).Path);
+        Assert.Equal("/docs", Assert.Single(harness.FromProfileEditor.Inputs.Items).Path);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class BackupPageViewModelProfileModeTests
 
         Assert.False(harness.BackupPage.BackupCommand.CanExecute(null));
         Assert.Equal("Choose the profile to back up.", harness.BackupPage.MissingForBackup);
-        Assert.Empty(harness.FromProfileEditor.Inputs);
+        Assert.Empty(harness.FromProfileEditor.Inputs.Items);
         Assert.Equal(string.Empty, harness.FromProfileEditor.OutputDirectory);
     }
 
@@ -135,7 +135,7 @@ public sealed class BackupPageViewModelProfileModeTests
         // An edit on the Profiles page that was not saved is not what a profile backup runs.
         harness.ProfileDialogs.Edits.Enqueue(static form =>
         {
-            form.Editor.AddInputs(["/unsaved"]);
+            form.Editor.Inputs.AddPaths(["/unsaved"]);
 
             return Task.CompletedTask;
         });
@@ -193,11 +193,11 @@ public sealed class BackupPageViewModelProfileModeTests
         harness.Profiles.Seed(Harness.Profile("Documents", inputs: ["/docs"]));
         await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
 
-        harness.ProfileDialogs.Save(static form => form.Editor.AddInputs(["/more"]));
+        harness.ProfileDialogs.Save(static form => form.Editor.Inputs.AddPaths(["/more"]));
         await harness.ProfilesPage.EditProfileCommand.ExecuteAsync(null);
 
         Assert.Equal("Documents", harness.BackupPage.SelectedProfileName);
-        Assert.Equal(2, harness.FromProfileEditor.Inputs.Count);
+        Assert.Equal(2, harness.FromProfileEditor.Inputs.Items.Count);
         Assert.Equal("Backs up 2 items, as last saved:", harness.BackupPage.Summary?.Lead);
     }
 
@@ -241,7 +241,7 @@ public sealed class BackupPageViewModelProfileModeTests
         Assert.Single(harness.ProfileDialogs.Choosers);
         Assert.Equal("Photos", harness.BackupPage.SelectedProfileName);
         Assert.Equal("Photos", harness.BackupPage.Summary?.Name);
-        Assert.Equal("/pics", Assert.Single(harness.FromProfileEditor.Inputs).Path);
+        Assert.Equal("/pics", Assert.Single(harness.FromProfileEditor.Inputs.Items).Path);
     }
 
     [Fact]

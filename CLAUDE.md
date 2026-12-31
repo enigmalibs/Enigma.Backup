@@ -64,9 +64,10 @@ Two production projects (`src/`), both `net10.0` on purpose:
   *before* it is silently ignored. Colours are the library's `Enigma*` brush keys, **always `DynamicResource`** —
   `StaticResource` freezes the colour and the control stops following a theme switch. The window's own
   `Background` is ours to set (`EnigmaBackgroundBrush`): the theme paints controls, not windows.
-  A look that more than one view uses (`muted`, `section`, `validation`, `glyphrow`, `glyph`, `inline`, `mono`) is a
-  class in `Styles/Shared.axaml`, included in `Application.Styles` after `<FluentTheme />` so every window
-  has it; `MainWindow`'s own `Window.Styles` holds only what that window alone uses.
+  A look that more than one view uses (`muted`, `caption`, `section`, `validation`, `glyphrow`, `glyph`,
+  `inline`, `mono`) is a class in `Styles/Shared.axaml`, included in `Application.Styles` after
+  `<FluentTheme />` so every window has it; `MainWindow`'s own `Window.Styles` holds only what that window
+  alone uses.
   Icons come from `Enigma.Icons.Phosphor` through `xmlns:ei="https://github.com/josueclement/Enigma.Icons"`.
 
 Invariants that are easy to violate and must be preserved:
@@ -155,7 +156,8 @@ Invariants that are easy to violate and must be preserved:
   `StartupErrorWindow` the main window instead: the same dialog on a host of its own, configured by hand
   because `DialogService` may be what failed. Closing it ends the app.
 - **The app's own preferences are Desktop-owned, and losing them is never fatal.** The theme variant
-  (`System` / `Light` / `Dark`, default `System`) lives in `Desktop/Settings/` and is written to
+  (`System` / `Light` / `Dark`, default `System`) and whether `BackupCheck` reads each archive back after it is
+  written (default no) live in `Desktop/Settings/` and are written to
   `<config>/Enigma.Backup/settings.json`, beside the `profiles/` folder — deliberately *not* in Core: a
   theme variant means nothing to a CLI, so a settings concept there would be UI leaking inward past the
   first invariant above. `IAppSettingsStore` is synchronous because the stored variant has to be applied
@@ -169,8 +171,10 @@ Invariants that are easy to violate and must be preserved:
   start that fails is written by `App` itself, because the host's logging may be what failed.
 - **Passwords are parameters, never state.** They cross the API as a parameter, are prompted per run,
   and are never persisted, logged, or cached.
-- **The pipeline is single-pass and streaming.** No temp files, constant memory regardless of archive
-  size; the SHA-256 sidecar is computed on the output bytes while writing. The one documented
+- **The pipeline is single-pass and streaming.** Nothing is staged elsewhere, constant memory regardless of
+  archive size; the SHA-256 sidecar is computed on the output bytes while writing. The archive is written as
+  `<name>.partial` and renamed only once it is flushed to the device, so its real name always means a finished
+  one. The one documented
   exception is zip's central directory, which is held until the archive closes — ~100 bytes per
   *entry*, linear in entry count and still independent of archive size. A restore writes each file once
   too, under a temporary name in its own destination folder, and moves it into place when it is complete
@@ -179,9 +183,8 @@ Invariants that are easy to violate and must be preserved:
   `CompressionAlgorithm` because the user's choice is "what kind of file do I get" — one control — but
   a zip is an archive, not a stream codec, so it does **not** go through `CompressionStreams`:
   `BackupService` writes through the internal `IArchiveEntryWriter` seam (`TarEntryWriter` /
-  `ZipEntryWriter`), and `RestoreService` branches to a zip reader that feeds the *same* traversal
-  check, conflict handler and progress. `VerificationService` needs no zip arm at all — it hashes
-  bytes against the sidecar. Two things are load-bearing: `HashingWriteStream.CanSeek` is `false`, which
+  `ZipEntryWriter`), and `ArchiveReader` has a method for each kind, which apply the *same* name check and
+  hand their entries to the *same* `IArchiveVisitor`. Two things are load-bearing: `HashingWriteStream.CanSeek` is `false`, which
   is what makes `ZipArchive` write trailing data descriptors instead of seeking back to patch a header
   the digest already covered; and `ZipEntryWriter` writes **local** wall-clock timestamps, because a DOS
   date carries no zone and every tool — including `ZipArchiveEntry.LastWriteTime` on the way back in —
@@ -190,6 +193,16 @@ Invariants that are easy to violate and must be preserved:
   unreachable rather than merely unwanted. `ArchiveFormatDetector` knows **two** zip signatures:
   `PK\x03\x04`, and `PK\x05\x06` for an entry-less archive, which a run whose every input was skipped
   really does produce.
+- **A check of an archive reads it exactly as a restore does.** `ArchiveReader` is the only code that walks an
+  archive's entries; `RestoreService` gives it a visitor that writes (`EntryRestorer`), `VerificationService`
+  one that reads and forgets (`ContentsCheck`). A second way of reading would make the check prove nothing. A
+  tar is read *through* the hashing stream, so its digest and its contents take one read of the disk; a zip is
+  read by seeking, so it takes two. `Verdict` alone words the outcome, and what each outcome does not prove.
+- **`Blocking` is the one place in Core that blocks on asynchronous code, and no run may reach it.** A `Stream`
+  has to offer a synchronous `Read`, `Write` and `Dispose`, and the cipher under the container streams has none,
+  so those overloads go through `Blocking`, on another thread, where they cannot deadlock. The pipeline itself
+  awaits all the way: `await using`, `CopyToAsync`, asynchronous reads. `BlockingBridgeTests` fails when a run
+  takes the other way. `Blocking` goes when `Enigma.Core` gets a synchronous cipher.
 - **Composition roots are the two `AddEnigmaBackup*` extensions** (`Core/Hosting/`,
   `Desktop/Hosting/ServiceCollectionExtensions.cs`). Register services there; nothing news up a
   service.
