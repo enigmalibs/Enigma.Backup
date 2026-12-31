@@ -130,7 +130,9 @@
       </StackPanel>
 
       <StackPanel Spacing="4" IsVisible="{Binding Summary.HasWarnings}">
-        <TextBlock Text="{Binding Summary.WarningsHeader}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Summary.WarningsHeader}"
+                   FontWeight="SemiBold"
+                   Foreground="{DynamicResource EnigmaWarningBrush}" />
         <ScrollViewer Classes="entries">
           <ItemsControl ItemsSource="{Binding Summary.Warnings}">
             <ItemsControl.ItemTemplate>

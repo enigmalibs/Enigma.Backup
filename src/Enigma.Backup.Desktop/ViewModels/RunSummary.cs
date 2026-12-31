@@ -78,14 +78,15 @@ public sealed class RunSummary
             .. result.Warnings.Select(static warning => warning.Message),
         ];
 
-        bool clean = result.Skipped.Count == 0;
+        string backedUp = $"Backed up {DisplayFormat.Count(result.FileCount, "file", "files")} to '{Path.GetFileName(result.OutputPath)}'";
+        string headline = result switch
+        {
+            { IsComplete: true } => $"{backedUp}.",
+            { Skipped.Count: > 0 } => $"{backedUp}, leaving out {DisplayFormat.Count(result.Skipped.Count, "entry", "entries")}.",
+            _ => $"{backedUp}, but it may not hold all you expect. The warnings say why.",
+        };
 
-        return new RunSummary(
-            clean ? RunSummaryKind.Success : RunSummaryKind.Warning,
-            clean
-                ? $"Backed up {DisplayFormat.Count(result.FileCount, "file", "files")} to '{Path.GetFileName(result.OutputPath)}'."
-                : $"Backed up {DisplayFormat.Count(result.FileCount, "file", "files")} to '{Path.GetFileName(result.OutputPath)}', " +
-                  $"leaving out {DisplayFormat.Count(result.Skipped.Count, "entry", "entries")}.")
+        return new RunSummary(result.IsComplete ? RunSummaryKind.Success : RunSummaryKind.Warning, headline)
         {
             Details =
             [

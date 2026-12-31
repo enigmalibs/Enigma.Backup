@@ -65,6 +65,28 @@ public sealed class RunSummaryTests
     }
 
     [Fact]
+    public void AWarningAboutTheContents_IsEnoughToMakeABackupNoPlainSuccess()
+    {
+        RunSummary summary = RunSummary.FromBackup(Results.Backup(
+            warnings: [new BackupWarning(BackupWarningKind.SourceShrankWhileReading, "/log", "'/log' shrank while it was being archived.")]));
+
+        Assert.True(summary.IsWarning);
+        Assert.False(summary.HasSkipped);
+        Assert.Contains("may not hold all you expect", summary.Headline, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AWarningAboutAnythingElse_LeavesItASuccess()
+    {
+        RunSummary summary = RunSummary.FromBackup(Results.Backup(
+            scanWarnings: [new ScanWarning(ScanWarningKind.NestedInputMerged, "/a/b", "'/a/b' lies inside '/a' and was merged into it.")],
+            warnings: [new BackupWarning(BackupWarningKind.ModeUnreadable, "/a/c", "The permissions could not be read.")]));
+
+        Assert.True(summary.IsSuccess);
+        Assert.Equal(2, summary.Warnings.Count);
+    }
+
+    [Fact]
     public void ARestoreThatSkippedFilesIsAWarning()
     {
         RunSummary summary = RunSummary.FromRestore(Results.Restore(
