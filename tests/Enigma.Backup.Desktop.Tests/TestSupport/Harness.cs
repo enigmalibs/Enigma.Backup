@@ -17,7 +17,7 @@ internal sealed class Harness
     /// <summary>Creates a harness whose store starts empty.</summary>
     public Harness()
     {
-        Runs = new RunCoordinator(RunDialog, Dispatcher, NullLogger<RunCoordinator>.Instance);
+        Runs = new RunCoordinator(RunDialog, Dispatcher, RunLog);
         Catalog = new ProfileCatalog(Profiles, Dialogs, NullLogger<ProfileCatalog>.Instance);
         BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, ProfileDialogs, Runs);
         VerifyRestorePage = new VerifyRestorePageViewModel(Restores, Verifications, FilePicker, Dialogs, Runs);
@@ -52,6 +52,9 @@ internal sealed class Harness
 
     /// <summary>The run dialog, recording every run it was shown.</summary>
     public FakeRunDialog RunDialog { get; } = new();
+
+    /// <summary>What the runs wrote to the log.</summary>
+    public RecordingLogger<RunCoordinator> RunLog { get; } = new();
 
     /// <summary>The dispatcher that runs everything inline.</summary>
     public ImmediateUiDispatcher Dispatcher { get; } = new();

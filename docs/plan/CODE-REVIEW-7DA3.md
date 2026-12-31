@@ -1,6 +1,6 @@
 # CODE-REVIEW-7DA3 — [Medium] Log what a run left out
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-7da3-log-left-out`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes
