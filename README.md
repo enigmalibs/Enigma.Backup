@@ -6,11 +6,11 @@ A cross-platform desktop backup tool for Windows and Linux. It packs any number 
 and folders into a single compressed — optionally password-encrypted — archive, restores them again,
 and verifies what it wrote.
 
-> **What's new in 1.7.0** — more dependable when something goes wrong. A restore never leaves half a file
-> under a real name or costs you the one it was replacing, the window stays responsive during any run, an
-> error says which side failed, and a log keeps what each run did. 1.6.0 brought the rail of pages and the
-> run dialog. The archive container, the file names and every existing profile are untouched, so all your
-> archives still open. See [RELEASENOTES.md](RELEASENOTES.md).
+> **What's new in 1.8.0** — made for many profiles. A profile is found by typing part of its name, a folder
+> or a pattern, and edited in a form that never drops a change without asking. The exclude patterns stay
+> hidden until you want them, and every package is at its latest version. The archive container, the file
+> names and every existing profile are untouched, so all your archives still open. See
+> [RELEASENOTES.md](RELEASENOTES.md).
 
 ## Capabilities
 
@@ -47,8 +47,8 @@ It is self-contained — **no .NET runtime needs to be installed.**
 
 | Platform | Zip | Run |
 |----------|-----|-----|
-| Windows x64 | `Enigma.Backup-1.7.0-win-x64.zip` | `Enigma.Backup.Desktop.exe` |
-| Linux x64 | `Enigma.Backup-1.7.0-linux-x64.zip` | `./Enigma.Backup.Desktop` |
+| Windows x64 | `Enigma.Backup-1.8.0-win-x64.zip` | `Enigma.Backup.Desktop.exe` |
+| Linux x64 | `Enigma.Backup-1.8.0-linux-x64.zip` | `./Enigma.Backup.Desktop` |
 
 The zip needs no installer and writes nothing outside your home directory. To uninstall, delete the
 executable and its `app.ico` and — if you want your profiles gone too — the config folder listed below.

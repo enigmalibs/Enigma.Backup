@@ -1,6 +1,6 @@
 # FEATURE-A669 — Release 1.8.0
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE
 **Branch:** `feature/feature-a669-release-1-8-0`
 **Run:** feature/2026-12-31-packages-profile-list

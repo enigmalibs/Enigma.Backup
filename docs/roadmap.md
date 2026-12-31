@@ -99,4 +99,4 @@
 | FEATURE-5494     | Profiles in a searchable list                | DONE   | docs/plan/FEATURE-5494.md     |
 | - PHASE01        | Choose a profile in a dialog                 | DONE   | (in FEATURE-5494.md)          |
 | - PHASE02        | Profiles page: list and form dialog          | DONE   | (in FEATURE-5494.md)          |
-| FEATURE-A669     | Release 1.8.0                                | TODO   | docs/plan/FEATURE-A669.md     |
+| FEATURE-A669     | Release 1.8.0                                | DONE   | docs/plan/FEATURE-A669.md     |

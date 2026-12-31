@@ -54,6 +54,10 @@ beside the executable (§1).
 each file under a temporary name and swaps it in when it is complete (5.7), checking an encrypted archive
 asks for the password before reading it (6.2), and the app keeps a log (8.16).
 
+**Since 1.8.0 no drop-down lists the profiles.** `Choose…` on Backup opens a searchable list (3.15), and the
+Profiles page is that same list, with a form to edit one in (§2). `Save as…` and `Rename…` are gone. The
+exclude patterns are behind a switch that starts at `Hidden`, or at `Shown` in a profile that has some (3.4).
+
 ## 1. The artifact itself
 
 | # | Check | L | W |
@@ -178,7 +182,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.10 | A **Storage** card names the config folder and carries an **Open folder** button | ☐ | ☐ |
 | 8.11 | `Open folder` shows that folder in the desktop's file manager, with `settings.json` and `profiles/` in it | ☐ | ☐ |
 | 8.12 | On a fresh config — nothing written yet — `Open folder` **creates** the folder and opens it rather than reporting an error | ☐ | ☐ |
-| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.7.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.7.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
+| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.8.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.8.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
 | 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
 | 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
@@ -234,6 +238,40 @@ machine that has the **.NET 10 runtime** (the MSI is the framework-dependent pub
 | 11.3 | *Apps & features* lists **Enigma Backup**, version `X.Y.Z`, publisher `Josué Clément`, with the app icon | — | ☐ |
 | 11.4 | Installing a later MSI over an earlier one replaces it: *Apps & features* lists one **Enigma Backup**, at the new version | — | ☐ |
 | 11.5 | Uninstalling removes the folder and both shortcuts, and leaves `%APPDATA%\Enigma.Backup` (profiles and preferences) as it was | — | ☐ |
+
+---
+
+## What was verified for 1.8.0
+
+**Against the Linux x64 zip** (`Enigma.Backup-1.8.0-linux-x64.zip`, built here with `./publish.sh` and
+extracted to a scratch folder), on a KDE desktop. The app was driven through the **accessibility tree**
+(AT-SPI), with a config folder of its own that held 30 profiles, and throwaway data. The Windows zip was built
+and inspected, not run.
+
+| # | Check | Result |
+|---|-------|--------|
+| 1.1 | Each zip extracts to exactly two files, the executable and `app.ico` | Pass — `app.ico` is identical to the asset in both |
+| 1.2 | The Linux binary has its executable bit | Pass |
+| 1.3 | It launches without a .NET runtime | Pass on Linux, **with the machine's only .NET folder hidden from the app**; a machine that never had one is still the maintainer's check |
+| 1.4 | The window's title is `Enigma Backup` | Pass by automation |
+| 1.6 | `kill -TERM` ends the process | Pass, in 31 ms |
+| 1.7 | The Windows exe's *Details* | Pass by its resources: `Enigma Backup`, 1.8.0. Task Manager was not seen |
+| 2.1, 2.8 | The Profiles page lists the profiles; `Edit…` opens the form, and `Cancel` closes an unchanged one | Pass by automation |
+| 3.15 | `Choose…`: a search finds one profile of 30, and `Choose` puts it on the page | Pass by automation |
+| 4.1, 4.5, 4.6 | A Zstandard backup and its checksum file; the exclude; the empty folder | Pass — `sha256sum -c` agrees, and `tar --zstd` lists the files, without `build/` and with `empty/` |
+| 8.13 | About shows `Enigma Backup`, `Version 1.8.0`, a `Build` line and the copyright | Pass by automation. Not seen by eye |
+| 8.16 | The log says when the backup started and how it finished | Pass |
+
+**On a Debug build of the same code**, drawn by Avalonia's headless platform, with real key presses and
+clicks and up to 200 profiles: the main steps of 2.2, 2.5, 2.6, 2.8, 2.9, 3.4 and 3.15 passed. Screenshots of
+the list, the chooser and the form were looked at, in both themes and at the window's minimum size.
+
+**What was *not* exercised.**
+- The **Windows x64 zip** beyond its contents, and with it every **W** column; §11 (the MSI, which only
+  Windows can build).
+- Everything that goes through a file picker or a password: 2.7, 5.x, 6.x and 4.3–4.4 by hand. The automated
+  suite covers them (764 tests, with an end-to-end one that drives the real pipeline).
+- **Known:** closing the window during a backup leaves the unfinished archive, as in 1.7.0.
 
 ---
 
