@@ -54,6 +54,10 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton<RunDialog>();
             services.TryAddSingleton<IRunDialog>(static provider => provider.GetRequiredService<RunDialog>());
 
+            // The large dialogs that show profiles, likewise: App hands them the window's host for them.
+            services.TryAddSingleton<ProfileDialogs>();
+            services.TryAddSingleton<IProfileDialogs>(static provider => provider.GetRequiredService<ProfileDialogs>());
+
             // The safety net for exceptions nothing else caught. One instance, because App hands it to
             // the process-wide hooks once and it remembers what it has already seen. TimeProvider is
             // also the core's; TryAdd keeps whichever came first.
@@ -65,9 +69,10 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton<RunCoordinator>();
             services.TryAddSingleton<ProfileCatalog>();
 
-            // An editor is one page's working copy, never shared: the Backup page holds two and the
-            // Profiles page one. So the container hands out the way to make one, not an editor — a page
-            // says "a new one" itself, instead of relying on how the editor happens to be registered.
+            // An editor is a working copy, never shared: the Backup page holds two, and every form the
+            // Profiles page opens has its own. So the container hands out the way to make one, not an
+            // editor — a page says "a new one" itself, instead of relying on how the editor happens to be
+            // registered.
             services.TryAddSingleton<Func<ProfileEditorViewModel>>(static provider =>
                 () => ActivatorUtilities.CreateInstance<ProfileEditorViewModel>(provider));
 

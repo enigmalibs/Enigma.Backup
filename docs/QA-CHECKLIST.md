@@ -25,7 +25,7 @@ qa/
 Legend: **L** = Linux x64 · **W** = Windows x64. Tick both.
 
 **Since 1.1.0 the app asks its questions inside the window.** Every dialog below — the password, a
-profile name, a confirmation, a decision — is raised over a dimmed main window rather than as a
+profile's form, a confirmation, a decision — is raised over a dimmed main window rather than as a
 separate window of its own, so there is no title-bar ✕ and **Escape or a click on the dimmed area**
 is what cancels one. **Since 1.6.0 a run is shown in a dialog of its own**: its progress and
 `Cancel` while it runs, then — in the same dialog — its outcome and `Close`. There is no banner and no
@@ -54,6 +54,10 @@ beside the executable (§1).
 each file under a temporary name and swaps it in when it is complete (5.7), checking an encrypted archive
 asks for the password before reading it (6.2), and the app keeps a log (8.16).
 
+**Since 1.8.0 no drop-down lists the profiles.** `Choose…` on Backup opens a searchable list (3.15), and the
+Profiles page is that same list, with a form to edit one in (§2). `Save as…` and `Rename…` are gone. The
+exclude patterns are behind a switch that starts at `Hidden`, or at `Shown` in a profile that has some (3.4).
+
 ## 1. The artifact itself
 
 | # | Check | L | W |
@@ -71,35 +75,36 @@ asks for the password before reading it (6.2), and the app keeps a log (8.16).
 
 | # | Check | L | W |
 |---|-------|---|---|
-| 2.1 | On the **Profiles** page, `New` clears the editor; the Profile card reads `Not saved as a profile yet.` once anything is edited | ☐ | ☐ |
-| 2.2 | `Save` prompts for a name **in the window**, over a dimmed background; the Profile card then reads `Saved.` | ☐ | ☐ |
-| 2.3 | The profile survives a restart — reopen the app and it is in the drop-down, fully populated | ☐ | ☐ |
+| 2.1 | The **Profiles** page lists every profile beside a summary of the selected one; the search works as in 3.15, and `Edit…`, `Duplicate…`, `Delete…` and `Export…` are greyed out while nothing is selected | ☐ | ☐ |
+| 2.2 | `New…` opens an empty form over most of the window, with the name focused. `Save` is greyed out until the name can be used; once saved, the form closes and the new profile is selected | ☐ | ☐ |
+| 2.3 | The profile survives a restart — reopen the app and it is in the list, and `Edit…` (or Enter, or a double-click) shows everything it was given | ☐ | ☐ |
 | 2.4 | The `.json` file is in `%APPDATA%\Enigma.Backup\profiles` / `~/.config/Enigma.Backup/profiles` | ☐ | ☐ |
-| 2.5 | `Save as…` refuses a name already taken (its OK button greys out); `Rename…` accepts the profile's own name | ☐ | ☐ |
+| 2.5 | The form refuses a name another profile has, or one that cannot be a file name, and says why; `Edit…` accepts the profile's own name. A profile renamed there leaves no file under its old name, and `Duplicate…` starts from "… copy" | ☐ | ☐ |
 | 2.6 | `Delete…` asks first, and does nothing when declined | ☐ | ☐ |
 | 2.7 | `Export…` writes a `.json` to an arbitrary folder; `Import…` reads one back in | ☐ | ☐ |
-| 2.8 | Switching profiles with unsaved edits discards them (the Profile card warned: *Unsaved changes.*); going to another page and back keeps them | ☐ | ☐ |
-| 2.9 | On a name prompt, **Enter** confirms and **Escape** cancels; a click on the dimmed area also cancels | ☐ | ☐ |
-| 2.10 | Each dialog carries a header icon matching what it is asking (a pencil to name, a warning to confirm a delete) | ☐ | ☐ |
+| 2.8 | `Cancel`, Escape or a click outside a form with unsaved changes asks *Discard the changes?* above it; answering `Cancel` returns to the form as it was typed. Without changes the form just closes | ☐ | ☐ |
+| 2.9 | A save that fails (make the `profiles` folder read-only) says why above the form, which stays as it was typed; `Save` works again once the folder does. **Enter** in the form does not save | ☐ | ☐ |
+| 2.10 | Each question carries a header icon matching what it is asking (an asterisk for a pattern, a warning to confirm a delete) | ☐ | ☐ |
 
 ## 3. Inputs, excludes and command enablement
 
 | # | Check | L | W |
 |---|-------|---|---|
-| 3.1 | `Add files…` and `Add folder…` both add to the list — on Backup and on Profiles alike | ☐ | ☐ |
-| 3.2 | Dropping files/folders on the Backup page (on **Files and folders**) or the Profiles page adds them to that page's list; on the other pages, and on Backup while **A profile** is chosen, a drop is refused | ☐ | ☐ |
+| 3.1 | `Add files…` and `Add folder…` both add to the list — on Backup and in a profile's form alike | ☐ | ☐ |
+| 3.2 | Dropping files/folders on the Backup page (on **Files and folders**) or while a profile's form is open adds them to its list; on the other pages, on Profiles without a form, and on Backup while **A profile** is chosen, a drop is refused | ☐ | ☐ |
 | 3.3 | `Remove` takes out the selected entry; `Remove all` empties the list | ☐ | ☐ |
-| 3.4 | Typing `**/build/**` in the exclude field and pressing **Enter** (or `Add`) lists it; `Remove` takes it away | ☐ | ☐ |
+| 3.4 | *Exclude patterns* is a card whose switch reads `Hidden`; switched to `Shown`, typing `**/build/**` in its field and pressing **Enter** (or `Add`) lists it, and `Remove` takes it away. Switched back to `Hidden` with a pattern listed, the card still counts it and the backup still leaves `build/` out | ☐ | ☐ |
 | 3.5 | **Back up** is disabled with no inputs, and with no output folder — and the line beside it says which is missing | ☐ | ☐ |
 | 3.6 | Every editor control is disabled while a run is in progress (and covered by the run dialog's dim) | ☐ | ☐ |
 | 3.7 | *Output* shows **Save backups in**, then **Compression** and **Encrypt with a password** as two cards; the compression text under the card changes with the choice | ☐ | ☐ |
 | 3.8 | At the window's **minimum size** nothing overlaps — the pages scroll, and **Back up** stays in view at the foot of Backup | ☐ | ☐ |
 | 3.9 | `Add pattern…` sits beside `Add files…` and `Add folder…`; at the minimum width the five buttons wrap to two rows and all stay pressable (the rule itself is §9) | ☐ | ☐ |
 | 3.10 | The rail shows **Backup**, **Verify & Restore** and **Profiles** as icons, with **Settings** at its foot, each naming its page on hover; the selected one is highlighted, and clicking the other switches the page and keeps what the first one held | ☐ | ☐ |
-| 3.11 | Each page opens with its icon, name and one sentence; Backup holds two sections, **Input** and **Output**, and no profile button at all; the profile drop-down and its seven buttons are on **Profiles** | ☐ | ☐ |
+| 3.11 | Each page opens with its icon, name and one sentence; Backup holds two sections, **Input** and **Output**, and changes no profile; the six buttons that do are on **Profiles**, above the list | ☐ | ☐ |
 | 3.12 | With at least one profile saved, Backup opens on **A profile** with the first one chosen: Input shows its summary (each folder, each pattern as `pattern in folder`, what it leaves out), Output shows its folder and options greyed out under *Set by the profile*; with none, it opens on **Files and folders** | ☐ | ☐ |
-| 3.13 | **Back up** on a profile writes `<Profile>_…` archives exactly as last saved — an unsaved edit on the Profiles page is not in it; saving that edit updates the summary at once | ☐ | ☐ |
+| 3.13 | **Back up** on a profile writes `<Profile>_…` archives exactly as last saved — an edit that was not saved is not in it; saving one updates the summary at once | ☐ | ☐ |
 | 3.14 | Maximised, every page's header, cards and — on Backup — the **Back up** row sit in one column of at most 900 px, **centred** right of the rail, the header's left edge over the cards'; at the minimum width the column fills the page and nothing scrolls sideways | ☐ | ☐ |
+| 3.15 | `Choose…` on Backup opens a dialog over most of the window, on the current profile, with the search box focused. Typing part of a name, a folder or a pattern shortens the list; ↑/↓ move the selection from the search box; Enter, a double-click and `Choose` choose; Escape, `Cancel` and a click outside change nothing. A search nothing matches says so and greys `Choose` out | ☐ | ☐ |
 
 ## 4. Backup
 
@@ -177,7 +182,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.10 | A **Storage** card names the config folder and carries an **Open folder** button | ☐ | ☐ |
 | 8.11 | `Open folder` shows that folder in the desktop's file manager, with `settings.json` and `profiles/` in it | ☐ | ☐ |
 | 8.12 | On a fresh config — nothing written yet — `Open folder` **creates** the folder and opens it rather than reporting an error | ☐ | ☐ |
-| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.7.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.7.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
+| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.8.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.8.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
 | 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
 | 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
@@ -233,6 +238,40 @@ machine that has the **.NET 10 runtime** (the MSI is the framework-dependent pub
 | 11.3 | *Apps & features* lists **Enigma Backup**, version `X.Y.Z`, publisher `Josué Clément`, with the app icon | — | ☐ |
 | 11.4 | Installing a later MSI over an earlier one replaces it: *Apps & features* lists one **Enigma Backup**, at the new version | — | ☐ |
 | 11.5 | Uninstalling removes the folder and both shortcuts, and leaves `%APPDATA%\Enigma.Backup` (profiles and preferences) as it was | — | ☐ |
+
+---
+
+## What was verified for 1.8.0
+
+**Against the Linux x64 zip** (`Enigma.Backup-1.8.0-linux-x64.zip`, built here with `./publish.sh` and
+extracted to a scratch folder), on a KDE desktop. The app was driven through the **accessibility tree**
+(AT-SPI), with a config folder of its own that held 30 profiles, and throwaway data. The Windows zip was built
+and inspected, not run.
+
+| # | Check | Result |
+|---|-------|--------|
+| 1.1 | Each zip extracts to exactly two files, the executable and `app.ico` | Pass — `app.ico` is identical to the asset in both |
+| 1.2 | The Linux binary has its executable bit | Pass |
+| 1.3 | It launches without a .NET runtime | Pass on Linux, **with the machine's only .NET folder hidden from the app**; a machine that never had one is still the maintainer's check |
+| 1.4 | The window's title is `Enigma Backup` | Pass by automation |
+| 1.6 | `kill -TERM` ends the process | Pass, in 31 ms |
+| 1.7 | The Windows exe's *Details* | Pass by its resources: `Enigma Backup`, 1.8.0. Task Manager was not seen |
+| 2.1, 2.8 | The Profiles page lists the profiles; `Edit…` opens the form, and `Cancel` closes an unchanged one | Pass by automation |
+| 3.15 | `Choose…`: a search finds one profile of 30, and `Choose` puts it on the page | Pass by automation |
+| 4.1, 4.5, 4.6 | A Zstandard backup and its checksum file; the exclude; the empty folder | Pass — `sha256sum -c` agrees, and `tar --zstd` lists the files, without `build/` and with `empty/` |
+| 8.13 | About shows `Enigma Backup`, `Version 1.8.0`, a `Build` line and the copyright | Pass by automation. Not seen by eye |
+| 8.16 | The log says when the backup started and how it finished | Pass |
+
+**On a Debug build of the same code**, drawn by Avalonia's headless platform, with real key presses and
+clicks and up to 200 profiles: the main steps of 2.2, 2.5, 2.6, 2.8, 2.9, 3.4 and 3.15 passed. Screenshots of
+the list, the chooser and the form were looked at, in both themes and at the window's minimum size.
+
+**What was *not* exercised.**
+- The **Windows x64 zip** beyond its contents, and with it every **W** column; §11 (the MSI, which only
+  Windows can build).
+- Everything that goes through a file picker or a password: 2.7, 5.x, 6.x and 4.3–4.4 by hand. The automated
+  suite covers them (764 tests, with an end-to-end one that drives the real pipeline).
+- **Known:** closing the window during a backup leaves the unfinished archive, as in 1.7.0.
 
 ---
 

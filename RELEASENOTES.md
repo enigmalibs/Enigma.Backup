@@ -1,3 +1,86 @@
+# Enigma.Backup v1.8.0 Release Notes
+
+This release makes Enigma.Backup **easier to use with many profiles**, and simpler to look at with few:
+
+- a profile is found by typing part of its name, a folder or a pattern, instead of scrolling a drop-down;
+- a profile is edited in a form of its own, which never throws away a change without asking;
+- the exclude patterns are out of the way until you want them.
+
+Every package the app is built on is at its latest version too. The archive formats have not changed: the
+`EBK1` container version byte has not moved, and profiles are written exactly as 1.7.0 wrote them. Two
+archives written by real releases, an encrypted one from 1.0.0 and a plain one from 1.7.0, are now verified
+and restored byte-for-byte on every build.
+
+## What is new
+
+- **Choose a profile in a large dialog.** On the **Backup** page, `Choose…` lists every profile beside a
+  summary of the selected one: what it backs up, where, and how. Type to search, move with the arrow keys and
+  press Enter, or double-click. With 200 profiles, the dialog opens in about a fifth of a second.
+- **The Profiles page shows the same list**, over the whole page, instead of a drop-down.
+- **A profile is edited in a form.** `New…`, `Edit…` and `Duplicate…` open it over most of the window. The
+  name is a field of the form, so renaming is part of editing. A name that cannot be used says why.
+- **Nothing you typed is lost by accident.** Leaving a form with unsaved changes asks first, and a save that
+  fails keeps the form as it was.
+- **Exclude patterns are hidden until you need them.** They are behind a switch, wherever a backup or a
+  profile is edited. A profile that has some opens with them shown, and the switch's card says how many are in
+  force even while they are hidden.
+
+## Behaviour that changes
+
+- **`Save as…` and `Rename…` are gone.** `Duplicate…` makes a copy under a new name, and `Edit…` changes the
+  name.
+- **Files dropped on the Profiles page are taken only while a form is open.** Without one, there is no
+  profile to add them to.
+
+## Known issue
+
+- **Closing the window during a backup leaves the unfinished archive in the output folder**, under its normal
+  name and without its `.sha256` file. Earlier versions do the same. Use **Cancel** first, which deletes it.
+
+## Files
+
+- **Nothing stored has changed.** Profiles are written exactly as 1.7.0 wrote them (`formatVersion` 1 unless
+  a pattern input or Zip asks for 2), and `settings.json` and the log are as they were. Whether the exclude
+  patterns are shown is not stored.
+- **The release zips are unchanged in shape**: the executable and `app.ico`.
+- **The MSI is unchanged in shape**: `packaging\windows\buildmsi.ps1` takes the version from
+  `Directory.Build.props`, so it builds `Enigma.Backup.1.8.0.msi` with no change of its own. An installed
+  1.7.0 is replaced rather than joined, because the upgrade code has not moved.
+
+## Dependencies
+
+- **Enigma.Avalonia.Desktop 1.3.0 → 1.4.0**, and with it the **Avalonia set 12.1.4 → 12.2.2** (`Avalonia`,
+  `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`), which 1.7.0 had held back.
+- **Enigma.Icons 1.0.0 → 1.1.1** (`Enigma.Icons`, `Enigma.Icons.Phosphor`, `Enigma.Icons.Avalonia`).
+- **Enigma.Core 2.0.0 → 3.0.1**, a major version. It derives the keys and encrypts the archives, and the
+  1.0.0 archive in the test suite still opens with it.
+- **ZstdSharp.Port 0.8.8 → 0.9.1**, held back by 1.7.0 until old and new archives were tested against each
+  other. They are now, and each version reads what the other writes.
+- **Microsoft.Extensions 10.0.16 → 11.0.1** (`Hosting`, `DependencyInjection`,
+  `DependencyInjection.Abstractions`, `FileSystemGlobbing`), a major version, also held back by 1.7.0. The
+  app itself still targets .NET 10.
+- `dotnet list package --outdated` has nothing left to offer, and
+  `dotnet list package --vulnerable --include-transitive` reports no known vulnerability in any of the four
+  projects.
+
+## Compatibility
+
+- **The `EBK1` container version byte is unchanged.** Encrypted archives written by 1.0.0 through 1.7.0 open,
+  verify and restore here.
+- **Profiles are unchanged in both directions**: everything 1.7.0 wrote opens here, and everything this build
+  writes opens in 1.7.0.
+- **Archive naming, the `.sha256` sidecar format and the `.zip` format are unchanged.**
+- **Windows x64** and **Linux x64**, still shipped as self-contained single-file zips that need no installed
+  .NET runtime, plus the MSI for a Windows machine that has the .NET 10 runtime.
+
+## Version
+
+- Minor release: **1.8.0**. It changes how profiles are chosen and edited, and nothing already released
+  breaks: the `EBK1` byte, archive naming, the sidecar format, both profile versions, the config folder and
+  the MSI's upgrade code are untouched.
+
+---
+
 # Enigma.Backup v1.7.0 Release Notes
 
 This release makes Enigma.Backup **more dependable when something goes wrong**. A code review of the whole

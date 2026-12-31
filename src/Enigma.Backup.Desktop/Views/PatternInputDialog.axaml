@@ -7,7 +7,7 @@
              x:DataType="vm:PatternInputDialogViewModel">
 
   <!-- Enter adds the pattern, as the dialog's own Primary button does. Inert while the pair is
-       incomplete: the command's CanExecute and IsPrimaryButtonEnabled say the same thing. -->
+       incomplete, as that button is: both follow the command's CanExecute. -->
   <UserControl.KeyBindings>
     <KeyBinding Gesture="Enter" Command="{Binding AcceptCommand}" />
   </UserControl.KeyBindings>

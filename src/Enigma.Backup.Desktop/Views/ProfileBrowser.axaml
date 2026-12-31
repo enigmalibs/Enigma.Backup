@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ei="https://github.com/josueclement/Enigma.Icons"
+             xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
+             xmlns:views="using:Enigma.Backup.Desktop.Views"
+             xmlns:editors="using:Enigma.Avalonia.Desktop.Controls.Editors"
+             x:Class="Enigma.Backup.Desktop.Views.ProfileBrowser"
+             x:DataType="vm:ProfileListViewModel">
+
+  <UserControl.Styles>
+    <!-- Secondary text is too faint on the selected row's fill, above all in the dark theme. -->
+    <Style Selector="ListBoxItem:selected TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- The saved profiles, searched at the top, with what the selected one does beside them. It fills the
+       height it is given: the list and the summary scroll, each on its own, and the search stays put. -->
+  <Grid ColumnDefinitions="2*,3*" ColumnSpacing="16" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+
+    <editors:TextEditor x:Name="SearchBox"
+                        Grid.Row="0"
+                        Grid.ColumnSpan="2"
+                        Text="{Binding SearchText}"
+                        PlaceholderText="Search by name, folder or pattern"
+                        AutomationProperties.Name="Search the profiles">
+      <editors:TextEditor.LeadingContent>
+        <ei:Icon Kind="MagnifyingGlass" Classes="glyph" />
+      </editors:TextEditor.LeadingContent>
+    </editors:TextEditor>
+
+    <Panel Grid.Row="1" Grid.Column="0">
+      <ListBox x:Name="List"
+               Classes="framed"
+               ItemsSource="{Binding Items}"
+               SelectedItem="{Binding Selected}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               AutomationProperties.Name="Profiles">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ProfileSummary">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Row}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Text="{Binding EmptyMessage}"
+                 Classes="muted"
+                 Margin="16"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 TextAlignment="Center"
+                 TextWrapping="Wrap"
+                 IsVisible="{Binding EmptyMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </Panel>
+
+    <Border Grid.Row="1" Grid.Column="1" Classes="framed">
+      <ScrollViewer Padding="16" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:ProfileDetails DataContext="{Binding Selected}" />
+      </ScrollViewer>
+    </Border>
+
+    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding CountText}" Classes="muted" FontSize="12" />
+
+  </Grid>
+
+</UserControl>

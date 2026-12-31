@@ -84,9 +84,10 @@ public sealed class MainWindowViewModel : ObservableObject
 
     /// <summary>
     /// Whether paths dropped on the window have somewhere to go: the page shown has to be one with a list
-    /// of inputs — the Profiles page, or the Backup page on a one-off — and nothing may be running.
+    /// of inputs — the Backup page on a one-off, or the Profiles page while a profile is being edited — and
+    /// nothing may be running.
     /// </summary>
-    public bool CanAcceptDrop => IsBackupPage ? BackupPage.AcceptsDrops : IsProfilesPage && BackupPage.IsIdle;
+    public bool CanAcceptDrop => IsBackupPage ? BackupPage.AcceptsDrops : IsProfilesPage && ProfilesPage.AcceptsDrops && BackupPage.IsIdle;
 
     /// <summary>
     /// Hands paths dropped onto the window to the page shown — the drag-and-drop half of "add file /

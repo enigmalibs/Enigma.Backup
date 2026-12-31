@@ -77,19 +77,20 @@ Invariants that are easy to violate and must be preserved:
   console from Core; the Desktop implements those interfaces with dialogs, tests implement them
   programmatically.
 - **The Desktop's view models never name Avalonia either.** File pickers, dialogs, the run dialog, the
-  theme variant, opening a folder on the desktop, and UI-thread marshaling enter through
-  `IFilePicker` / `IDialogService` / `IRunDialog` / `IThemeSwitcher` / `IShellLauncher` / `IUiDispatcher`
+  profile dialogs, the theme variant, opening a folder on the desktop, and UI-thread marshaling enter through
+  `IFilePicker` / `IDialogService` / `IRunDialog` / `IProfileDialogs` / `IThemeSwitcher` / `IShellLauncher` /
+  `IUiDispatcher`
   (`Desktop/Services/`, with the Avalonia
   implementations beside them); only the Views, `App` and those implementations touch Avalonia types.
   That includes the rail: its `NavigationItem`s are controls, so `MainWindow`'s code-behind builds them
   and syncs the selection with `MainWindowViewModel.CurrentPage` (an `AppPage`); the pages are shown and
   hidden, never rebuilt, so each keeps its state.
-  `IShellLauncher` and `IRunDialog` are the two whose implementations are *also* registered under their
-  concrete types, because `App` has to hand `ShellLauncher` the window's `TopLevel` and `RunDialog` its
-  `ContentDialog` host, and the interfaces deliberately name no Avalonia type — each pair resolves to one
-  instance, and tests pin that they do.
+  `IShellLauncher`, `IRunDialog` and `IProfileDialogs` are the three whose implementations are *also*
+  registered under their concrete types, because `App` has to hand `ShellLauncher` the window's `TopLevel`
+  and `RunDialog` and `ProfileDialogs` their `ContentDialog` hosts, and the interfaces deliberately name no
+  Avalonia type — each pair resolves to one instance, and tests pin that they do.
   This is what keeps `Enigma.Backup.Desktop.Tests` headless — including the end-to-end test that drives
-  the real pipeline through the real container, which therefore has to register fakes for the two seams
+  the real pipeline through the real container, which therefore has to register fakes for the seams
   whose real implementations reach for a host control.
 - **The control library's own services are consumed only inside `Desktop/Services/`, behind those
   interfaces — no view model ever injects one.** `IContentDialogService` hands the caller an Avalonia
@@ -100,10 +101,13 @@ Invariants that are easy to violate and must be preserved:
   the first call throws. The overlay, info-bar and navigation services are registered with the set and
   never called: their hosts are not in the window. Since dialogs and pickers no longer need an owner
   `Window`, nothing supplies one: don't reintroduce a service that holds the main window.
-- **`MainWindow.axaml`'s root `Panel` ends with `HostRunDialog` → `HostDialog`, in that order.** Both
-  are `ContentDialog`s, and a `Panel` z-stacks its children: a mid-run decision (unreadable file,
-  restore conflict, password) is raised *while* the run dialog is open — behind it, the question cannot
-  be clicked and the app looks hung.
+- **`MainWindow.axaml`'s root `Panel` ends with `HostProfileDialog` → `HostRunDialog` → `HostDialog`, in
+  that order.** All are `ContentDialog`s, and a `Panel` z-stacks its children: a mid-run decision
+  (unreadable file, restore conflict, password) is raised *while* the run dialog is open — behind it, the
+  question cannot be clicked and the app looks hung. `HostProfileDialog` is for the dialogs that show
+  profiles — the chooser and the form a profile is edited in, whose questions are raised above it too:
+  `LargeDialogSize` sizes it as the window is resized, and its `fill` class stops the library from
+  scrolling the content, so that a list in it scrolls by itself under a fixed search box.
 - **A run lives in a dialog of its own, and it must always end closable.** `IRunDialog` (implemented
   by `Services/RunDialog` on `HostRunDialog`, its content `Views/RunView`) shows one `RunViewModel` per
   run: progress and Cancel while it runs, then — in the same dialog — the outcome and Close. The
@@ -117,12 +121,22 @@ Invariants that are easy to violate and must be preserved:
   queue every report and the window freezes until they are all shown, Cancel included. The run
   dialog is deliberately *not* on `DialogService`'s gate (its own questions must draw above it), and there
   is no outcome banner and no "Last run" panel — the dialog is the outcome.
+- **A profile's form closes only when it is finished.** `ProfileFormViewModel.MayClose` says when: saved,
+  discarded, or never changed. Any other close is undone in the same call, as `RunDialog` does, and Cancel,
+  Escape and a click outside then ask *Discard the changes?*. A refused save must leave the form as typed.
+  `ProfileCatalog.UpdateAsync` writes the contents first and the new name second, so that a failure in
+  between leaves one whole profile under the name the form still has.
 - **An in-window dialog has to be given the keyboard focus.** `ContentDialog` handles Escape itself and
   each dialog's content binds Enter, but both need the focus to be inside the dialog; a window used to
   grant that for free. Every dialog content takes it on attach (posted at `DispatcherPriority.Loaded`,
   because the content is attached while the host is still collapsed). Without it the keys reach the
-  window *behind* the scrim. Note also that the dialog's own buttons ignore a command's `CanExecute`,
-  so a question that validates input drives `IsPrimaryButtonEnabled` from its view model.
+  window *behind* the scrim. The library would focus a dialog's main button by itself where the content did
+  not; `HostRunDialog` turns that off (`FocusMainButton="False"`), because its button is Cancel and an Enter
+  or a Space would stop a backup — so `RunDialog` gives the focus back to the content when it reopens.
+  `HostProfileDialog` turns it off as well: reopening a form would pull the focus from under the question
+  raised above it. The
+  dialog's own buttons follow their command's `CanExecute`: a question that validates input only needs its
+  accept command to refuse.
 - **The dialogs take turns.** `DialogService` holds a one-slot gate (`DialogTurns`) from the moment a dialog is raised
   until it has closed, because the question host replaces whatever it holds: a dialog asked for while another
   is open waits. So never show a dialog from inside another dialog's handler — it would wait on itself
@@ -214,14 +228,14 @@ Invariants that are easy to violate and must be preserved:
   may be no logs today, and a pattern that quietly backs up nothing is the failure a backup tool must
   not have.
 - **`tests/Enigma.Backup.Core.Tests/Fixtures/` is evidence, not test input — never regenerate it.**
-  It holds a real encrypted archive written by the 1.0.0 build, and `GoldenArchiveCompatibilityTests`
-  verifies and restores it on every run. That is the only check that can catch a behavioural change
-  in Argon2id or AES-256-GCM arriving through an `Enigma.Core` / BouncyCastle bump: every other
-  encryption test seals and opens with the *same* build, so it agrees with itself whatever the
-  primitives do. Regenerating the fixture to make a red test pass turns it into a same-version round
+  It holds two archives real builds wrote, an encrypted one from 1.0.0 and a plain `.tar.zst` from 1.7.0,
+  and `GoldenArchiveCompatibilityTests` verifies and restores both on every run. That is the only check that
+  can catch a behavioural change in Argon2id or AES-256-GCM arriving through an `Enigma.Core` / BouncyCastle
+  bump, or in Zstandard through a `ZstdSharp.Port` one: every other test writes and reads with the *same*
+  build, so it agrees with itself whatever lies underneath does. Regenerating a fixture to make a red test pass turns it into a same-version round
   trip, silently deletes the evidence, and leaves "your old backups still open" untested — which is
   why `Fixtures/README.md` says so too. A failure there means archives people already hold can no
-  longer be read; investigate what changed under the cipher.
+  longer be read; investigate what changed underneath.
 
 ## Conventions (deliberate, enforced)
 
@@ -236,10 +250,9 @@ Invariants that are easy to violate and must be preserved:
 - **UI strings are hardcoded English** — an explicit decision for this app; no `.resx`.
 - **Central Package Management**: versions live only in `Directory.Packages.props`; `.csproj` files
   reference packages without a `Version`. The Avalonia set is version-coupled — bump it as a unit, and
-  `Enigma.Avalonia.Desktop` belongs to it (it pins Avalonia 12.1.4 itself, so it moves with the set or
-  not at all). `Enigma.Core` arrives both from Core's own 2.0.0 pin and transitively from
-  `Enigma.Avalonia.Desktop` as a 1.0.0 floor; the higher version wins, and
-  `GoldenArchiveCompatibilityTests` is what guards that resolution.
+  `Enigma.Avalonia.Desktop` belongs to it: check in its release notes which Avalonia it was tested on
+  before moving either. `Enigma.Core` comes from Core's own pin alone, and
+  `GoldenArchiveCompatibilityTests` is what guards a move of it.
 - **New extension methods use C# 14 `extension(...)` blocks**, not the legacy `this`-parameter form
   (the sibling repos Draw/HardCopy still use the old form — don't copy it across).
 - Tests are `tests/<Project>.Tests` (xUnit v3, `xunit.v3` package, MTP via `global.json`). Desktop

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -24,10 +23,6 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// </para>
 /// <para>
 /// A change the store refuses is said in a dialog, and reported to the caller as not made.
-/// </para>
-/// <para>
-/// <see cref="Names"/> is brought up to date in place rather than rebuilt: a drop-down whose selected
-/// name is still there keeps it, and only a drop-down whose name has gone loses its selection.
 /// </para>
 /// </remarks>
 public sealed class ProfileCatalog
@@ -57,7 +52,10 @@ public sealed class ProfileCatalog
     public event EventHandler? Reloaded;
 
     /// <summary>Every readable profile in the store, by name, in name order.</summary>
-    public ObservableCollection<string> Names { get; } = [];
+    public IReadOnlyList<string> Names { get; private set; } = [];
+
+    /// <summary>Every readable profile in the store, as it was last read, in name order.</summary>
+    public IEnumerable<BackupProfile> Profiles => Names.Select(name => _profiles[name]);
 
     /// <summary>Whether a profile of that name was read.</summary>
     /// <param name="name">The profile's name; compared without regard to case, as the store does.</param>
@@ -117,7 +115,7 @@ public sealed class ProfileCatalog
             _profiles[name] = profile;
         }
 
-        Synchronize([.. loaded.Keys.OrderBy(static name => name, StringComparer.OrdinalIgnoreCase)]);
+        Names = [.. loaded.Keys.OrderBy(static name => name, StringComparer.OrdinalIgnoreCase)];
 
         if (unreadable.Count > 0)
         {
@@ -151,22 +149,45 @@ public sealed class ProfileCatalog
         return true;
     }
 
-    /// <summary>Gives a profile another name, and reads the store again.</summary>
-    /// <param name="name">The profile's current name.</param>
-    /// <param name="newName">The name to give it.</param>
+    /// <summary>Writes a profile that is there already, under a new name if it was given one, and reads the store again.</summary>
+    /// <param name="name">The name the profile has in the store.</param>
+    /// <param name="profile">What it now holds, under the name it is to have.</param>
     /// <param name="cancellationToken">Stops the change.</param>
-    /// <returns>Whether it was renamed.</returns>
-    public async Task<bool> RenameAsync(string name, string newName, CancellationToken cancellationToken = default)
+    /// <returns>
+    /// Whether all of it was saved. When only the new name was refused, what the profile holds has been saved
+    /// under the name it had.
+    /// </returns>
+    /// <remarks>
+    /// What it holds first, then its name: whichever step fails, there is one profile, whole, under a name the
+    /// caller knows. The other way round, a failed second step would leave it renamed but not changed.
+    /// </remarks>
+    public async Task<bool> UpdateAsync(string name, BackupProfile profile, CancellationToken cancellationToken = default)
     {
-        if (!await TryStoreAsync(() => _store.RenameAsync(name, newName, cancellationToken), "renamed", name, cancellationToken))
+        ArgumentNullException.ThrowIfNull(profile);
+
+        string newName = profile.Name;
+        profile.Name = name;
+
+        if (!await TryStoreAsync(() => _store.SaveAsync(profile, cancellationToken), "saved", name, cancellationToken))
         {
             return false;
         }
 
-        _logger.LogInformation("Renamed the profile {OldProfile} to {NewProfile}.", name, newName);
+        _logger.LogInformation("Saved the profile {Profile}.", name);
+
+        bool done = true;
+        if (!string.Equals(newName, name, StringComparison.Ordinal))
+        {
+            done = await TryStoreAsync(() => _store.RenameAsync(name, newName, cancellationToken), "renamed", name, cancellationToken);
+            if (done)
+            {
+                _logger.LogInformation("Renamed the profile {OldProfile} to {NewProfile}.", name, newName);
+            }
+        }
+
         await ReloadAsync(cancellationToken);
 
-        return true;
+        return done;
     }
 
     /// <summary>Deletes a profile, and reads the store again.</summary>
@@ -255,39 +276,6 @@ public sealed class ProfileCatalog
             await _dialogs.ShowMessageAsync($"The profile could not be {done}", exception.UserMessage, MessageSeverity.Error);
 
             return false;
-        }
-    }
-
-    /// <summary>Brings <see cref="Names"/> to exactly <paramref name="ordered"/>, moving as little as it can.</summary>
-    private void Synchronize(IReadOnlyList<string> ordered)
-    {
-        // Exact comparison: a profile renamed only in case is a name that went and a name that came.
-        HashSet<string> wanted = new(ordered, StringComparer.Ordinal);
-
-        for (int index = Names.Count - 1; index >= 0; index--)
-        {
-            if (!wanted.Contains(Names[index]))
-            {
-                Names.RemoveAt(index);
-            }
-        }
-
-        for (int index = 0; index < ordered.Count; index++)
-        {
-            if (index < Names.Count && string.Equals(Names[index], ordered[index], StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            int existing = Names.IndexOf(ordered[index]);
-            if (existing >= 0)
-            {
-                Names.Move(existing, index);
-            }
-            else
-            {
-                Names.Insert(index, ordered[index]);
-            }
         }
     }
 }
