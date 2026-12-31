@@ -1,6 +1,6 @@
 # CODE-REVIEW-2B41 — [Low] Record the blocking bridge
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-2b41-blocking-bridge`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

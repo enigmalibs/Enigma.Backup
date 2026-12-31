@@ -198,6 +198,11 @@ Invariants that are easy to violate and must be preserved:
   one that reads and forgets (`ContentsCheck`). A second way of reading would make the check prove nothing. A
   tar is read *through* the hashing stream, so its digest and its contents take one read of the disk; a zip is
   read by seeking, so it takes two. `Verdict` alone words the outcome, and what each outcome does not prove.
+- **`Blocking` is the one place in Core that blocks on asynchronous code, and no run may reach it.** A `Stream`
+  has to offer a synchronous `Read`, `Write` and `Dispose`, and the cipher under the container streams has none,
+  so those overloads go through `Blocking`, on another thread, where they cannot deadlock. The pipeline itself
+  awaits all the way: `await using`, `CopyToAsync`, asynchronous reads. `BlockingBridgeTests` fails when a run
+  takes the other way. `Blocking` goes when `Enigma.Core` gets a synchronous cipher.
 - **Composition roots are the two `AddEnigmaBackup*` extensions** (`Core/Hosting/`,
   `Desktop/Hosting/ServiceCollectionExtensions.cs`). Register services there; nothing news up a
   service.

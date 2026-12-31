@@ -18,8 +18,12 @@ namespace Enigma.Backup.Core.Encryption;
 /// synchronous entry points are wrappers over the asynchronous ones, so both are the same code and
 /// every test covers both. Going through <see cref="Task.Run(Func{Task})"/> detaches the work from
 /// whatever synchronization context the caller is on, which is what makes blocking on it safe rather
-/// than a deadlock waiting for a UI thread. Nothing waits on I/O while the thread is held: the
-/// expensive part is computation over buffers already in memory.
+/// than a deadlock waiting for a UI thread. The caller's thread is held for as long as the work takes, the
+/// reading and writing underneath included.
+/// </para>
+/// <para>
+/// No backup, verification or restore comes through here, and a test sees to that. It can go once the cipher has
+/// synchronous overloads.
 /// </para>
 /// </remarks>
 internal static class Blocking
