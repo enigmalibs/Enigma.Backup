@@ -70,7 +70,7 @@ Already at their latest: AvaloniaUI.DiagnosticsSupport 2.2.3, CommunityToolkit.M
 
 ## PHASE02 — Enigma.Core 3, MS Extensions 11
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 

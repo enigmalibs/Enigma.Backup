@@ -93,7 +93,7 @@
 | FEATURE-5C20     | Release 1.7.0                                | DONE        | docs/plan/FEATURE-5C20.md     |
 | FEATURE-D02A     | Every NuGet package at its latest            | IN PROGRESS | docs/plan/FEATURE-D02A.md     |
 | - PHASE01        | Avalonia 12.2.2 & Enigma libraries           | DONE        | (in FEATURE-D02A.md)          |
-| - PHASE02        | Enigma.Core 3, MS Extensions 11              | TODO        | (in FEATURE-D02A.md)          |
+| - PHASE02        | Enigma.Core 3, MS Extensions 11              | DONE        | (in FEATURE-D02A.md)          |
 | - PHASE03        | ZstdSharp.Port 0.9.1                         | TODO        | (in FEATURE-D02A.md)          |
 | FEATURE-1AB0     | Exclude patterns behind a toggle             | TODO        | docs/plan/FEATURE-1AB0.md     |
 | FEATURE-5494     | Profiles in a searchable list                | TODO        | docs/plan/FEATURE-5494.md     |
