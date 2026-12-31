@@ -53,12 +53,14 @@ internal sealed class Ebk1EncryptStream : Stream
     /// <param name="destination">The stream the container is written to.</param>
     /// <param name="password">The password to derive the key from; used for this container only.</param>
     /// <param name="options">The parameters the container is written with.</param>
+    /// <param name="keyDerivation">Turns the password into the container's key.</param>
     /// <param name="leaveOpen">Whether <paramref name="destination"/> survives this stream's disposal.</param>
     /// <param name="cancellationToken">Cancels the key derivation and the header write.</param>
     public static async Task<Ebk1EncryptStream> CreateAsync(
         Stream destination,
         string password,
         Ebk1Options options,
+        IKeyDerivation keyDerivation,
         bool leaveOpen = true,
         CancellationToken cancellationToken = default)
     {
@@ -67,7 +69,7 @@ internal sealed class Ebk1EncryptStream : Stream
         ArgumentNullException.ThrowIfNull(options);
 
         Ebk1Header header = Ebk1Header.Create(options);
-        Ebk1Cipher cipher = await Ebk1Cipher.CreateAsync(header, password, cancellationToken).ConfigureAwait(false);
+        Ebk1Cipher cipher = await Ebk1Cipher.CreateAsync(header, password, keyDerivation, cancellationToken).ConfigureAwait(false);
 
         try
         {

@@ -11,4 +11,7 @@ public enum BackupErrorKind
 
     /// <summary>A file or directory exists but could not be read.</summary>
     ReadFailed,
+
+    /// <summary>A restore could not write a file or folder where it belongs.</summary>
+    WriteFailed,
 }

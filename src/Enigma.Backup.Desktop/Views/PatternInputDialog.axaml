@@ -45,8 +45,7 @@
     </editors:TextEditor>
 
     <TextBlock Text="{Binding Help}"
-               Classes="muted"
-               FontSize="12"
+               Classes="muted caption"
                TextWrapping="Wrap" />
 
     <TextBlock Text="{Binding ValidationMessage}" Classes="validation" />

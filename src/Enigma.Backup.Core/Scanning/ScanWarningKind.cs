@@ -12,6 +12,15 @@ public enum ScanWarningKind
     /// <summary>A directory symbolic link (or junction) was not followed.</summary>
     SymbolicLinkSkipped,
 
+    /// <summary>A named pipe, a socket or a device was left out: it holds nothing that can be archived.</summary>
+    SpecialFileSkipped,
+
+    /// <summary>
+    /// Links to files were followed, so the archive holds copies of the files and not the links. Reported once
+    /// for all of them.
+    /// </summary>
+    FileLinkFollowed,
+
     /// <summary>The output directory, or something inside it, was left out so a backup cannot contain itself.</summary>
     OutputDirectoryExcluded,
 
@@ -27,4 +36,10 @@ public enum ScanWarningKind
     /// that does not mean what its author thought.
     /// </summary>
     PatternMatchedNothing,
+
+    /// <summary>
+    /// Files or folders inside the inputs have names Windows cannot hold. They are archived as they are and
+    /// restored on the system they came from; Windows would leave them out. Reported once for all of them.
+    /// </summary>
+    NameNotPortable,
 }

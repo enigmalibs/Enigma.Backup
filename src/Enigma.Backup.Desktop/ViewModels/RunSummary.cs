@@ -78,14 +78,15 @@ public sealed class RunSummary
             .. result.Warnings.Select(static warning => warning.Message),
         ];
 
-        bool clean = result.Skipped.Count == 0;
+        string backedUp = $"Backed up {DisplayFormat.Count(result.FileCount, "file", "files")} to '{Path.GetFileName(result.OutputPath)}'";
+        string headline = result switch
+        {
+            { IsComplete: true } => $"{backedUp}.",
+            { Skipped.Count: > 0 } => $"{backedUp}, leaving out {DisplayFormat.Count(result.Skipped.Count, "entry", "entries")}.",
+            _ => $"{backedUp}, but it may not hold all you expect. The warnings say why.",
+        };
 
-        return new RunSummary(
-            clean ? RunSummaryKind.Success : RunSummaryKind.Warning,
-            clean
-                ? $"Backed up {DisplayFormat.Count(result.FileCount, "file", "files")} to '{Path.GetFileName(result.OutputPath)}'."
-                : $"Backed up {DisplayFormat.Count(result.FileCount, "file", "files")} to '{Path.GetFileName(result.OutputPath)}', " +
-                  $"leaving out {DisplayFormat.Count(result.Skipped.Count, "entry", "entries")}.")
+        return new RunSummary(result.IsComplete ? RunSummaryKind.Success : RunSummaryKind.Warning, headline)
         {
             Details =
             [
@@ -102,9 +103,41 @@ public sealed class RunSummary
         };
     }
 
+    /// <summary>The same backup, once its archive has been read back.</summary>
+    /// <param name="check">What that found.</param>
+    public RunSummary WithCheck(VerificationResult check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+
+        return check.Succeeded
+            ? new RunSummary(Kind, $"{Headline} It was read back and is intact.")
+            {
+                Details = [.. Details, new SummaryDetail("Check took", DisplayFormat.Duration(check.Duration))],
+                Skipped = Skipped,
+                Warnings = Warnings,
+            }
+            : new RunSummary(RunSummaryKind.Failure, $"The archive was written, but it did not pass its check. {check.Message}")
+            {
+                Details = Details,
+                Skipped = [.. Skipped, .. check.LeftOut.Select(static entry => entry.Reason)],
+                Warnings = Warnings,
+            };
+    }
+
+    /// <summary>The same backup, whose archive should have been read back and was not.</summary>
+    /// <param name="reason">Why not, as the rest of a sentence.</param>
+    public RunSummary WithoutCheck(string reason) =>
+        new(RunSummaryKind.Warning, $"{Headline} It was not checked: {reason}")
+        {
+            Details = Details,
+            Skipped = Skipped,
+            Warnings = Warnings,
+        };
+
     /// <summary>Builds the summary of a restore.</summary>
     /// <param name="result">What the restore produced.</param>
-    public static RunSummary FromRestore(RestoreResult result)
+    /// <param name="archiveHasChanged">Whether the archive did not match its checksum, and was restored all the same.</param>
+    public static RunSummary FromRestore(RestoreResult result, bool archiveHasChanged = false)
     {
         ArgumentNullException.ThrowIfNull(result);
 
@@ -118,7 +151,13 @@ public sealed class RunSummary
                 : $"Restored {DisplayFormat.Count(result.FileCount, "file", "files")} into '{result.DestinationDirectory}', " +
                   $"leaving {DisplayFormat.Count(result.Skipped.Count, "entry", "entries")} untouched.";
 
-        return new RunSummary(clean ? RunSummaryKind.Success : RunSummaryKind.Warning, headline)
+        List<string> warnings = [.. result.Warnings.Select(static warning => warning.Message)];
+        if (archiveHasChanged)
+        {
+            warnings.Insert(0, "The archive did not match its checksum, so some of these files may not be what was backed up.");
+        }
+
+        return new RunSummary(clean && !archiveHasChanged ? RunSummaryKind.Success : RunSummaryKind.Warning, headline)
         {
             Details =
             [
@@ -129,7 +168,7 @@ public sealed class RunSummary
                 new SummaryDetail("Took", DisplayFormat.Duration(result.Duration)),
             ],
             Skipped = [.. result.Skipped.Select(static entry => entry.Reason)],
-            Warnings = [.. result.Warnings.Select(static warning => warning.Message)],
+            Warnings = warnings,
         };
     }
 
@@ -142,7 +181,9 @@ public sealed class RunSummary
         RunSummaryKind kind = result.Outcome switch
         {
             VerificationOutcome.Succeeded => RunSummaryKind.Success,
-            VerificationOutcome.HashMismatch or VerificationOutcome.AuthenticationFailed => RunSummaryKind.Failure,
+            VerificationOutcome.HashMismatch
+                or VerificationOutcome.AuthenticationFailed
+                or VerificationOutcome.ContentsUnreadable => RunSummaryKind.Failure,
             _ => RunSummaryKind.Warning,
         };
 
@@ -152,6 +193,11 @@ public sealed class RunSummary
             new SummaryDetail("Read", DisplayFormat.Bytes(result.BytesRead)),
             new SummaryDetail("Took", DisplayFormat.Duration(result.Duration)),
         ];
+
+        if (result.ContentsRead)
+        {
+            details.Insert(1, new SummaryDetail("Contents", $"{DisplayFormat.Count(result.FileCount, "file", "files")} · {DisplayFormat.Count(result.DirectoryCount, "folder", "folders")}"));
+        }
 
         if (result.ExpectedSha256 is string expected)
         {
@@ -169,12 +215,17 @@ public sealed class RunSummary
             {
                 true => "every block passed its authentication check",
                 false => "a block failed its authentication check",
-                _ => "not checked — no password was given",
+                _ when result.Outcome == VerificationOutcome.PasswordRequired => "not checked — no password was given",
+                _ => "not all of them could be read",
             }));
         }
 
         // The core writes this sentence for display; it says both what was found and what it means.
-        return new RunSummary(kind, result.Message) { Details = details };
+        return new RunSummary(kind, result.Message)
+        {
+            Details = details,
+            Skipped = [.. result.LeftOut.Select(static entry => entry.Reason)],
+        };
     }
 
     /// <summary>Builds the summary of a run the user cancelled.</summary>

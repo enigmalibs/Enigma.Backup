@@ -1,3 +1,87 @@
+# Enigma.Backup v1.9.0 Release Notes
+
+This release is about **trusting the archive**. A full review of the code looked for ways in which a backup could
+be less than it seems, or a restore could give up too early, and this release fixes what it found:
+
+- **Verify** reads an archive to its very end, the way a restore does, and can do so after every backup;
+- one bad file no longer ends a backup or a restore: it is a question, and the rest goes on;
+- a backup says "Done" only when everything it should hold is in it, and safely on the disk.
+
+The archive formats have not changed: the `EBK1` container version byte has not moved, and profiles are written
+exactly as 1.8.0 wrote them.
+
+## What is new
+
+- **Verify checks that an archive can be restored.** It used to compare the checksum and, for an encrypted
+  archive, authenticate its blocks. It now also reads every file in the archive, and writes nothing. It works
+  without the `.sha256` file too, and says what that does and does not prove.
+- **Check each archive after writing it**, a new switch on the **Settings** page, reads every backup back as soon
+  as it is written. It is off by default, because it makes a backup take longer.
+- **A changed archive is noticed before it is restored.** If an unencrypted archive no longer matches its `.sha256`
+  file, the app asks before it writes anything.
+- **A restore asks about what it cannot write**: skip it, try again, or stop the restore, as a backup always did. A
+  full disk or a name the drive refuses used to end it. Retry goes on where the writing stopped.
+- **A file that stops being readable half-way is a question too.** Retry opens it again and goes on from the same
+  place. Skip keeps the part that could be read, and the outcome lists the file and how much of it is good.
+
+## Behaviour that changes
+
+- **An archive is called `<name>.partial` until it is finished** and flushed to the disk. When the app says a
+  backup is made, the drive can be unplugged.
+- **A backup that lacks something is no longer a green "Done".** If a file shrank while it was read, or a pattern
+  matched nothing, the outcome is amber and says so first.
+- **Named pipes, sockets and devices are left out**, each with a warning. A pipe in a folder used to make a backup
+  wait forever, and Cancel did not help. Links to files are still followed, and the outcome now mentions them.
+- **On Linux, only you can read a new archive** (mode `600`), because it may hold files that others may not see.
+  Use `chmod` to share it.
+- **The log lists what a run left out**, with the reasons, and its warnings. It used to have one sentence per run.
+
+## Fixes
+
+- **A `.tar.gz` that was cut short could restore as if it were complete**, and replace a good file with the
+  beginning of an old one. Every kind of archive is now read to its end, and a file gets its real name only when
+  all of it has come.
+- **A file name with a backslash ended a restore on Linux.** It now comes back under its own name. A name that
+  cannot be written costs that one file, and a backup warns about names that Windows could not restore.
+- **A file name with a line break made the rest of a `.tar` archive unreadable to the app.** New archives do not
+  have the problem. For old ones, see *Known issues*.
+- **A password with accents works from any keyboard.** The same letter can be typed as one character or as two,
+  depending on the system, and an archive made on one could refuse its password on another.
+- **Cancel works while the key is being derived** from the password.
+
+## Known issues
+
+- **An archive written by 1.8.0 or earlier that holds a file name with a line break** still cannot be restored past
+  that file by the app. `tar` unpacks it completely if it is not encrypted. The app cannot decrypt an archive
+  without unpacking it, so an encrypted one gives back only what comes before that file.
+- **Closing the window during a backup leaves the unfinished archive in the output folder.** It is now named
+  `….partial`, so it can no longer be taken for a backup. Use **Cancel** first, which deletes it.
+
+## Files
+
+- **`settings.json` has one new entry**, for the check after a backup. 1.8.0 ignores it.
+- **New `.tar.zst` archives are 4 bytes longer**: they carry Zstandard's own checksum, so damage shows even without
+  the `.sha256` file. Every Zstandard tool reads it.
+- **Profiles are unchanged** (`formatVersion` 1 unless a pattern input or Zip asks for 2).
+- **The release zips and the MSI are unchanged in shape.** `packaging\windows\buildmsi.ps1` takes the version from
+  `Directory.Build.props`, so it builds `Enigma.Backup.1.9.0.msi`. An installed 1.8.0 is replaced.
+
+## Dependencies
+
+- **No package has moved since 1.8.0.** `dotnet list package --outdated` has nothing to offer, and
+  `dotnet list package --vulnerable --include-transitive` reports no known vulnerability in any of the four
+  projects.
+
+## Compatibility
+
+- **The `EBK1` container version byte is unchanged.** Encrypted archives written by 1.0.0 through 1.8.0 open, verify
+  and restore here.
+- **1.8.0 and 1.9.0 read each other's archives**, in all five kinds. This was tested with both versions.
+- **Zip files over 4 GiB work, and always did.** The notes of the release that brought zip said there was no
+  "Zip64"; past 4 GiB there is.
+- **Windows x64** and **Linux x64**, still shipped as self-contained single-file zips that need no installed
+  .NET runtime, plus the MSI for a Windows machine that has the .NET 10 runtime.
+
 # Enigma.Backup v1.8.0 Release Notes
 
 This release makes Enigma.Backup **easier to use with many profiles**, and simpler to look at with few:

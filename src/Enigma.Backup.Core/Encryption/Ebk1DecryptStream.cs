@@ -1,5 +1,6 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
@@ -22,15 +23,21 @@ namespace Enigma.Backup.Core.Encryption;
 /// with bytes still to come is reported as damage, the same as reaching the end of the file without
 /// ever seeing the marker.
 /// </para>
+/// <para>
+/// The first chunk is opened as the stream is made, because it is what tells whether the password is right. When
+/// it does not open, the other Unicode forms of the password are tried too: the bytes that make the key are the
+/// ones that were typed when the archive was written, and another keyboard may write the same characters
+/// differently.
+/// </para>
 /// </remarks>
 internal sealed class Ebk1DecryptStream : Stream
 {
     private readonly Stream _source;
-    private readonly Ebk1Cipher _cipher;
     private readonly bool _leaveOpen;
     private readonly byte[] _plain;
     private readonly byte[] _sealedChunk;
     private readonly byte[] _lengthPrefix = new byte[Ebk1Header.ChunkLengthPrefixLength];
+    private Ebk1Cipher _cipher;
     private int _available;
     private int _position;
     private uint _counter;
@@ -49,12 +56,17 @@ internal sealed class Ebk1DecryptStream : Stream
     /// <summary>Opens the container at the current position of <paramref name="source"/>.</summary>
     /// <param name="source">The stream the container is read from, positioned at its first byte.</param>
     /// <param name="password">The password to derive the key from; used for this container only.</param>
+    /// <param name="keyDerivation">Turns the password into the container's key.</param>
     /// <param name="leaveOpen">Whether <paramref name="source"/> survives this stream's disposal.</param>
-    /// <param name="cancellationToken">Cancels the header read and the key derivation.</param>
-    /// <exception cref="EncryptedArchiveException">The header is cut short, or describes something this build cannot read.</exception>
+    /// <param name="cancellationToken">Cancels the reading and the key derivation.</param>
+    /// <exception cref="EncryptedArchiveException">
+    /// The header is cut short, or describes something this build cannot read; or the password does not open the
+    /// first chunk.
+    /// </exception>
     public static async Task<Ebk1DecryptStream> CreateAsync(
         Stream source,
         string password,
+        IKeyDerivation keyDerivation,
         bool leaveOpen = true,
         CancellationToken cancellationToken = default)
     {
@@ -62,9 +74,22 @@ internal sealed class Ebk1DecryptStream : Stream
         ArgumentException.ThrowIfNullOrEmpty(password);
 
         Ebk1Header header = await Ebk1Header.ReadAsync(source, cancellationToken).ConfigureAwait(false);
-        Ebk1Cipher cipher = await Ebk1Cipher.CreateAsync(header, password, cancellationToken).ConfigureAwait(false);
+        Ebk1Cipher cipher = await Ebk1Cipher.CreateAsync(header, password, keyDerivation, cancellationToken).ConfigureAwait(false);
 
-        return new Ebk1DecryptStream(source, cipher, header.ChunkSize, leaveOpen);
+        Ebk1DecryptStream stream = new(source, cipher, header.ChunkSize, leaveOpen);
+
+        try
+        {
+            await stream.LoadFirstChunkAsync(header, password, keyDerivation, cancellationToken).ConfigureAwait(false);
+
+            return stream;
+        }
+        catch
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -182,7 +207,41 @@ internal sealed class Ebk1DecryptStream : Stream
         return taken;
     }
 
+    private async ValueTask LoadFirstChunkAsync(Ebk1Header header, string password, IKeyDerivation keyDerivation, CancellationToken cancellationToken)
+    {
+        int total = await ReadSealedChunkAsync(cancellationToken).ConfigureAwait(false);
+        uint counter = NextCounter();
+        Queue<string> otherForms = new(password.OtherUnicodeForms);
+        int? plainLength = null;
+
+        while (plainLength is null)
+        {
+            try
+            {
+                plainLength = await _cipher.OpenAsync(_sealedChunk, total, counter, _plain, cancellationToken).ConfigureAwait(false);
+            }
+            catch (EncryptedArchiveException) when (otherForms.Count > 0)
+            {
+                _cipher.Dispose();
+                _cipher = await Ebk1Cipher.CreateAsync(header, otherForms.Dequeue(), keyDerivation, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        await FinishChunkAsync(plainLength.Value, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask LoadChunkAsync(CancellationToken cancellationToken)
+    {
+        int total = await ReadSealedChunkAsync(cancellationToken).ConfigureAwait(false);
+        int plainLength = await _cipher
+            .OpenAsync(_sealedChunk, total, NextCounter(), _plain, cancellationToken)
+            .ConfigureAwait(false);
+
+        await FinishChunkAsync(plainLength, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Reads the next chunk as it is in the file, and returns how many sealed bytes it has.</summary>
+    private async ValueTask<int> ReadSealedChunkAsync(CancellationToken cancellationToken)
     {
         int read = await _source.ReadAtLeastAsync(_lengthPrefix, _lengthPrefix.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
         int total = BeginChunk(read);
@@ -192,18 +251,7 @@ internal sealed class Ebk1DecryptStream : Stream
             .ConfigureAwait(false);
         ValidateSealedRead(sealedRead, total);
 
-        int plainLength = await _cipher
-            .OpenAsync(_sealedChunk, total, NextCounter(), _plain, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!FinishChunk(plainLength))
-        {
-            return;
-        }
-
-        RejectTrailingData(await _source
-            .ReadAtLeastAsync(_lengthPrefix.AsMemory(0, 1), 1, throwOnEndOfStream: false, cancellationToken)
-            .ConfigureAwait(false));
+        return total;
     }
 
     /// <summary>Validates a chunk's length prefix and returns how many sealed bytes follow it.</summary>
@@ -243,20 +291,22 @@ internal sealed class Ebk1DecryptStream : Stream
 
     /// <summary>Publishes a decrypted chunk, or closes the container when the marker is reached.</summary>
     /// <param name="plainLength">How many plaintext bytes the chunk produced.</param>
-    /// <returns><see langword="true"/> when this was the end-of-stream marker.</returns>
-    private bool FinishChunk(int plainLength)
+    /// <param name="cancellationToken">Cancels the look past the marker.</param>
+    private async ValueTask FinishChunkAsync(int plainLength, CancellationToken cancellationToken)
     {
         _position = 0;
         _available = plainLength;
 
         if (plainLength > 0)
         {
-            return false;
+            return;
         }
 
         _ended = true;
 
-        return true;
+        RejectTrailingData(await _source
+            .ReadAtLeastAsync(_lengthPrefix.AsMemory(0, 1), 1, throwOnEndOfStream: false, cancellationToken)
+            .ConfigureAwait(false));
     }
 
     /// <summary>Refuses a container that carries anything after its end-of-stream marker.</summary>

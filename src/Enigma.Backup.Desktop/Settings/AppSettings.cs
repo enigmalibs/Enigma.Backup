@@ -23,4 +23,10 @@ public sealed class AppSettings
 
     /// <summary>Which variant the app is painted in.</summary>
     public AppTheme Theme { get; set; } = AppTheme.System;
+
+    /// <summary>
+    /// Whether a finished archive is read back to make sure that it can be restored. Off by default: it takes about
+    /// as long again as reading the whole archive does.
+    /// </summary>
+    public bool CheckAfterBackup { get; set; }
 }

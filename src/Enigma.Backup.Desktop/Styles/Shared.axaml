@@ -17,6 +17,12 @@
     <Setter Property="Foreground" Value="{DynamicResource EnigmaForegroundSecondaryBrush}" />
   </Style>
 
+  <!-- Small print: a hint under a field, a second line in a list. A size only, because not all of it is
+       muted. -->
+  <Style Selector=":is(Control).caption">
+    <Setter Property="TextElement.FontSize" Value="12" />
+  </Style>
+
   <!-- Paths and stack traces. By platform rather than as one list of fallbacks: "monospace" is the
        system's own choice on Linux and no font at all on Windows, and it is only understood alone. In a
        list, Avalonia looks for the installed names and takes a proportional font when it finds none. -->

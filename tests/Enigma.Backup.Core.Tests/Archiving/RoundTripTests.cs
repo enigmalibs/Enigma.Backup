@@ -76,6 +76,35 @@ public sealed class RoundTripTests
         }
     }
 
+    /// <remarks>
+    /// Each of these is an ordinary character to Linux and something else to a program: a separator, an
+    /// alternate stream, the end of a line in a PAX header.
+    /// </remarks>
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd)]
+    [InlineData(CompressionAlgorithm.Gzip)]
+    [InlineData(CompressionAlgorithm.Zip)]
+    public async Task BackupAndRestore_KeepNamesThatOnlyLinuxAllows(CompressionAlgorithm compression)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows cannot hold these names.");
+
+        using TempDirectory temp = new();
+        temp.WriteFile(@"source/system-getty\x2dtty1.service", "backslash");
+        temp.WriteFile("source/12:30 meeting.txt", "colon");
+        temp.WriteFile("source/two\nlines.txt", "newline");
+        temp.WriteFile($"source/two\nlines {new string('n', 200)}.txt", "newline, and too long for a header");
+        temp.WriteFile("source/a\\folder:with\neverything/a.txt", "inside");
+        temp.WriteFile("source/zzz.txt", "after all of them");
+
+        BackupResult backup = await RunBackupAsync(temp, compression);
+        RestoreResult restore = await RestoreAsync(backup.OutputPath, temp.Resolve("restored"));
+
+        Assert.Empty(restore.Skipped);
+        Assert.Equal(
+            FileTree.Snapshot(temp.Resolve("source")),
+            FileTree.Snapshot(temp.Resolve("restored/source")));
+    }
+
     [Fact]
     public async Task Restore_KeepsFileAndDirectoryTimestamps()
     {
@@ -91,6 +120,58 @@ public sealed class RoundTripTests
 
         Assert.Equal(fileTime, FileTree.LastWriteTime(temp.Resolve("restored/source/nested/a.txt")), TimeSpan.FromSeconds(1));
         Assert.Equal(directoryTime, FileTree.LastWriteTime(temp.Resolve("restored/source/nested")), TimeSpan.FromSeconds(1));
+    }
+
+    /// <remarks>
+    /// The documentation of <c>TarEntry.ModificationTime</c> says that a date before 1970 throws. It does not,
+    /// and such files are real: 1601 is what a date of zero is to Windows. Were a later runtime to do what it
+    /// says, one of them would end a whole backup.
+    /// </remarks>
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd, 1965)]
+    [InlineData(CompressionAlgorithm.Zstd, 1920)]
+    [InlineData(CompressionAlgorithm.Gzip, 1965)]
+    [InlineData(CompressionAlgorithm.Gzip, 1920)]
+    public async Task BackupAndRestore_KeepDatesBefore1970(CompressionAlgorithm compression, int year)
+    {
+        using TempDirectory temp = new();
+        DateTimeOffset date = new(year, 5, 4, 3, 2, 1, TimeSpan.Zero);
+        File.SetLastWriteTimeUtc(temp.WriteFile("source/nested/old.txt", "hello"), date.UtcDateTime);
+        Directory.SetLastWriteTimeUtc(temp.Resolve("source/nested"), date.UtcDateTime);
+
+        BackupResult backup = await RunBackupAsync(temp, compression);
+        await RestoreAsync(backup.OutputPath, temp.Resolve("restored"));
+
+        Assert.Empty(backup.Warnings);
+        Assert.Equal(date, FileTree.LastWriteTime(temp.Resolve("restored/source/nested/old.txt")));
+        Assert.Equal(date, FileTree.LastWriteTime(temp.Resolve("restored/source/nested")));
+    }
+
+    [Fact]
+    public async Task Backup_OfAFileFrom1601_StillFinishes()
+    {
+        using TempDirectory temp = new();
+        File.SetLastWriteTimeUtc(temp.WriteFile("source/zero.txt", "hello"), new DateTime(1601, 1, 1, 0, 0, 1, DateTimeKind.Utc));
+
+        BackupResult backup = await RunBackupAsync(temp, CompressionAlgorithm.Zstd);
+        await RestoreAsync(backup.OutputPath, temp.Resolve("restored"));
+
+        // Not every file system can store that year, so what is compared is the copy with the original.
+        Assert.Equal(
+            FileTree.LastWriteTime(temp.Resolve("source/zero.txt")),
+            FileTree.LastWriteTime(temp.Resolve("restored/source/zero.txt")));
+    }
+
+    [Fact]
+    public async Task Backup_ToAZip_GivesAFileFromBefore1980TheEarliestDateAZipHas()
+    {
+        using TempDirectory temp = new();
+        File.SetLastWriteTimeUtc(temp.WriteFile("source/old.txt", "hello"), new DateTime(1965, 5, 4, 0, 0, 0, DateTimeKind.Utc));
+
+        BackupResult backup = await RunBackupAsync(temp, CompressionAlgorithm.Zip);
+        await RestoreAsync(backup.OutputPath, temp.Resolve("restored"));
+
+        Assert.Equal(new DateTime(1980, 1, 1), File.GetLastWriteTime(temp.Resolve("restored/source/old.txt")));
     }
 
     [Fact]
@@ -204,6 +285,7 @@ public sealed class RoundTripTests
             destination,
             password: null,
             new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             progress: null,
             Token);
 

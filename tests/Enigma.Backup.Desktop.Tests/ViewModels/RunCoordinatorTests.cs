@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Backups;
@@ -6,6 +7,7 @@ using Enigma.Backup.Core.Errors;
 using Enigma.Backup.Core.Verification;
 using Enigma.Backup.Desktop.Tests.TestSupport;
 using Enigma.Backup.Desktop.ViewModels;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Enigma.Backup.Desktop.Tests.ViewModels;
@@ -287,4 +289,44 @@ public sealed class RunCoordinatorTests
         Assert.False(run.IsRunning);
         Assert.Contains(raised.Message, run.Summary?.Headline, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task TheLog_SaysWhatWasBackedUpAndWhatIsMissing()
+    {
+        Harness harness = new();
+        harness.FillEditor();
+        harness.Backups.Behaviour = (_, _, _, _, _) => Task.FromResult(Results.Backup(
+            outputPath: "/backups/a.tar.zst",
+            fileCount: 7,
+            skipped: [new SkippedEntry("/docs/a.txt", "'/docs/a.txt' is in use."), new SkippedEntry("/docs/b.txt", "'/docs/b.txt' is in use.")],
+            warnings: [new BackupWarning(BackupWarningKind.SourceShrankWhileReading, "/docs/c.txt", "'/docs/c.txt' shrank.")]));
+
+        await harness.BackupPage.BackupCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            [LogLevel.Information, LogLevel.Information, LogLevel.Warning, LogLevel.Warning],
+            harness.RunLog.Entries.Select(static entry => entry.Level));
+        Assert.Contains("Archive: /backups/a.tar.zst", harness.RunLog.Entries[1].Message, StringComparison.Ordinal);
+        Assert.Contains("Contents: 7 files", harness.RunLog.Entries[1].Message, StringComparison.Ordinal);
+        Assert.Equal(["Left out — 2 entries", "'/docs/a.txt' is in use.", "'/docs/b.txt' is in use."], Lines(harness.RunLog.Entries[2].Message));
+        Assert.Equal(["Warnings — 1 note", "'/docs/c.txt' shrank."], Lines(harness.RunLog.Entries[3].Message));
+    }
+
+    [Fact]
+    public async Task TheLog_IsNotFilledUpByOneBadRun()
+    {
+        Harness harness = new();
+        harness.FillEditor();
+        harness.Backups.Behaviour = (_, _, _, _, _) => Task.FromResult(Results.Backup(
+            skipped: [.. Enumerable.Range(1, 1234).Select(static number => new SkippedEntry($"/{number}", $"'/{number}' is gone."))]));
+
+        await harness.BackupPage.BackupCommand.ExecuteAsync(null);
+
+        string[] lines = Lines(harness.RunLog.Entries[^1].Message);
+        Assert.Equal("Left out — 1,234 entries", lines[0]);
+        Assert.Equal("'/100' is gone.", lines[^2]);
+        Assert.Equal("…and 1,134 more", lines[^1]);
+    }
+
+    private static string[] Lines(string message) => message.Split(Environment.NewLine);
 }

@@ -6,10 +6,10 @@ A cross-platform desktop backup tool for Windows and Linux. It packs any number 
 and folders into a single compressed — optionally password-encrypted — archive, restores them again,
 and verifies what it wrote.
 
-> **What's new in 1.8.0** — made for many profiles. A profile is found by typing part of its name, a folder
-> or a pattern, and edited in a form that never drops a change without asking. The exclude patterns stay
-> hidden until you want them, and every package is at its latest version. The archive container, the file
-> names and every existing profile are untouched, so all your archives still open. See
+> **What's new in 1.9.0** — a backup you can rely on. **Verify** now reads an archive to its end, the way a
+> restore does, and a setting does it after every backup. A file that fails half-way, on either side, is a
+> question instead of the end of the run, and an archive has its real name only once it is safely on the disk.
+> The archive container and the profiles are untouched, so all your archives still open. See
 > [RELEASENOTES.md](RELEASENOTES.md).
 
 ## Capabilities
@@ -22,8 +22,9 @@ and verifies what it wrote.
   size is bounded by disk, not memory.
 - **Optional encryption** — AES-256-GCM in chunked segments, key derived with Argon2id; the
   password is prompted per run and never stored.
-- **Restore and verify** — restore from the app with conflict handling, and re-check an archive
-  against its sidecar (and every GCM tag, when encrypted).
+- **Restore and verify** — restore from the app with conflict handling, and check an archive long after it was
+  written: against its sidecar, and by reading its contents to the end as a restore would, without writing
+  anything. A setting does the same after every backup.
 - **Pattern inputs** — a base folder plus a glob (`/var/log` + `*.log`, or `DirPrefix*`), worked out
   again on every run rather than fixed when you add it. `*` matches inside one folder level and `**`
   at any depth; a pattern that matches a folder's name takes that folder with everything in it.
@@ -47,8 +48,8 @@ It is self-contained — **no .NET runtime needs to be installed.**
 
 | Platform | Zip | Run |
 |----------|-----|-----|
-| Windows x64 | `Enigma.Backup-1.8.0-win-x64.zip` | `Enigma.Backup.Desktop.exe` |
-| Linux x64 | `Enigma.Backup-1.8.0-linux-x64.zip` | `./Enigma.Backup.Desktop` |
+| Windows x64 | `Enigma.Backup-1.9.0-win-x64.zip` | `Enigma.Backup.Desktop.exe` |
+| Linux x64 | `Enigma.Backup-1.9.0-linux-x64.zip` | `./Enigma.Backup.Desktop` |
 
 The zip needs no installer and writes nothing outside your home directory. To uninstall, delete the
 executable and its `app.ico` and — if you want your profiles gone too — the config folder listed below.
@@ -112,17 +113,21 @@ saved, and **Output** its folder and options, without letting you change them he
    own, where the name can be changed too; `Save` closes the form, and leaving it with unsaved changes
    asks first. `Delete…`, `Import…` and `Export…` are beside them.
 8. **Verify & Restore** is a page of its own on the rail, because neither one reads anything from a
-   profile: **Verify…** re-reads an archive and checks it against its sidecar, **Restore…** asks for
-   an archive and a destination. Both run in the same dialog as a backup.
-9. **Settings** — the gear at the foot of the rail: the theme, an `Open folder` button on the folder
+   profile: **Verify…** checks an archive against its sidecar and reads its contents to the end,
+   **Restore…** asks for an archive and a destination. An unencrypted archive that no longer matches its
+   sidecar is not restored before you have said so. Both run in the same dialog as a backup.
+9. **Settings** — the gear at the foot of the rail: the theme, whether each archive is checked after it is
+   written (off by default, because the whole archive is read again), an `Open folder` button on the folder
    your profiles and preferences are kept in, and **About** — the version, the build it was cut from,
    and the copyright.
 
 If a file cannot be read, the run stops and asks: **Skip**, **Retry** or **Abort**, with an
-*apply to all further errors* option. Aborting — like cancelling — deletes the partial archive, so a
+*apply to all further errors* option. A file that fails half-way, on a bad sector for one, can only be
+skipped in part: what was read of it stays in the archive, with zeros for the rest, and the outcome lists it
+as damaged. Aborting — like cancelling — deletes the partial archive, so a
 half-written backup is never left behind; should the file refuse to be deleted, the outcome names it.
 Closing the window during a backup does not do that: the unfinished archive stays in the output folder,
-without its `.sha256` file. Use `Cancel` first.
+under a name that ends in `.partial`. Use `Cancel` first.
 
 If something goes wrong that the app did not see coming, it does not just close: a **Something went
 wrong** dialog says what happened and that the app is still running, with the technical details behind a
@@ -132,10 +137,10 @@ starting, the same dialog appears in a small window of its own, and closing it e
 Profiles live in `%APPDATA%\Enigma.Backup\profiles` on Windows and
 `~/.config/Enigma.Backup/profiles` on Linux, one `.json` file per profile. The app's own preferences
 sit in `settings.json` beside that folder. It appears the first time you change one, and deleting it
-simply returns the app to following the system. `Settings` names that folder and has an `Open folder`
+simply returns the app to its defaults. `Settings` names that folder and has an `Open folder`
 button that shows it in your file manager — making it first if you have not saved anything yet.
 
-What the app did — each run and how it ended, and any error — is also written to
+What the app did — each run, how it ended, what it left out, and any error — is also written to
 `logs/enigma-backup.log` in the same folder. The log names files and folders, never a password, and is
 sent nowhere. It is kept small: at most five files of 1 MiB, the oldest replaced first.
 
@@ -150,6 +155,11 @@ Documents_2026-08-01_143012.tar.zst.sha256   its checksum
 
 With Zip selected it is the same pair under a different name — `Documents_2026-08-01_143012.zip` and
 `Documents_2026-08-01_143012.zip.sha256`.
+
+While it is being written, the archive's name ends in `.partial`. It gets its real name once it is complete
+and on the disk, so when the app says a backup is made, the drive can be unplugged. On Linux only you can read
+a new archive (mode `600`), whatever its folder allows, because it may hold files that others may not see; use
+`chmod` on it to share it.
 
 Encrypted runs add `.enc` to the archive name (`…tar.zst.enc`, with the sidecar alongside it as
 `…tar.zst.enc.sha256`). Nothing is ever overwritten or pruned — the timestamp makes each run a new
@@ -170,9 +180,13 @@ tar --zstd -xf Documents_2026-08-01_143012.tar.zst -C ./restored
 # Zstandard, with any tar
 zstd -dc Documents_2026-08-01_143012.tar.zst | tar -xf - -C ./restored
 
-# Zip — Deflate, no Zip64, no encryption, so anything opens it
+# Zip — Deflate, no encryption, so anything opens it
 unzip Documents_2026-08-01_143012.zip -d ./restored
 ```
+
+Past 4 GiB a zip needs the format's 64-bit fields, which every current tool reads. The `unzip` of most Linux
+systems unpacks such an archive completely too, but may then end with *invalid zip file with overlapped
+components (possible zip bomb)*. That is a false alarm: its check gets those fields wrong.
 
 The sidecar is in `sha256sum` format, so it verifies with the standard tool — run it from the folder
 holding the archive:

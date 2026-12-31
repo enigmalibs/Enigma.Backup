@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Enigma.Backup.Core.Backups;
 using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
 
@@ -23,8 +22,8 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// is the Profiles page.
 /// </para>
 /// <para>
-/// Nothing here knows about Avalonia. A password is asked for through <see cref="IDialogService"/> and
-/// the run is shown through the shared <see cref="RunCoordinator"/>, which is why a test can run a whole
+/// The page holds what is backed up; the run itself, its password and its questions are
+/// <see cref="BackupRunner"/>'s. Nothing here knows about Avalonia, which is why a test can run a whole
 /// backup and read its summary without a window ever existing.
 /// </para>
 /// </remarks>
@@ -33,11 +32,9 @@ public sealed class BackupPageViewModel : ObservableObject
     /// <summary>The name a one-off backup's archives start with.</summary>
     public const string OneOffName = "Backup";
 
-    private readonly IBackupService _backups;
+    private readonly BackupRunner _backups;
     private readonly ProfileCatalog _catalog;
-    private readonly IDialogService _dialogs;
     private readonly IProfileDialogs _profileDialogs;
-    private readonly RunCoordinator _runs;
 
     /// <summary>Whether the user has picked a mode; until they have, the first reload picks one for them.</summary>
     private bool _modeChosen;
@@ -46,39 +43,31 @@ public sealed class BackupPageViewModel : ObservableObject
     private bool _loadedOnce;
 
     /// <summary>Creates the page's view model, on a one-off backup.</summary>
-    /// <param name="backups">Runs a backup.</param>
+    /// <param name="backups">Runs a backup and shows it, its questions included.</param>
     /// <param name="createEditor">Makes the page's two editors: the one-off's, and the one a profile is shown in.</param>
     /// <param name="catalog">The saved profiles there are to choose from.</param>
-    /// <param name="dialogs">Asks for the password of an encrypted backup, and what to do about a file that cannot be read.</param>
     /// <param name="profileDialogs">Asks which profile to back up.</param>
-    /// <param name="runs">Runs one operation at a time and shows it in the run dialog.</param>
     public BackupPageViewModel(
-        IBackupService backups,
+        BackupRunner backups,
         Func<ProfileEditorViewModel> createEditor,
         ProfileCatalog catalog,
-        IDialogService dialogs,
-        IProfileDialogs profileDialogs,
-        RunCoordinator runs)
+        IProfileDialogs profileDialogs)
     {
         ArgumentNullException.ThrowIfNull(backups);
         ArgumentNullException.ThrowIfNull(createEditor);
         ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(profileDialogs);
-        ArgumentNullException.ThrowIfNull(runs);
 
         _backups = backups;
         _catalog = catalog;
-        _dialogs = dialogs;
         _profileDialogs = profileDialogs;
-        _runs = runs;
 
         Single = createEditor();
         FromProfile = createEditor();
 
         Single.Changed += OnEditorChanged;
         FromProfile.Changed += OnEditorChanged;
-        _runs.PropertyChanged += OnRunsChanged;
+        _backups.Runs.PropertyChanged += OnRunsChanged;
         _catalog.Reloaded += OnCatalogReloaded;
 
         BackupCommand = new AsyncRelayCommand(OnBackupAsync, () => !IsBusy && CanRun);
@@ -153,7 +142,7 @@ public sealed class BackupPageViewModel : ObservableObject
     }
 
     /// <summary>Whether a backup, restore or verification is running — started here or on another page.</summary>
-    public bool IsBusy => _runs.IsBusy;
+    public bool IsBusy => _backups.Runs.IsBusy;
 
     /// <summary>Whether nothing is running.</summary>
     public bool IsIdle => !IsBusy;
@@ -201,14 +190,14 @@ public sealed class BackupPageViewModel : ObservableObject
             return;
         }
 
-        int added = Single.AddInputs(paths);
+        int added = Single.Inputs.AddPaths(paths);
 
         StatusText = added == 0
             ? "Nothing was added — those paths are already in the list."
             : $"Added {DisplayFormat.Count(added, "input", "inputs")}.";
     }
 
-    private string? MissingForOneOffBackup() => (Single.Inputs.Count > 0, Single.OutputDirectory.Trim().Length > 0) switch
+    private string? MissingForOneOffBackup() => (Single.Inputs.Items.Count > 0, Single.OutputDirectory.Trim().Length > 0) switch
     {
         (false, false) => "Add something to back up, and choose where to save the archive.",
         (false, true) => "Add a file, a folder or a pattern to back up.",
@@ -228,7 +217,7 @@ public sealed class BackupPageViewModel : ObservableObject
             return "Choose the profile to back up.";
         }
 
-        if (FromProfile.Inputs.Count == 0)
+        if (FromProfile.Inputs.Items.Count == 0)
         {
             return "This profile backs up nothing yet — add to it on the Profiles page.";
         }
@@ -347,43 +336,10 @@ public sealed class BackupPageViewModel : ObservableObject
     private async Task OnBackupAsync()
     {
         string name = UseProfile && SelectedProfileName is string profileName ? profileName : OneOffName;
-        BackupProfile profile = ActiveEditor.ToProfile(name);
 
-        string? password = null;
-        if (profile.Encrypt)
+        if (!await _backups.RunAsync(ActiveEditor.ToProfile(name)))
         {
-            password = await _dialogs.RequestPasswordAsync(PasswordPurpose.ProtectNewArchive, name);
-
-            // No password, no archive: an encrypting backup has nothing to fall back to.
-            if (password is null)
-            {
-                StatusText = "The backup was not started — no password was given.";
-
-                return;
-            }
+            StatusText = "The backup was not started — no password was given.";
         }
-
-        await _runs.RunAsync("backup", "Backing up", discardsOutput: true, async (run, token) =>
-        {
-            IProgress<BackupProgress> progress = run.CreateProgress<BackupProgress>(ApplyBackupProgress);
-            DialogBackupErrorHandler errors = new(_dialogs);
-
-            BackupResult result = await _backups.RunAsync(profile, password, errors, progress, token);
-
-            return RunSummary.FromBackup(result);
-        });
-    }
-
-    private static void ApplyBackupProgress(RunViewModel run, BackupProgress progress)
-    {
-        string status = progress.Phase switch
-        {
-            BackupPhase.Scanning => "Scanning the inputs…",
-            BackupPhase.Completed => "Writing the checksum…",
-            _ => $"Archiving — {DisplayFormat.Bytes(progress.BytesProcessed)} of {DisplayFormat.Bytes(progress.TotalBytes)}, " +
-                 $"{DisplayFormat.Count(progress.FilesProcessed, "file", "files")} done",
-        };
-
-        run.Report(status, progress.CurrentPath, progress.PercentComplete, progress.Phase == BackupPhase.Scanning);
     }
 }

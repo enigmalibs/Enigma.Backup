@@ -26,9 +26,11 @@ public sealed class AppSettingsStoreTests
         using TempDirectory temp = new();
         AppSettingsStore store = Store(temp);
 
-        store.Save(new AppSettings { Theme = AppTheme.Dark });
+        store.Save(new AppSettings { Theme = AppTheme.Dark, CheckAfterBackup = true });
 
-        Assert.Equal(AppTheme.Dark, Store(temp).Load().Theme);
+        AppSettings read = Store(temp).Load();
+        Assert.Equal(AppTheme.Dark, read.Theme);
+        Assert.True(read.CheckAfterBackup);
     }
 
     [Fact]
@@ -119,8 +121,22 @@ public sealed class AppSettingsStoreTests
         Assert.Equal("{ truncated", File.ReadAllText(store.FilePath));
     }
 
+    /// <remarks>Every version before 1.9.0 wrote a file without it.</remarks>
     [Fact]
-    public void AWriteThatCannotHappenIsDroppedRatherThanThrown()
+    public void AFileThatDoesNotSayWhetherToCheckBackupsReadsAsNo()
+    {
+        using TempDirectory temp = new();
+        AppSettingsStore store = Store(temp);
+        File.WriteAllText(store.FilePath, """{ "formatVersion": 1, "theme": "Dark" }""");
+
+        AppSettings read = store.Load();
+
+        Assert.Equal(AppTheme.Dark, read.Theme);
+        Assert.False(read.CheckAfterBackup);
+    }
+
+    [Fact]
+    public void AWriteThatCannotHappenIsNotThrown_AndLastsUntilTheAppCloses()
     {
         using TempDirectory temp = new();
 
@@ -129,9 +145,10 @@ public sealed class AppSettingsStoreTests
         string blocker = temp.WriteFile("blocked", "in the way");
         AppSettingsStore store = new(Path.Combine(blocker, "settings.json"), NullLogger<AppSettingsStore>.Instance);
 
-        store.Save(new AppSettings { Theme = AppTheme.Dark });
+        store.Save(new AppSettings { CheckAfterBackup = true });
 
         Assert.False(File.Exists(store.FilePath));
+        Assert.True(store.Load().CheckAfterBackup);
     }
 
     /// <remarks>

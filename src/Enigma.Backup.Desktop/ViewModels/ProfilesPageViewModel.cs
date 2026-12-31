@@ -1,13 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Desktop.Services;
-using Microsoft.Extensions.Hosting;
 
 namespace Enigma.Backup.Desktop.ViewModels;
 
@@ -17,9 +13,9 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Nothing here knows about Avalonia. Files are chosen through <see cref="IFilePicker"/>, questions are asked
-/// through <see cref="IDialogService"/> and a profile is edited through <see cref="IProfileDialogs"/>, which is
-/// why a test can make, rename and import a profile without a window ever existing.
+/// The page holds the list and the form on screen; what a button does to the store is
+/// <see cref="ProfileFormFactory"/>'s and <see cref="ProfileOperations"/>'. Nothing here knows about Avalonia,
+/// which is why a test can make, rename and import a profile without a window ever existing.
 /// </para>
 /// <para>
 /// The page shows profiles as last saved. One is changed in a form of its own, and written only when the user
@@ -29,50 +25,36 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// </remarks>
 public sealed class ProfilesPageViewModel : ObservableObject
 {
-    private readonly ProfileCatalog _catalog;
-    private readonly Func<ProfileEditorViewModel> _createEditor;
-    private readonly IFilePicker _filePicker;
-    private readonly IDialogService _dialogs;
+    private readonly ProfileFormFactory _forms;
+    private readonly ProfileOperations _operations;
     private readonly IProfileDialogs _profileDialogs;
-
-    /// <summary>Cancelled as the app closes, so that a store that has stalled holds nothing up.</summary>
-    private readonly CancellationToken _closing;
 
     /// <summary>The form on screen, or <see langword="null"/> when there is none.</summary>
     private ProfileFormViewModel? _form;
 
     /// <summary>Creates the page's view model.</summary>
-    /// <param name="catalog">The profiles every page lists, which this one changes.</param>
-    /// <param name="createEditor">Makes the editor of a form: the working copy of the profile being edited.</param>
-    /// <param name="filePicker">Chooses the file a profile is imported from or exported to.</param>
-    /// <param name="dialogs">Asks for confirmations.</param>
-    /// <param name="profileDialogs">Shows the form a profile is edited in.</param>
-    /// <param name="lifetime">Says when the app closes, which stops whatever the store is still doing.</param>
+    /// <param name="catalog">The profiles every page lists.</param>
+    /// <param name="forms">Makes the form a profile is created, edited or copied in.</param>
+    /// <param name="operations">Deletes, imports and exports a profile.</param>
+    /// <param name="profileDialogs">Shows a form.</param>
     public ProfilesPageViewModel(
         ProfileCatalog catalog,
-        Func<ProfileEditorViewModel> createEditor,
-        IFilePicker filePicker,
-        IDialogService dialogs,
-        IProfileDialogs profileDialogs,
-        IHostApplicationLifetime lifetime)
+        ProfileFormFactory forms,
+        ProfileOperations operations,
+        IProfileDialogs profileDialogs)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(createEditor);
-        ArgumentNullException.ThrowIfNull(filePicker);
-        ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(forms);
+        ArgumentNullException.ThrowIfNull(operations);
         ArgumentNullException.ThrowIfNull(profileDialogs);
-        ArgumentNullException.ThrowIfNull(lifetime);
 
-        _catalog = catalog;
-        _createEditor = createEditor;
-        _filePicker = filePicker;
-        _dialogs = dialogs;
+        _forms = forms;
+        _operations = operations;
         _profileDialogs = profileDialogs;
-        _closing = lifetime.ApplicationStopping;
 
         Profiles = new ProfileListViewModel(catalog);
 
-        RefreshProfilesCommand = new AsyncRelayCommand(() => _catalog.ReloadAsync(_closing));
+        RefreshProfilesCommand = new AsyncRelayCommand(_operations.ReloadAsync);
         NewProfileCommand = new AsyncRelayCommand(OnNewProfileAsync);
         EditProfileCommand = new AsyncRelayCommand(OnEditProfileAsync, () => HasSelectedProfile);
         DuplicateProfileCommand = new AsyncRelayCommand(OnDuplicateProfileAsync, () => HasSelectedProfile);
@@ -90,7 +72,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
                 ExportProfileCommand.NotifyCanExecuteChanged();
             }
         };
-        _catalog.Reloaded += (_, _) => Profiles.Reload();
+        catalog.Reloaded += (_, _) => Profiles.Reload();
     }
 
     /// <summary>The saved profiles; the selected one is what the page's buttons work on.</summary>
@@ -131,50 +113,36 @@ public sealed class ProfilesPageViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(paths);
 
-        _form?.Editor.AddInputs(paths);
+        _form?.Editor.Inputs.AddPaths(paths);
     }
 
-    private Task OnNewProfileAsync() =>
-        ShowFormAsync("New profile", string.Empty, _catalog.Names, new BackupProfile(), Save);
+    private Task OnNewProfileAsync() => ShowFormAsync(_forms.CreateNew());
 
     private async Task OnEditProfileAsync()
     {
-        if (Profiles.Selected?.Name is string name && _catalog.TryGet(name, out BackupProfile? profile))
+        if (Profiles.Selected?.Name is string name && _forms.CreateForEditing(name) is ProfileFormViewModel form)
         {
-            // Its own name is not taken: a profile keeps it unless the user changes it.
-            IEnumerable<string> others = _catalog.Names.Where(other => !string.Equals(other, name, StringComparison.OrdinalIgnoreCase));
-
-            await ShowFormAsync($"Edit '{name}'", name, others, profile, edited => _catalog.UpdateAsync(name, edited, _closing));
+            await ShowFormAsync(form);
         }
     }
 
     private async Task OnDuplicateProfileAsync()
     {
-        if (Profiles.Selected?.Name is string name && _catalog.TryGet(name, out BackupProfile? profile))
+        if (Profiles.Selected?.Name is string name && _forms.CreateForCopy(name) is ProfileFormViewModel form)
         {
-            await ShowFormAsync($"Duplicate '{name}'", NameForACopyOf(name), _catalog.Names, profile, Save);
+            await ShowFormAsync(form);
         }
     }
 
-    private Task<bool> Save(BackupProfile profile) => _catalog.SaveAsync(profile, _closing);
-
     /// <summary>Shows a form until it is finished, then selects the profile it saved, if it did.</summary>
-    private async Task ShowFormAsync(
-        string title,
-        string name,
-        IEnumerable<string> takenNames,
-        BackupProfile profile,
-        Func<BackupProfile, Task<bool>> save)
+    private async Task ShowFormAsync(ProfileFormViewModel form)
     {
-        ProfileEditorViewModel editor = _createEditor();
-        editor.LoadFrom(profile);
-
-        _form = new ProfileFormViewModel(title, name, takenNames, editor, _dialogs, save);
+        _form = form;
         try
         {
-            await _profileDialogs.EditAsync(_form);
+            await _profileDialogs.EditAsync(form);
 
-            if (_form.SavedName is string saved)
+            if (form.SavedName is string saved)
             {
                 Profiles.Show(saved);
             }
@@ -185,45 +153,17 @@ public sealed class ProfilesPageViewModel : ObservableObject
         }
     }
 
-    /// <summary>The name a copy starts with: "… copy", then "… copy 2" and so on, whichever is free.</summary>
-    private string NameForACopyOf(string name)
-    {
-        for (int number = 1; ; number++)
-        {
-            string suffix = number == 1 ? " copy" : $" copy {number}";
-
-            // A name already as long as names get has to give up its end, or its copy could not be saved.
-            string copy = name[..Math.Min(name.Length, ProfileName.MaxLength - suffix.Length)].TrimEnd() + suffix;
-
-            if (!_catalog.Contains(copy))
-            {
-                return copy;
-            }
-        }
-    }
-
     private async Task OnDeleteProfileAsync()
     {
-        if (Profiles.Selected?.Name is not string name)
+        if (Profiles.Selected?.Name is string name)
         {
-            return;
-        }
-
-        bool confirmed = await _dialogs.ConfirmAsync(
-            "Delete the profile",
-            $"Delete the profile '{name}'? The archives it has already produced are left where they are.",
-            "Delete");
-
-        if (confirmed)
-        {
-            await _catalog.DeleteAsync(name, _closing);
+            await _operations.DeleteAsync(name);
         }
     }
 
     private async Task OnImportProfileAsync()
     {
-        if (await _filePicker.PickProfileToImportAsync() is string path
-            && await _catalog.ImportAsync(path, _closing) is string name)
+        if (await _operations.ImportAsync() is string name)
         {
             Profiles.Show(name);
         }
@@ -231,10 +171,9 @@ public sealed class ProfilesPageViewModel : ObservableObject
 
     private async Task OnExportProfileAsync()
     {
-        if (Profiles.Selected?.Name is string name
-            && await _filePicker.PickProfileExportPathAsync($"{name}.json") is string path)
+        if (Profiles.Selected?.Name is string name)
         {
-            await _catalog.ExportAsync(name, path, _closing);
+            await _operations.ExportAsync(name);
         }
     }
 }

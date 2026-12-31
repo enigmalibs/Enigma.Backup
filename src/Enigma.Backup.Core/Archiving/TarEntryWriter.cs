@@ -54,12 +54,7 @@ internal sealed class TarEntryWriter : IArchiveEntryWriter
     public async Task WriteDirectoryAsync(ScanEntry entry, CancellationToken cancellationToken)
     {
         // The trailing slash is what every other tar implementation writes for a directory.
-        PaxTarEntry tarEntry = new(TarEntryType.Directory, entry.ArchivePath + '/')
-        {
-            ModificationTime = entry.LastWriteTime,
-        };
-
-        RecordMode(tarEntry, entry.SourcePath);
+        TarEntry tarEntry = CreateEntry(TarEntryType.Directory, entry.ArchivePath + '/', entry);
 
         await _tar.WriteEntryAsync(tarEntry, cancellationToken).ConfigureAwait(false);
     }
@@ -69,19 +64,32 @@ internal sealed class TarEntryWriter : IArchiveEntryWriter
     {
         ArgumentNullException.ThrowIfNull(data);
 
-        PaxTarEntry tarEntry = new(TarEntryType.RegularFile, entry.ArchivePath)
-        {
-            ModificationTime = entry.LastWriteTime,
-            DataStream = data,
-        };
-
-        RecordMode(tarEntry, entry.SourcePath);
+        TarEntry tarEntry = CreateEntry(TarEntryType.RegularFile, entry.ArchivePath, entry);
+        tarEntry.DataStream = data;
 
         await _tar.WriteEntryAsync(tarEntry, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Makes the entry for a file or folder, with its date and its mode.</summary>
+    /// <remarks>
+    /// A PAX header is a list of lines, and .NET's reader takes a line break inside a name for the end of
+    /// one: it refuses the header, and everything after it in the archive is out of reach. A GNU header holds
+    /// the name as it is. It has no fractions of a second for the date, so only such a name gets one.
+    /// </remarks>
+    private TarEntry CreateEntry(TarEntryType type, string name, ScanEntry entry)
+    {
+        TarEntry tarEntry = name.Contains('\n', StringComparison.Ordinal)
+            ? new GnuTarEntry(type, name)
+            : new PaxTarEntry(type, name);
+
+        tarEntry.ModificationTime = entry.LastWriteTime;
+        RecordMode(tarEntry, entry.SourcePath);
+
+        return tarEntry;
+    }
+
     /// <summary>Copies the source's mode into its entry, which keeps tar's default when there is none to copy.</summary>
-    private void RecordMode(PaxTarEntry tarEntry, string sourcePath)
+    private void RecordMode(TarEntry tarEntry, string sourcePath)
     {
         try
         {

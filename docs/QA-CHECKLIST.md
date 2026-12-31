@@ -58,6 +58,10 @@ asks for the password before reading it (6.2), and the app keeps a log (8.16).
 Profiles page is that same list, with a form to edit one in (§2). `Save as…` and `Rename…` are gone. The
 exclude patterns are behind a switch that starts at `Hidden`, or at `Shown` in a profile that has some (3.4).
 
+**Since 1.9.0 Verify reads the whole archive**, as a restore does (§6), and the Settings page can have that done after
+every backup (8.17). A restore asks about what it cannot write (5.9) and about an archive that has changed (5.8).
+An archive is named `….partial` until it is finished (4.13), and a backup that lacks something ends amber.
+
 ## 1. The artifact itself
 
 | # | Check | L | W |
@@ -122,6 +126,8 @@ exclude patterns are behind a switch that starts at `Hidden`, or at `Shown` in a
 | 4.10 | The outcome lists the counts, the duration and the output path, labels aligned in one column | ☐ | ☐ |
 | 4.11 | Pointing the output folder *inside* an input folder still works (it excludes itself) | ☐ | ☐ |
 | 4.12 | On a folder of tens of thousands of small files, the run dialog appears at once, its bar moves, and `Cancel` answers at once — during the scan and during the archiving alike | ☐ | ☐ |
+| 4.13 | While a large backup runs, the archive in the output folder is called `….partial`; it has its real name, and its `.sha256` file, only when the outcome appears | ☐ | ☐ |
+| 4.14 | Linux only: a named pipe in the source (`mkfifo qa/source/pipe`) does not hold the backup up; the outcome names it among the warnings | ☐ | — |
 
 ## 5. Restore
 
@@ -134,16 +140,19 @@ exclude patterns are behind a switch that starts at `Hidden`, or at `Shown` in a
 | 5.5 | *Apply to all* on that dialog stops it reappearing for the remaining files | ☐ | ☐ |
 | 5.6 | The run dialog says `Restoring` (not `Backing up`) and its `Cancel` stops the restore | ☐ | ☐ |
 | 5.7 | Restoring a large file over an existing one with **Overwrite**, and pressing `Cancel` part-way, leaves the existing file as it was, and no `.….restoring` file beside it | ☐ | ☐ |
+| 5.8 | Flipping one byte in an unencrypted archive and restoring it asks **The archive has changed** before anything is written; `Cancel` leaves the destination untouched | ☐ | ☐ |
+| 5.9 | Restoring over a destination in which a folder of the archive's cannot be written (`chmod 500` / deny write in the ACL) asks **Skip / Retry / Stop the restore** above the run dialog. Making the folder writable and pressing **Retry** restores the file; **Skip** lists it in the outcome, amber | ☐ | ☐ |
 
 ## 6. Verify
 
 | # | Check | L | W |
 |---|-------|---|---|
 | 6.1 | Verifying a fresh archive succeeds — **Done**, green | ☐ | ☐ |
-| 6.2 | Verifying the encrypted archive prompts in-window for the password **before** it starts reading, and authenticates every block; dismissing the prompt still compares the checksum, and the outcome says what was left out | ☐ | ☐ |
+| 6.2 | Verifying the encrypted archive prompts in-window for the password **before** it starts reading, and authenticates every block; dismissing the prompt still compares the checksum, and the outcome says what was not checked | ☐ | ☐ |
 | 6.3 | Flipping one byte in the archive makes verify fail — **Something went wrong**, red, with the reason in the outcome | ☐ | ☐ |
-| 6.4 | Editing the `.sha256` sidecar makes verify fail | ☐ | ☐ |
+| 6.4 | Editing the `.sha256` sidecar makes verify fail; for the encrypted archive, with its password, the outcome says that the checksum file may be what is wrong | ☐ | ☐ |
 | 6.5 | The run dialog says `Checking the archive`, and each run opens a dialog of its own — nothing of the previous run is left on screen | ☐ | ☐ |
+| 6.6 | Without its `.sha256` sidecar, the encrypted archive still asks for its password and verifies green; the unencrypted one is read to the end and ends amber | ☐ | ☐ |
 
 ## 7. Errors and cancellation
 
@@ -170,7 +179,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 
 | # | Check | L | W |
 |---|-------|---|---|
-| 8.1 | The gear at the foot of the rail opens the **Settings** page: an **Appearance**, a **Storage** and an **About** section, laid out like Enigma.Launchpad's | ☐ | ☐ |
+| 8.1 | The gear at the foot of the rail opens the **Settings** page: an **Appearance**, a **Backups**, a **Storage** and an **About** section, laid out like Enigma.Launchpad's | ☐ | ☐ |
 | 8.2 | Choosing `Light` and then `Dark` repaints the whole app at once — the rail, the pages, editors, cards and buttons | ☐ | ☐ |
 | 8.3 | `System` returns the app to following the desktop's own light/dark setting | ☐ | ☐ |
 | 8.4 | There is no OK button: the choice is already applied, and leaving the page keeps it | ☐ | ☐ |
@@ -182,10 +191,11 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.10 | A **Storage** card names the config folder and carries an **Open folder** button | ☐ | ☐ |
 | 8.11 | `Open folder` shows that folder in the desktop's file manager, with `settings.json` and `profiles/` in it | ☐ | ☐ |
 | 8.12 | On a fresh config — nothing written yet — `Open folder` **creates** the folder and opens it rather than reporting an error | ☐ | ☐ |
-| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.8.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.8.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
+| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.9.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.9.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
-| 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
+| 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, the check after a backup, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
 | 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
+| 8.17 | With *Check each archive after writing it* on, a backup goes on to `Checking what was written` in the same dialog and ends with *It was read back and is intact*; `Cancel` during the check keeps the archive and says that it was not checked | ☐ | ☐ |
 
 ## 9. Pattern inputs
 
@@ -238,6 +248,50 @@ machine that has the **.NET 10 runtime** (the MSI is the framework-dependent pub
 | 11.3 | *Apps & features* lists **Enigma Backup**, version `X.Y.Z`, publisher `Josué Clément`, with the app icon | — | ☐ |
 | 11.4 | Installing a later MSI over an earlier one replaces it: *Apps & features* lists one **Enigma Backup**, at the new version | — | ☐ |
 | 11.5 | Uninstalling removes the folder and both shortcuts, and leaves `%APPDATA%\Enigma.Backup` (profiles and preferences) as it was | — | ☐ |
+
+---
+
+## What was verified for 1.9.0
+
+**Against the Linux x64 zip** (`Enigma.Backup-1.9.0-linux-x64.zip`, built here with `./publish.sh` and extracted to
+a scratch folder). The app ran in a private session on a virtual KDE screen and was driven through the
+**accessibility tree** (AT-SPI), with a config folder of its own and throwaway data: names with a colon, a
+backslash, a line break and accents, a date from 1965, a link, a named pipe and 40 MB of random bytes. A stand-in
+answered the desktop's file picker. Screenshots of eight steps were looked at. The Windows zip was built and
+inspected, not run.
+
+| # | Check | Result |
+|---|-------|--------|
+| 1.1 | Each zip extracts to exactly two files, the executable and `app.ico` | Pass — `app.ico` is identical to the asset in both |
+| 1.2, 1.4 | The Linux binary has its executable bit; the window's title is `Enigma Backup` | Pass |
+| 1.3 | It launches without a .NET runtime | Pass on Linux, **with the machine's only .NET folder hidden from the app**; a machine that never had one is still the maintainer's check |
+| 1.6 | `kill -TERM` ends the process | Pass, in 31 and 63 ms |
+| 1.7 | The Windows exe's *Details* | Pass by its resources: `Enigma Backup`, 1.9.0. Task Manager was not seen |
+| 3.15 | `Choose…` puts another profile on the page | Pass |
+| 4.1, 4.5, 4.6 | A Zstandard backup and its checksum file; the exclude; the empty folder | Pass — `sha256sum -c` agrees, and `tar --zstd` lists the files, without `build/` and with `empty/` |
+| 4.3 | An encrypted backup, with an accented password typed twice | Pass |
+| 4.14 | A named pipe does not hold the backup up, and the outcome names it | Pass, amber |
+| 5.1, 5.2 | Both archives restore the tree | Pass — contents compared for both, names, modes and dates for the first; the link comes back as a copy, as the outcome says |
+| 5.3 | A wrong password | Pass — red, nothing written |
+| 5.8 | An archive with one bit changed asks before it is restored; `Cancel` | Pass — nothing written |
+| 5.9 | A folder that cannot be written asks; `Retry` once it can | Pass — the restore ended green |
+| 6.1, 6.2, 6.3 | Verify: the plain archive, the encrypted one with its password, the damaged one | Pass — green, green, red |
+| 8.13 | About shows `Enigma Backup`, `Version 1.9.0`, a `Build` line and the copyright | Pass |
+| 8.16 | The log has each run, its figures and its warnings | Pass — and no password |
+| 8.17 | *Check each archive after writing it* | Pass — both backups ended with *It was read back and is intact*. `Cancel` during the check was not tried |
+
+**With small programs on the 1.8.0 and the 1.9.0 core:** each version wrote the same tree as `.tar.zst`, `.tar.gz`
+(each plain and encrypted) and `.zip`, and the other verified and restored it: ten of ten, with the same contents.
+What a zip cannot hold (Unix modes, dates before 1980) was lost in both directions alike.
+
+**With the explicit tests, on a real disk:** files of 4.5 and 9 GiB through every kind of archive, five of five.
+
+**What was *not* exercised.**
+- The **Windows x64 zip** beyond its contents, and with it every **W** column; §11 (the MSI, which only
+  Windows can build).
+- The desktop's own file picker, and the rows not listed above. The automated suite covers much of them (910
+  tests, with an end-to-end one that drives the real pipeline).
+- **Known:** closing the window during a backup leaves the unfinished archive, now named `….partial`.
 
 ---
 

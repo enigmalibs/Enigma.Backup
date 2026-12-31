@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Enigma.Backup.Core.Profiles;
+using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -17,11 +18,19 @@ internal sealed class Harness
     /// <summary>Creates a harness whose store starts empty.</summary>
     public Harness()
     {
-        Runs = new RunCoordinator(RunDialog, Dispatcher, NullLogger<RunCoordinator>.Instance);
+        Runs = new RunCoordinator(RunDialog, Dispatcher, RunLog);
         Catalog = new ProfileCatalog(Profiles, Dialogs, NullLogger<ProfileCatalog>.Instance);
-        BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, ProfileDialogs, Runs);
-        VerifyRestorePage = new VerifyRestorePageViewModel(Restores, Verifications, FilePicker, Dialogs, Runs);
-        ProfilesPage = new ProfilesPageViewModel(Catalog, CreateEditor, FilePicker, Dialogs, ProfileDialogs, Lifetime);
+        BackupPage = new BackupPageViewModel(new BackupRunner(Backups, new BackupCheck(Verifications, AppSettings, CheckLog), Dialogs, Runs), CreateEditor, Catalog, ProfileDialogs);
+        VerifyRestorePage = new VerifyRestorePageViewModel(
+            new RestoreRunner(Restores, Verifications, Dialogs, Runs),
+            new VerificationRunner(Verifications, Dialogs, Runs),
+            FilePicker,
+            Runs);
+        ProfilesPage = new ProfilesPageViewModel(
+            Catalog,
+            new ProfileFormFactory(Catalog, CreateEditor, Dialogs, Lifetime),
+            new ProfileOperations(Catalog, FilePicker, Dialogs, Lifetime),
+            ProfileDialogs);
         SettingsPage = new SettingsPageViewModel(AppSettings, Themes, Launcher, Dialogs);
         Shell = new MainWindowViewModel(BackupPage, VerifyRestorePage, ProfilesPage, SettingsPage);
     }
@@ -52,6 +61,12 @@ internal sealed class Harness
 
     /// <summary>The run dialog, recording every run it was shown.</summary>
     public FakeRunDialog RunDialog { get; } = new();
+
+    /// <summary>What the runs wrote to the log.</summary>
+    public RecordingLogger<RunCoordinator> RunLog { get; } = new();
+
+    /// <summary>What the check after a backup wrote to the log.</summary>
+    public RecordingLogger<BackupCheck> CheckLog { get; } = new();
 
     /// <summary>The dispatcher that runs everything inline.</summary>
     public ImmediateUiDispatcher Dispatcher { get; } = new();
@@ -113,7 +128,7 @@ internal sealed class Harness
     /// <param name="encrypt">Whether the profile encrypts, which decides if a password is prompted for.</param>
     public void FillEditor(bool encrypt = false)
     {
-        BackupEditor.AddInputs(["/home/jo/Documents"]);
+        BackupEditor.Inputs.AddPaths(["/home/jo/Documents"]);
         BackupEditor.OutputDirectory = "/backups";
         BackupEditor.Encrypt = encrypt;
     }

@@ -25,19 +25,23 @@ public static class OpenFile
 
     /// <summary>Breaks the one descriptor this process has open on a file.</summary>
     /// <param name="path">The full path of a file that is open now.</param>
-    public static void Break(string path)
+    /// <returns>Repairs it, the way freeing some space would. A test that needs no repair leaves it.</returns>
+    public static Action Break(string path)
     {
         int descriptor = Directory.GetFiles("/proc/self/fd")
             .Where(link => IsOpenOn(link, path))
             .Select(static link => int.Parse(Path.GetFileName(link), CultureInfo.InvariantCulture))
             .Single();
 
+        int working = Dup(descriptor);
         using SafeFileHandle full = File.OpenHandle(FullDevice, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
 
         if (Dup2((int)full.DangerousGetHandle(), descriptor) < 0)
         {
             throw new IOException($"The descriptor of '{path}' could not be replaced (error {Marshal.GetLastPInvokeError()}).");
         }
+
+        return () => Dup2(working, descriptor);
     }
 
     private static bool IsOpenOn(string link, string path)
@@ -52,6 +56,9 @@ public static class OpenFile
             return false;
         }
     }
+
+    [DllImport("libc", EntryPoint = "dup", SetLastError = true)]
+    private static extern int Dup(int existing);
 
     [DllImport("libc", EntryPoint = "dup2", SetLastError = true)]
     private static extern int Dup2(int existing, int replaced);
