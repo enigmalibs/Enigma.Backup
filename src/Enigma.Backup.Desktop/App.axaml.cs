@@ -95,10 +95,11 @@ public partial class App : Application
             services.GetRequiredService<IFolderDialogService>().SetStorageProvider(window.StorageProvider);
 
             // Ours, wired the same way and for the same reason: a launcher belongs to a window, and a
-            // run dialog to its host, and there is neither until this point. Resolved as the concrete
-            // types, because the seams the view models see name no Avalonia type at all.
+            // run dialog or a profile dialog to its host, and there is neither until this point. Resolved
+            // as the concrete types, because the seams the view models see name no Avalonia type at all.
             services.GetRequiredService<ShellLauncher>().SetTopLevel(window);
             services.GetRequiredService<RunDialog>().SetHost(window.HostRunDialog);
+            services.GetRequiredService<ProfileDialogs>().SetHost(window.HostProfileDialog);
 
             // The stored theme, applied before the window is shown so the app never opens in one
             // variant and repaints into the other. A missing or unreadable settings file leaves the

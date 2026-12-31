@@ -1,6 +1,6 @@
 # FEATURE-5494 — Profiles in a searchable list
 
-**Status:** TODO
+**Status:** IN PROGRESS
 **Type:** FEATURE (multi-phase — 2 phases)
 **Branch (per phase, at build time):** `feature/feature-5494-phaseNN-<slug>`, one branch per phase, cut from the run-branch tip.
 **Run:** feature/2026-12-31-packages-profile-list
@@ -55,7 +55,7 @@ Both get the same searchable list with a summary of the selected profile:
 
 ## PHASE01 — Choose a profile in a dialog
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 

@@ -59,6 +59,9 @@ public sealed class ProfileCatalog
     /// <summary>Every readable profile in the store, by name, in name order.</summary>
     public ObservableCollection<string> Names { get; } = [];
 
+    /// <summary>Every readable profile in the store, as it was last read, in name order.</summary>
+    public IEnumerable<BackupProfile> Profiles => Names.Select(name => _profiles[name]);
+
     /// <summary>Whether a profile of that name was read.</summary>
     /// <param name="name">The profile's name; compared without regard to case, as the store does.</param>
     public bool Contains(string name) => _profiles.ContainsKey(name);

@@ -77,19 +77,20 @@ Invariants that are easy to violate and must be preserved:
   console from Core; the Desktop implements those interfaces with dialogs, tests implement them
   programmatically.
 - **The Desktop's view models never name Avalonia either.** File pickers, dialogs, the run dialog, the
-  theme variant, opening a folder on the desktop, and UI-thread marshaling enter through
-  `IFilePicker` / `IDialogService` / `IRunDialog` / `IThemeSwitcher` / `IShellLauncher` / `IUiDispatcher`
+  profile dialogs, the theme variant, opening a folder on the desktop, and UI-thread marshaling enter through
+  `IFilePicker` / `IDialogService` / `IRunDialog` / `IProfileDialogs` / `IThemeSwitcher` / `IShellLauncher` /
+  `IUiDispatcher`
   (`Desktop/Services/`, with the Avalonia
   implementations beside them); only the Views, `App` and those implementations touch Avalonia types.
   That includes the rail: its `NavigationItem`s are controls, so `MainWindow`'s code-behind builds them
   and syncs the selection with `MainWindowViewModel.CurrentPage` (an `AppPage`); the pages are shown and
   hidden, never rebuilt, so each keeps its state.
-  `IShellLauncher` and `IRunDialog` are the two whose implementations are *also* registered under their
-  concrete types, because `App` has to hand `ShellLauncher` the window's `TopLevel` and `RunDialog` its
-  `ContentDialog` host, and the interfaces deliberately name no Avalonia type — each pair resolves to one
-  instance, and tests pin that they do.
+  `IShellLauncher`, `IRunDialog` and `IProfileDialogs` are the three whose implementations are *also*
+  registered under their concrete types, because `App` has to hand `ShellLauncher` the window's `TopLevel`
+  and `RunDialog` and `ProfileDialogs` their `ContentDialog` hosts, and the interfaces deliberately name no
+  Avalonia type — each pair resolves to one instance, and tests pin that they do.
   This is what keeps `Enigma.Backup.Desktop.Tests` headless — including the end-to-end test that drives
-  the real pipeline through the real container, which therefore has to register fakes for the two seams
+  the real pipeline through the real container, which therefore has to register fakes for the seams
   whose real implementations reach for a host control.
 - **The control library's own services are consumed only inside `Desktop/Services/`, behind those
   interfaces — no view model ever injects one.** `IContentDialogService` hands the caller an Avalonia
@@ -100,10 +101,12 @@ Invariants that are easy to violate and must be preserved:
   the first call throws. The overlay, info-bar and navigation services are registered with the set and
   never called: their hosts are not in the window. Since dialogs and pickers no longer need an owner
   `Window`, nothing supplies one: don't reintroduce a service that holds the main window.
-- **`MainWindow.axaml`'s root `Panel` ends with `HostRunDialog` → `HostDialog`, in that order.** Both
-  are `ContentDialog`s, and a `Panel` z-stacks its children: a mid-run decision (unreadable file,
-  restore conflict, password) is raised *while* the run dialog is open — behind it, the question cannot
-  be clicked and the app looks hung.
+- **`MainWindow.axaml`'s root `Panel` ends with `HostProfileDialog` → `HostRunDialog` → `HostDialog`, in
+  that order.** All are `ContentDialog`s, and a `Panel` z-stacks its children: a mid-run decision
+  (unreadable file, restore conflict, password) is raised *while* the run dialog is open — behind it, the
+  question cannot be clicked and the app looks hung. `HostProfileDialog` is for the dialogs that show
+  profiles: `LargeDialogSize` sizes it as the window is resized, and its `fill` class stops the library from
+  scrolling the content, so that a list in it scrolls by itself under a fixed search box.
 - **A run lives in a dialog of its own, and it must always end closable.** `IRunDialog` (implemented
   by `Services/RunDialog` on `HostRunDialog`, its content `Views/RunView`) shows one `RunViewModel` per
   run: progress and Cancel while it runs, then — in the same dialog — the outcome and Close. The

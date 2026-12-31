@@ -15,8 +15,9 @@ namespace Enigma.Backup.Desktop.Views;
 /// <summary>The application's only real window.</summary>
 /// <remarks>
 /// The code-behind holds exactly what a view model cannot: the rail's items, which are controls; dropped
-/// files, which arrive as platform storage items and leave as plain paths; and the first read of the
-/// profile store, which waits until the window is on screen.
+/// files, which arrive as platform storage items and leave as plain paths; the size of the large dialogs,
+/// which follows the window's; and the first read of the profile store, which waits until the window is on
+/// screen.
 /// </remarks>
 public partial class MainWindow : Window
 {
@@ -42,6 +43,8 @@ public partial class MainWindow : Window
 
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+
+        SizeChanged += OnSizeChanged;
     }
 
     /// <summary>Creates the window around its view model.</summary>
@@ -83,6 +86,13 @@ public partial class MainWindow : Window
         {
             refresh.Execute(null);
         }
+    }
+
+    private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        Size size = LargeDialogSize.For(e.NewSize);
+        HostProfileDialog.DialogWidth = size.Width;
+        HostProfileDialog.DialogHeight = size.Height;
     }
 
     private NavigationItem Item(AppPage page, string header, PhosphorIcon icon)

@@ -67,20 +67,35 @@
       <Setter Property="Margin" Value="0,0,6,4" />
     </Style>
 
-    <!-- The lists sit on their own surface inside the panel, so a long path reads as being *in* a box. -->
+    <!-- The lists, and the summary beside one, sit on their own surface inside the panel, so a long path
+         reads as being *in* a box. Two styles, because the two controls share no type that has these
+         properties. -->
     <Style Selector="ListBox.framed">
       <Setter Property="Background" Value="{DynamicResource EnigmaSurfaceLowBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource EnigmaBorderSubtleBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="4" />
     </Style>
+    <Style Selector="Border.framed">
+      <Setter Property="Background" Value="{DynamicResource EnigmaSurfaceLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource EnigmaBorderSubtleBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <!-- A dialog whose content fills the card and scrolls by itself. The library scrolls the content
+         instead, which gives it all the height it asks for: a list would then be as tall as its rows, and
+         push the search box out of the card. -->
+    <Style Selector="contentDialog|ContentDialog.fill /template/ Border#PART_Card > Grid > ScrollViewer">
+      <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+    </Style>
   </Window.Styles>
 
   <!--
-    A Panel z-stacks its children, so the two dialog hosts come last and draw over the app. Their order
-    is deliberate: the run dialog sits *below* the question host, because a mid-run decision (an
-    unreadable file, a restore conflict, a password) is raised while the run is on screen, and a
-    question behind the run dialog cannot be clicked — the app would look hung. Swap these two and a
+    A Panel z-stacks its children, so the three dialog hosts come last and draw over the app. Their order
+    is deliberate: the question host is the last, because the other two raise questions while they are on
+    screen — a run about an unreadable file, a restore conflict or a password — and a question behind the
+    dialog that asked it cannot be clicked: the app would look hung. Put the run dialog above it and a
     backup that hits an unreadable file becomes unanswerable.
   -->
   <Panel>
@@ -109,6 +124,15 @@
       </Panel>
 
     </DockPanel>
+
+    <!-- The large dialogs that show profiles. A host of its own, because the question host shows one dialog
+         at a time and is sized for a question; this one takes most of the window, and the code-behind
+         keeps it so as the window is resized. On the window's own surface, like the pages. -->
+    <contentDialog:ContentDialog x:Name="HostProfileDialog"
+                                 Classes="secondary fill"
+                                 OverlayBrush="{DynamicResource EnigmaOverlayBrush}"
+                                 DialogMinWidth="0"
+                                 DialogMaxWidth="Infinity" />
 
     <!-- The run dialog: one backup, restore or verification, from its first report to its outcome. A
          host of its own, below the question host, because a run asks its questions (an unreadable

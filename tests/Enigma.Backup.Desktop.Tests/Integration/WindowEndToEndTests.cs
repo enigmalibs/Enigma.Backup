@@ -328,6 +328,7 @@ public sealed class WindowEndToEndTests
             services.AddSingleton<IFilePicker>(FilePicker);
             services.AddSingleton<IDialogService>(Dialogs);
             services.AddSingleton<IRunDialog>(RunDialog);
+            services.AddSingleton<IProfileDialogs>(ProfileDialogs);
             services.AddSingleton<IUiDispatcher>(new ImmediateUiDispatcher());
 
             // Nothing in these flows opens a folder or a link, but the real launcher is one more seam
@@ -362,6 +363,8 @@ public sealed class WindowEndToEndTests
         public FakeDialogService Dialogs { get; } = new();
 
         public FakeRunDialog RunDialog { get; } = new();
+
+        public FakeProfileDialogs ProfileDialogs { get; } = new();
 
         public FakeShellLauncher Launcher { get; } = new();
 

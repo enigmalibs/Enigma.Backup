@@ -79,9 +79,10 @@ preferences survive an uninstall — nor any backup you wrote.
 The window has a narrow rail on the left — hover an icon for its name — that switches between its
 pages: **Backup**, **Verify & Restore** and **Profiles**, with **Settings** at its foot. **Backup**
 comes first, in two sections, top to bottom. **Input** starts with a choice: **Files and folders**,
-picked on the page for this backup only, or **A profile** saved on the Profiles page — then a
-drop-down of your profiles and a summary of what the chosen one backs up, as last saved, while
-**Output** shows its folder and options without letting you change them here. The page opens on
+picked on the page for this backup only, or **A profile** saved on the Profiles page. `Choose…` lists
+your profiles in a large dialog, with a summary of the selected one: type part of a name, a folder or a
+pattern to find it, and press Enter. The page then shows what the chosen profile backs up, as last
+saved, and **Output** its folder and options, without letting you change them here. The page opens on
 **A profile** when you have one. For files and folders:
 
 1. **Input → Files, folders and patterns to back up** — `Add files…`, `Add folder…`, or drop them on

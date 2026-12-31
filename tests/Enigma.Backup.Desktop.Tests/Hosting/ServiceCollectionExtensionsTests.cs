@@ -71,6 +71,7 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.IsType<FilePicker>(provider.GetRequiredService<IFilePicker>());
         Assert.IsType<DialogService>(provider.GetRequiredService<IDialogService>());
         Assert.IsType<RunDialog>(provider.GetRequiredService<IRunDialog>());
+        Assert.IsType<ProfileDialogs>(provider.GetRequiredService<IProfileDialogs>());
         Assert.IsType<ThemeSwitcher>(provider.GetRequiredService<IThemeSwitcher>());
         Assert.IsType<ShellLauncher>(provider.GetRequiredService<IShellLauncher>());
     }
@@ -119,6 +120,19 @@ public sealed class ServiceCollectionExtensionsTests
 
         Assert.Same(provider.GetRequiredService<RunDialog>(), provider.GetRequiredService<IRunDialog>());
         Assert.Same(provider.GetRequiredService<IRunDialog>(), provider.GetRequiredService<IRunDialog>());
+    }
+
+    /// <remarks>
+    /// Wired by <c>App</c> as the run dialog is, and one instance for the same reason: a second one would
+    /// be one nobody handed a host.
+    /// </remarks>
+    [Fact]
+    public void TheProfileDialogsAppWiresAreTheOnesThePagesOpen()
+    {
+        using ServiceProvider provider = Build();
+
+        Assert.Same(provider.GetRequiredService<ProfileDialogs>(), provider.GetRequiredService<IProfileDialogs>());
+        Assert.Same(provider.GetRequiredService<IProfileDialogs>(), provider.GetRequiredService<IProfileDialogs>());
     }
 
     /// <remarks>

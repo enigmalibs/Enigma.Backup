@@ -19,7 +19,7 @@ internal sealed class Harness
     {
         Runs = new RunCoordinator(RunDialog, Dispatcher, NullLogger<RunCoordinator>.Instance);
         Catalog = new ProfileCatalog(Profiles, Dialogs, NullLogger<ProfileCatalog>.Instance);
-        BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, Runs);
+        BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, ProfileDialogs, Runs);
         VerifyRestorePage = new VerifyRestorePageViewModel(Restores, Verifications, FilePicker, Dialogs, Runs);
         ProfilesPage = new ProfilesPageViewModel(Catalog, CreateEditor, FilePicker, Dialogs, Lifetime);
         SettingsPage = new SettingsPageViewModel(AppSettings, Themes, Launcher, Dialogs);
@@ -43,6 +43,9 @@ internal sealed class Harness
 
     /// <summary>The scripted dialogs.</summary>
     public FakeDialogService Dialogs { get; } = new();
+
+    /// <summary>The scripted dialogs that show profiles.</summary>
+    public FakeProfileDialogs ProfileDialogs { get; } = new();
 
     /// <summary>The app's lifetime, which a test ends to see what closing the app stops.</summary>
     public FakeAppLifetime Lifetime { get; } = new();
