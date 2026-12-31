@@ -103,7 +103,7 @@
 | CODE-REVIEW-795F | [Critical] Restore every name archived       | DONE      | docs/plan/CODE-REVIEW-795F.md |
 | CODE-REVIEW-A1C6 | [High] Skip or retry a failed entry          | DONE      | docs/plan/CODE-REVIEW-A1C6.md |
 | CODE-REVIEW-DFCD | [High] Cut gzip never looks complete         | DONE      | docs/plan/CODE-REVIEW-DFCD.md |
-| CODE-REVIEW-CDEF | [High] Pre-1970 dates in a tar               | TODO      | docs/plan/CODE-REVIEW-CDEF.md |
+| CODE-REVIEW-CDEF | [High] Pre-1970 dates in a tar               | DONE      | docs/plan/CODE-REVIEW-CDEF.md |
 | CODE-REVIEW-5A28 | [High] Archive regular files only            | TODO      | docs/plan/CODE-REVIEW-5A28.md |
 | CODE-REVIEW-8488 | [High] Archive on disk before success        | TODO      | docs/plan/CODE-REVIEW-8488.md |
 | CODE-REVIEW-DCBB | [High] Round trips of untidy trees           | TODO      | docs/plan/CODE-REVIEW-DCBB.md |
@@ -124,3 +124,5 @@
 | FEATURE-F77E     | Release 1.9.0                                | TODO      | docs/plan/FEATURE-F77E.md     |
 
 > `CODE-REVIEW-A2F7` abandoned — the finding (TEST-04) recommends no change: the bare `.Tests` is this repository's name on purpose, recorded in `CLAUDE.md` by `CODE-REVIEW-1FF5`.
+
+> `CODE-REVIEW-CDEF` the finding (EXC-04) did not reproduce: .NET archives and restores dates before 1970, whatever the documentation of `TarEntry.ModificationTime` says. Tests hold that in place, and no code changed.

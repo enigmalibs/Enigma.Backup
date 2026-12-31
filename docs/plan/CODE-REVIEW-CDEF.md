@@ -1,6 +1,6 @@
 # CODE-REVIEW-CDEF — [High] Pre-1970 dates in a tar
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-cdef-pre-1970-dates`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

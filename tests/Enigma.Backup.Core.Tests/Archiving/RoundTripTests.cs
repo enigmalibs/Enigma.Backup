@@ -122,6 +122,58 @@ public sealed class RoundTripTests
         Assert.Equal(directoryTime, FileTree.LastWriteTime(temp.Resolve("restored/source/nested")), TimeSpan.FromSeconds(1));
     }
 
+    /// <remarks>
+    /// The documentation of <c>TarEntry.ModificationTime</c> says that a date before 1970 throws. It does not,
+    /// and such files are real: 1601 is what a date of zero is to Windows. Were a later runtime to do what it
+    /// says, one of them would end a whole backup.
+    /// </remarks>
+    [Theory]
+    [InlineData(CompressionAlgorithm.Zstd, 1965)]
+    [InlineData(CompressionAlgorithm.Zstd, 1920)]
+    [InlineData(CompressionAlgorithm.Gzip, 1965)]
+    [InlineData(CompressionAlgorithm.Gzip, 1920)]
+    public async Task BackupAndRestore_KeepDatesBefore1970(CompressionAlgorithm compression, int year)
+    {
+        using TempDirectory temp = new();
+        DateTimeOffset date = new(year, 5, 4, 3, 2, 1, TimeSpan.Zero);
+        File.SetLastWriteTimeUtc(temp.WriteFile("source/nested/old.txt", "hello"), date.UtcDateTime);
+        Directory.SetLastWriteTimeUtc(temp.Resolve("source/nested"), date.UtcDateTime);
+
+        BackupResult backup = await RunBackupAsync(temp, compression);
+        await RestoreAsync(backup.OutputPath, temp.Resolve("restored"));
+
+        Assert.Empty(backup.Warnings);
+        Assert.Equal(date, FileTree.LastWriteTime(temp.Resolve("restored/source/nested/old.txt")));
+        Assert.Equal(date, FileTree.LastWriteTime(temp.Resolve("restored/source/nested")));
+    }
+
+    [Fact]
+    public async Task Backup_OfAFileFrom1601_StillFinishes()
+    {
+        using TempDirectory temp = new();
+        File.SetLastWriteTimeUtc(temp.WriteFile("source/zero.txt", "hello"), new DateTime(1601, 1, 1, 0, 0, 1, DateTimeKind.Utc));
+
+        BackupResult backup = await RunBackupAsync(temp, CompressionAlgorithm.Zstd);
+        await RestoreAsync(backup.OutputPath, temp.Resolve("restored"));
+
+        // Not every file system can store that year, so what is compared is the copy with the original.
+        Assert.Equal(
+            FileTree.LastWriteTime(temp.Resolve("source/zero.txt")),
+            FileTree.LastWriteTime(temp.Resolve("restored/source/zero.txt")));
+    }
+
+    [Fact]
+    public async Task Backup_ToAZip_GivesAFileFromBefore1980TheEarliestDateAZipHas()
+    {
+        using TempDirectory temp = new();
+        File.SetLastWriteTimeUtc(temp.WriteFile("source/old.txt", "hello"), new DateTime(1965, 5, 4, 0, 0, 0, DateTimeKind.Utc));
+
+        BackupResult backup = await RunBackupAsync(temp, CompressionAlgorithm.Zip);
+        await RestoreAsync(backup.OutputPath, temp.Resolve("restored"));
+
+        Assert.Equal(new DateTime(1980, 1, 1), File.GetLastWriteTime(temp.Resolve("restored/source/old.txt")));
+    }
+
     [Fact]
     public async Task Restore_KeepsTheExecutableBit()
     {
