@@ -25,7 +25,7 @@ qa/
 Legend: **L** = Linux x64 · **W** = Windows x64. Tick both.
 
 **Since 1.1.0 the app asks its questions inside the window.** Every dialog below — the password, a
-profile name, a confirmation, a decision — is raised over a dimmed main window rather than as a
+profile's form, a confirmation, a decision — is raised over a dimmed main window rather than as a
 separate window of its own, so there is no title-bar ✕ and **Escape or a click on the dimmed area**
 is what cancels one. **Since 1.6.0 a run is shown in a dialog of its own**: its progress and
 `Cancel` while it runs, then — in the same dialog — its outcome and `Close`. There is no banner and no
@@ -71,23 +71,23 @@ asks for the password before reading it (6.2), and the app keeps a log (8.16).
 
 | # | Check | L | W |
 |---|-------|---|---|
-| 2.1 | On the **Profiles** page, `New` clears the editor; the Profile card reads `Not saved as a profile yet.` once anything is edited | ☐ | ☐ |
-| 2.2 | `Save` prompts for a name **in the window**, over a dimmed background; the Profile card then reads `Saved.` | ☐ | ☐ |
-| 2.3 | The profile survives a restart — reopen the app and it is in the drop-down, fully populated | ☐ | ☐ |
+| 2.1 | The **Profiles** page lists every profile beside a summary of the selected one; the search works as in 3.15, and `Edit…`, `Duplicate…`, `Delete…` and `Export…` are greyed out while nothing is selected | ☐ | ☐ |
+| 2.2 | `New…` opens an empty form over most of the window, with the name focused. `Save` is greyed out until the name can be used; once saved, the form closes and the new profile is selected | ☐ | ☐ |
+| 2.3 | The profile survives a restart — reopen the app and it is in the list, and `Edit…` (or Enter, or a double-click) shows everything it was given | ☐ | ☐ |
 | 2.4 | The `.json` file is in `%APPDATA%\Enigma.Backup\profiles` / `~/.config/Enigma.Backup/profiles` | ☐ | ☐ |
-| 2.5 | `Save as…` refuses a name already taken (its OK button greys out); `Rename…` accepts the profile's own name | ☐ | ☐ |
+| 2.5 | The form refuses a name another profile has, or one that cannot be a file name, and says why; `Edit…` accepts the profile's own name. A profile renamed there leaves no file under its old name, and `Duplicate…` starts from "… copy" | ☐ | ☐ |
 | 2.6 | `Delete…` asks first, and does nothing when declined | ☐ | ☐ |
 | 2.7 | `Export…` writes a `.json` to an arbitrary folder; `Import…` reads one back in | ☐ | ☐ |
-| 2.8 | Switching profiles with unsaved edits discards them (the Profile card warned: *Unsaved changes.*); going to another page and back keeps them | ☐ | ☐ |
-| 2.9 | On a name prompt, **Enter** confirms and **Escape** cancels; a click on the dimmed area also cancels | ☐ | ☐ |
-| 2.10 | Each dialog carries a header icon matching what it is asking (a pencil to name, a warning to confirm a delete) | ☐ | ☐ |
+| 2.8 | `Cancel`, Escape or a click outside a form with unsaved changes asks *Discard the changes?* above it; answering `Cancel` returns to the form as it was typed. Without changes the form just closes | ☐ | ☐ |
+| 2.9 | A save that fails (make the `profiles` folder read-only) says why above the form, which stays as it was typed; `Save` works again once the folder does. **Enter** in the form does not save | ☐ | ☐ |
+| 2.10 | Each question carries a header icon matching what it is asking (an asterisk for a pattern, a warning to confirm a delete) | ☐ | ☐ |
 
 ## 3. Inputs, excludes and command enablement
 
 | # | Check | L | W |
 |---|-------|---|---|
-| 3.1 | `Add files…` and `Add folder…` both add to the list — on Backup and on Profiles alike | ☐ | ☐ |
-| 3.2 | Dropping files/folders on the Backup page (on **Files and folders**) or the Profiles page adds them to that page's list; on the other pages, and on Backup while **A profile** is chosen, a drop is refused | ☐ | ☐ |
+| 3.1 | `Add files…` and `Add folder…` both add to the list — on Backup and in a profile's form alike | ☐ | ☐ |
+| 3.2 | Dropping files/folders on the Backup page (on **Files and folders**) or while a profile's form is open adds them to its list; on the other pages, on Profiles without a form, and on Backup while **A profile** is chosen, a drop is refused | ☐ | ☐ |
 | 3.3 | `Remove` takes out the selected entry; `Remove all` empties the list | ☐ | ☐ |
 | 3.4 | *Exclude patterns* is a card whose switch reads `Hidden`; switched to `Shown`, typing `**/build/**` in its field and pressing **Enter** (or `Add`) lists it, and `Remove` takes it away. Switched back to `Hidden` with a pattern listed, the card still counts it and the backup still leaves `build/` out | ☐ | ☐ |
 | 3.5 | **Back up** is disabled with no inputs, and with no output folder — and the line beside it says which is missing | ☐ | ☐ |
@@ -96,11 +96,11 @@ asks for the password before reading it (6.2), and the app keeps a log (8.16).
 | 3.8 | At the window's **minimum size** nothing overlaps — the pages scroll, and **Back up** stays in view at the foot of Backup | ☐ | ☐ |
 | 3.9 | `Add pattern…` sits beside `Add files…` and `Add folder…`; at the minimum width the five buttons wrap to two rows and all stay pressable (the rule itself is §9) | ☐ | ☐ |
 | 3.10 | The rail shows **Backup**, **Verify & Restore** and **Profiles** as icons, with **Settings** at its foot, each naming its page on hover; the selected one is highlighted, and clicking the other switches the page and keeps what the first one held | ☐ | ☐ |
-| 3.11 | Each page opens with its icon, name and one sentence; Backup holds two sections, **Input** and **Output**, and no profile button at all; the profile drop-down and its seven buttons are on **Profiles** | ☐ | ☐ |
+| 3.11 | Each page opens with its icon, name and one sentence; Backup holds two sections, **Input** and **Output**, and changes no profile; the six buttons that do are on **Profiles**, above the list | ☐ | ☐ |
 | 3.12 | With at least one profile saved, Backup opens on **A profile** with the first one chosen: Input shows its summary (each folder, each pattern as `pattern in folder`, what it leaves out), Output shows its folder and options greyed out under *Set by the profile*; with none, it opens on **Files and folders** | ☐ | ☐ |
-| 3.13 | **Back up** on a profile writes `<Profile>_…` archives exactly as last saved — an unsaved edit on the Profiles page is not in it; saving that edit updates the summary at once | ☐ | ☐ |
-| 3.14 | `Choose…` on Backup opens a dialog over most of the window, on the current profile, with the search box focused. Typing part of a name, a folder or a pattern shortens the list; ↑/↓ move the selection from the search box; Enter, a double-click and `Choose` choose; Escape, `Cancel` and a click outside change nothing. A search nothing matches says so and greys `Choose` out | ☐ | ☐ |
+| 3.13 | **Back up** on a profile writes `<Profile>_…` archives exactly as last saved — an edit that was not saved is not in it; saving one updates the summary at once | ☐ | ☐ |
 | 3.14 | Maximised, every page's header, cards and — on Backup — the **Back up** row sit in one column of at most 900 px, **centred** right of the rail, the header's left edge over the cards'; at the minimum width the column fills the page and nothing scrolls sideways | ☐ | ☐ |
+| 3.15 | `Choose…` on Backup opens a dialog over most of the window, on the current profile, with the search box focused. Typing part of a name, a folder or a pattern shortens the list; ↑/↓ move the selection from the search box; Enter, a double-click and `Choose` choose; Escape, `Cancel` and a click outside change nothing. A search nothing matches says so and greys `Choose` out | ☐ | ☐ |
 
 ## 4. Backup
 

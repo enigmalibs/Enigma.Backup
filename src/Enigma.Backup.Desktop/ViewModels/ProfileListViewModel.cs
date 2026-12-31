@@ -81,13 +81,16 @@ public sealed class ProfileListViewModel : ObservableObject
         ShowMatches(Selected?.Name, index);
     }
 
-    /// <summary>Selects a profile by name, and drops a search that could be hiding it.</summary>
-    /// <param name="name">The profile's name; one that is not in the list changes nothing but the search.</param>
+    /// <summary>Selects a profile by name, and drops a search that hides it.</summary>
+    /// <param name="name">The profile's name; one there is no profile of selects nothing else.</param>
     public void Show(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        SearchText = string.Empty;
+        if (IndexOf(name) < 0)
+        {
+            SearchText = string.Empty;
+        }
 
         int index = IndexOf(name);
         if (index >= 0)

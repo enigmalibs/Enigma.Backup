@@ -106,10 +106,11 @@ saved, and **Output** its folder and options, without letting you change them he
    shows the phase, the current file, the percentage and `Cancel`. When the run ends, the same dialog
    turns to the outcome: how it went, the counts, the duration, the output path, and a prominent list
    of anything skipped — including any pattern that matched nothing. `Close` puts it away.
-7. **Profiles** is a page of its own: pick a saved profile from the drop-down, or start from `New`. A
-   profile is the same Input and Output, saved under a name to run again from the Backup page; `Save`,
-   `Save as…`, `Rename…`, `Delete…`, `Import…` and `Export…` are under the drop-down. Unsaved edits
-   are marked `Unsaved changes.` on the Profile card, and switching profiles discards them.
+7. **Profiles** is a page of its own: the same searchable list as `Choose…`, with a summary of the
+   selected profile. A profile is the same Input and Output, saved under a name to run again from the
+   Backup page. `New…`, `Edit…` (or Enter, or a double-click) and `Duplicate…` open it in a form of its
+   own, where the name can be changed too; `Save` closes the form, and leaving it with unsaved changes
+   asks first. `Delete…`, `Import…` and `Export…` are beside them.
 8. **Verify & Restore** is a page of its own on the rail, because neither one reads anything from a
    profile: **Verify…** re-reads an archive and checks it against its sidecar, **Restore…** asks for
    an archive and a destination. Both run in the same dialog as a backup.

@@ -99,28 +99,6 @@ public sealed class DialogService : IDialogService
             cancellationToken);
 
     /// <inheritdoc />
-    public Task<string?> RequestProfileNameAsync(ProfileNameRequest request, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return ShowAsync(
-            new ProfileNameDialogViewModel(request),
-            static viewModel => new ProfileNameDialog(viewModel),
-            static (viewModel, dialog) =>
-            {
-                dialog.Title = viewModel.Title;
-                dialog.IconData = ThemeAssets.Glyph(PhosphorIcon.PencilSimple);
-                dialog.PrimaryButtonText = "OK";
-                dialog.PrimaryButtonCommand = viewModel.AcceptCommand;
-                dialog.CloseButtonText = "Cancel";
-                dialog.CloseButtonCommand = viewModel.CancelCommand;
-                dialog.DefaultButton = DefaultButton.Primary;
-            },
-            static viewModel => viewModel.Result,
-            cancellationToken);
-    }
-
-    /// <inheritdoc />
     public Task<PatternInput?> RequestPatternInputAsync(CancellationToken cancellationToken = default) =>
         ShowAsync(
             new PatternInputDialogViewModel(_filePicker),

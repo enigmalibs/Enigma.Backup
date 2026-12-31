@@ -64,7 +64,7 @@
       </Button>
     </WrapPanel>
 
-    <TextBlock Text="Files and folders dropped on this page are added here too."
+    <TextBlock Text="Files and folders dropped on the window are added here too."
                Classes="muted"
                FontSize="12"
                TextTrimming="CharacterEllipsis" />

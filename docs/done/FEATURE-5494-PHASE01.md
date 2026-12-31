@@ -35,7 +35,7 @@ selected one. The list and its view model are made for the Profiles page too, wh
 
 ## Documentation sweep
 
-- README, *Using it*; QA checklist, 3.14 (new); `CLAUDE.md`: the third host, the seam.
+- README, *Using it*; QA checklist, 3.15 (new); `CLAUDE.md`: the third host, the seam.
 
 ## Build/test evidence
 

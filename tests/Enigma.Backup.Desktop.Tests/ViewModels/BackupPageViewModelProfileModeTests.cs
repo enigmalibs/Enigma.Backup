@@ -132,8 +132,14 @@ public sealed class BackupPageViewModelProfileModeTests
         harness.Profiles.Seed(Harness.Profile("Documents", inputs: ["/docs"], compression: CompressionAlgorithm.Gzip, excludeGlobs: ["*.tmp"]));
         await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
 
-        // An edit on the Profiles page that has not been saved is not what a profile backup runs.
-        harness.ProfileEditor.AddInputs(["/unsaved"]);
+        // An edit on the Profiles page that was not saved is not what a profile backup runs.
+        harness.ProfileDialogs.Edits.Enqueue(static form =>
+        {
+            form.Editor.AddInputs(["/unsaved"]);
+
+            return Task.CompletedTask;
+        });
+        await harness.ProfilesPage.EditProfileCommand.ExecuteAsync(null);
 
         Assert.True(harness.BackupPage.BackupCommand.CanExecute(null));
         await harness.BackupPage.BackupCommand.ExecuteAsync(null);
@@ -187,8 +193,8 @@ public sealed class BackupPageViewModelProfileModeTests
         harness.Profiles.Seed(Harness.Profile("Documents", inputs: ["/docs"]));
         await harness.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
 
-        harness.ProfileEditor.AddInputs(["/more"]);
-        await harness.ProfilesPage.SaveProfileCommand.ExecuteAsync(null);
+        harness.ProfileDialogs.Save(static form => form.Editor.AddInputs(["/more"]));
+        await harness.ProfilesPage.EditProfileCommand.ExecuteAsync(null);
 
         Assert.Equal("Documents", harness.BackupPage.SelectedProfileName);
         Assert.Equal(2, harness.FromProfileEditor.Inputs.Count);

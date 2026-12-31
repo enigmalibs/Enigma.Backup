@@ -102,10 +102,15 @@ public sealed class ProfileListViewModelTests
     }
 
     [Fact]
-    public async Task Show_DropsTheSearch_AndSelectsTheProfileWhateverTheCase()
+    public async Task Show_SelectsTheProfileWhateverTheCase_AndDropsASearchThatHidesIt()
     {
-        ProfileListViewModel list = await ListAsync("Documents", "Photos");
-        list.SearchText = "doc";
+        ProfileListViewModel list = await ListAsync("Downloads", "Photos", "Uploads");
+        list.SearchText = "loads";
+
+        list.Show("UPLOADS");
+
+        Assert.Equal("loads", list.SearchText);
+        Assert.Equal("Uploads", list.Selected?.Name);
 
         list.Show("PHOTOS");
 

@@ -69,9 +69,10 @@ public static class ServiceCollectionExtensions
             services.TryAddSingleton<RunCoordinator>();
             services.TryAddSingleton<ProfileCatalog>();
 
-            // An editor is one page's working copy, never shared: the Backup page holds two and the
-            // Profiles page one. So the container hands out the way to make one, not an editor — a page
-            // says "a new one" itself, instead of relying on how the editor happens to be registered.
+            // An editor is a working copy, never shared: the Backup page holds two, and every form the
+            // Profiles page opens has its own. So the container hands out the way to make one, not an
+            // editor — a page says "a new one" itself, instead of relying on how the editor happens to be
+            // registered.
             services.TryAddSingleton<Func<ProfileEditorViewModel>>(static provider =>
                 () => ActivatorUtilities.CreateInstance<ProfileEditorViewModel>(provider));
 

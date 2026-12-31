@@ -21,7 +21,7 @@ internal sealed class Harness
         Catalog = new ProfileCatalog(Profiles, Dialogs, NullLogger<ProfileCatalog>.Instance);
         BackupPage = new BackupPageViewModel(Backups, CreateEditor, Catalog, Dialogs, ProfileDialogs, Runs);
         VerifyRestorePage = new VerifyRestorePageViewModel(Restores, Verifications, FilePicker, Dialogs, Runs);
-        ProfilesPage = new ProfilesPageViewModel(Catalog, CreateEditor, FilePicker, Dialogs, Lifetime);
+        ProfilesPage = new ProfilesPageViewModel(Catalog, CreateEditor, FilePicker, Dialogs, ProfileDialogs, Lifetime);
         SettingsPage = new SettingsPageViewModel(AppSettings, Themes, Launcher, Dialogs);
         Shell = new MainWindowViewModel(BackupPage, VerifyRestorePage, ProfilesPage, SettingsPage);
     }
@@ -59,9 +59,6 @@ internal sealed class Harness
     /// <summary>The Backup page's one-off backup.</summary>
     public ProfileEditorViewModel BackupEditor => BackupPage.Single;
 
-    /// <summary>The profile the Profiles page is editing.</summary>
-    public ProfileEditorViewModel ProfileEditor => ProfilesPage.Editor;
-
     /// <summary>The profile the Backup page shows, read-only, when it backs up a profile.</summary>
     public ProfileEditorViewModel FromProfileEditor => BackupPage.FromProfile;
 
@@ -77,7 +74,7 @@ internal sealed class Harness
     /// <summary>The Verify &amp; Restore page.</summary>
     public VerifyRestorePageViewModel VerifyRestorePage { get; }
 
-    /// <summary>The Profiles page, around <see cref="ProfileEditor"/>.</summary>
+    /// <summary>The Profiles page, whose forms are scripted by <see cref="ProfileDialogs"/>.</summary>
     public ProfilesPageViewModel ProfilesPage { get; }
 
     /// <summary>The preferences file.</summary>
@@ -121,12 +118,6 @@ internal sealed class Harness
         BackupEditor.Encrypt = encrypt;
     }
 
-    /// <summary>Gives the Profiles page's editor the same minimal profile <see cref="FillEditor"/> gives the Backup page.</summary>
-    public void FillProfileEditor()
-    {
-        ProfileEditor.AddInputs(["/home/jo/Documents"]);
-        ProfileEditor.OutputDirectory = "/backups";
-    }
-
-    private ProfileEditorViewModel CreateEditor() => new(FilePicker, Dialogs);
+    /// <summary>Makes an editor as the app does, for a test that needs one without a page.</summary>
+    public ProfileEditorViewModel CreateEditor() => new(FilePicker, Dialogs);
 }

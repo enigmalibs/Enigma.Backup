@@ -22,9 +22,6 @@ internal sealed class FakeDialogService : IDialogService
     /// <summary>The passwords to hand back, in order; <see langword="null"/> is a cancelled prompt.</summary>
     public Queue<string?> Passwords { get; } = new();
 
-    /// <summary>The profile names to hand back, in order; <see langword="null"/> is a cancelled prompt.</summary>
-    public Queue<string?> ProfileNames { get; } = new();
-
     /// <summary>The patterns to hand back, in order; <see langword="null"/> is a cancelled prompt.</summary>
     public Queue<PatternInput?> Patterns { get; } = new();
 
@@ -39,9 +36,6 @@ internal sealed class FakeDialogService : IDialogService
 
     /// <summary>Every password that was asked for.</summary>
     public List<(PasswordPurpose Purpose, string Subject)> PasswordRequests { get; } = [];
-
-    /// <summary>Every profile name that was asked for.</summary>
-    public List<ProfileNameRequest> ProfileNameRequests { get; } = [];
 
     /// <summary>Every failure that was raised.</summary>
     public List<BackupError> ErrorRequests { get; } = [];
@@ -76,14 +70,6 @@ internal sealed class FakeDialogService : IDialogService
         PasswordRequests.Add((purpose, subject));
 
         return Task.FromResult(Passwords.Count > 0 ? Passwords.Dequeue() : null);
-    }
-
-    /// <inheritdoc />
-    public Task<string?> RequestProfileNameAsync(ProfileNameRequest request, CancellationToken cancellationToken = default)
-    {
-        ProfileNameRequests.Add(request);
-
-        return Task.FromResult(ProfileNames.Count > 0 ? ProfileNames.Dequeue() : null);
     }
 
     /// <inheritdoc />

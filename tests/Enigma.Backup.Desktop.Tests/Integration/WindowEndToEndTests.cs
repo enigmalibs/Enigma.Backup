@@ -51,15 +51,16 @@ public sealed class WindowEndToEndTests
 
         Fixture fixture = new(temp.Combine("profiles"));
 
-        // Build the profile the way the Profiles page does, then save it through the real store.
-        Describe(fixture.ProfileEditor, source, output, compression, encrypt);
-
-        fixture.Dialogs.ProfileNames.Enqueue("Documents");
-        await fixture.ProfilesPage.SaveProfileCommand.ExecuteAsync(null);
+        // Make the profile in the Profiles page's form, which saves it through the real store.
+        fixture.ProfileDialogs.Save(form =>
+        {
+            form.Name = "Documents";
+            Describe(form.Editor, source, output, compression, encrypt);
+        });
+        await fixture.ProfilesPage.NewProfileCommand.ExecuteAsync(null);
 
         Assert.True(File.Exists(Path.Combine(fixture.ProfilesDirectory, "Documents.json")));
-        Assert.Equal("Documents", fixture.ProfilesPage.SelectedProfileName);
-        Assert.False(fixture.ProfileEditor.IsDirty);
+        Assert.Equal("Documents", fixture.ProfilesPage.Profiles.Selected?.Name);
 
         // Backed up from the Backup page, through the profile just saved — the first load of the store
         // already chose that mode, because there is a profile to choose.
@@ -188,28 +189,40 @@ public sealed class WindowEndToEndTests
         using TempDirectory temp = new();
 
         Fixture fixture = new(temp.Combine("profiles"));
-        fixture.ProfileEditor.AddInputs([temp.Path]);
-        fixture.ProfileEditor.OutputDirectory = temp.Combine("out");
-        fixture.ProfileEditor.SelectedCompression = CompressionOption.For(CompressionAlgorithm.Gzip);
-        fixture.ProfileEditor.Encrypt = true;
-        fixture.ProfileEditor.NewExcludeGlob = "*.tmp";
-        fixture.ProfileEditor.AddExcludeCommand.Execute(null);
-
-        fixture.Dialogs.ProfileNames.Enqueue("Documents");
-        await fixture.ProfilesPage.SaveProfileCommand.ExecuteAsync(null);
+        fixture.ProfileDialogs.Save(form =>
+        {
+            form.Name = "Documents";
+            form.Editor.AddInputs([temp.Path]);
+            form.Editor.OutputDirectory = temp.Combine("out");
+            form.Editor.SelectedCompression = CompressionOption.For(CompressionAlgorithm.Gzip);
+            form.Editor.Encrypt = true;
+            form.Editor.NewExcludeGlob = "*.tmp";
+            form.Editor.AddExcludeCommand.Execute(null);
+        });
+        await fixture.ProfilesPage.NewProfileCommand.ExecuteAsync(null);
 
         // A second window over the same folder sees the same profile.
         Fixture reopened = new(fixture.ProfilesDirectory);
         await reopened.ProfilesPage.RefreshProfilesCommand.ExecuteAsync(null);
 
-        Assert.Equal("Documents", reopened.ProfilesPage.SelectedProfileName);
-        Assert.Equal(temp.Path, Assert.Single(reopened.ProfileEditor.Inputs).Path);
-        Assert.Equal(CompressionAlgorithm.Gzip, reopened.ProfileEditor.SelectedCompression.Value);
-        Assert.True(reopened.ProfileEditor.Encrypt);
-        Assert.Equal("*.tmp", Assert.Single(reopened.ProfileEditor.ExcludeGlobs));
+        // Its form shows what was saved, and saving it under another name leaves one file, under that name.
+        reopened.ProfileDialogs.Save(form =>
+        {
+            Assert.Equal("Documents", form.Name);
+            Assert.Equal(temp.Path, Assert.Single(form.Editor.Inputs).Path);
+            Assert.Equal(CompressionAlgorithm.Gzip, form.Editor.SelectedCompression.Value);
+            Assert.True(form.Editor.Encrypt);
+            Assert.Equal("*.tmp", Assert.Single(form.Editor.ExcludeGlobs));
+
+            form.Name = "Papers";
+        });
+        await reopened.ProfilesPage.EditProfileCommand.ExecuteAsync(null);
+
+        Assert.Equal("Papers", reopened.ProfilesPage.Profiles.Selected?.Name);
+        Assert.Equal(["Papers.json"], Directory.GetFiles(fixture.ProfilesDirectory).Select(Path.GetFileName));
 
         // Exported to an arbitrary place, and imported back into a fresh store.
-        string exported = temp.Combine("exported", "Documents.json");
+        string exported = temp.Combine("exported", "Papers.json");
         reopened.FilePicker.ProfileExports.Enqueue(exported);
         await reopened.ProfilesPage.ExportProfileCommand.ExecuteAsync(null);
 
@@ -219,9 +232,10 @@ public sealed class WindowEndToEndTests
         elsewhere.FilePicker.ProfileImports.Enqueue(exported);
         await elsewhere.ProfilesPage.ImportProfileCommand.ExecuteAsync(null);
 
-        Assert.Equal("Documents", elsewhere.ProfilesPage.SelectedProfileName);
-        Assert.Equal("*.tmp", Assert.Single(elsewhere.ProfileEditor.ExcludeGlobs));
-        Assert.True(elsewhere.ProfileEditor.Encrypt);
+        ProfileSummary imported = Assert.IsType<ProfileSummary>(elsewhere.ProfilesPage.Profiles.Selected);
+        Assert.Equal("Papers", imported.Name);
+        Assert.Equal("Leaves out *.tmp", imported.Excludes);
+        Assert.Equal("With a password, asked for at every run", imported.Encryption);
     }
 
     /// <remarks>
@@ -249,15 +263,14 @@ public sealed class WindowEndToEndTests
         Fixture fixture = new(temp.Combine("profiles"));
 
         // "*.log" is one level deep; "DirPrefix*" matches a folder's name and so takes the folder.
-        foreach (ProfileEditorViewModel editor in new[] { fixture.ProfileEditor, fixture.BackupEditor })
+        fixture.ProfileDialogs.Save(form =>
         {
-            Assert.True(editor.AddPatternInput(logs, "*.log"));
-            Assert.True(editor.AddPatternInput(logs, "DirPrefix*"));
-            editor.OutputDirectory = output;
-        }
-
-        fixture.Dialogs.ProfileNames.Enqueue("Logs");
-        await fixture.ProfilesPage.SaveProfileCommand.ExecuteAsync(null);
+            form.Name = "Logs";
+            Assert.True(form.Editor.AddPatternInput(logs, "*.log"));
+            Assert.True(form.Editor.AddPatternInput(logs, "DirPrefix*"));
+            form.Editor.OutputDirectory = output;
+        });
+        await fixture.ProfilesPage.NewProfileCommand.ExecuteAsync(null);
 
         // A profile that uses a 1.2.0 feature says so, and the older builds refuse it rather than read
         // it as less than it is.
@@ -353,7 +366,6 @@ public sealed class WindowEndToEndTests
             VerifyRestorePage = Shell.VerifyRestorePage;
             ProfilesPage = Shell.ProfilesPage;
             BackupEditor = BackupPage.Single;
-            ProfileEditor = ProfilesPage.Editor;
         }
 
         public string ProfilesDirectory { get; }
@@ -378,8 +390,5 @@ public sealed class WindowEndToEndTests
 
         /// <summary>The Backup page's one-off backup.</summary>
         public ProfileEditorViewModel BackupEditor { get; }
-
-        /// <summary>The profile the Profiles page is editing.</summary>
-        public ProfileEditorViewModel ProfileEditor { get; }
     }
 }

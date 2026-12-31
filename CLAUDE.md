@@ -105,7 +105,8 @@ Invariants that are easy to violate and must be preserved:
   that order.** All are `ContentDialog`s, and a `Panel` z-stacks its children: a mid-run decision
   (unreadable file, restore conflict, password) is raised *while* the run dialog is open — behind it, the
   question cannot be clicked and the app looks hung. `HostProfileDialog` is for the dialogs that show
-  profiles: `LargeDialogSize` sizes it as the window is resized, and its `fill` class stops the library from
+  profiles — the chooser and the form a profile is edited in, whose questions are raised above it too:
+  `LargeDialogSize` sizes it as the window is resized, and its `fill` class stops the library from
   scrolling the content, so that a list in it scrolls by itself under a fixed search box.
 - **A run lives in a dialog of its own, and it must always end closable.** `IRunDialog` (implemented
   by `Services/RunDialog` on `HostRunDialog`, its content `Views/RunView`) shows one `RunViewModel` per
@@ -120,13 +121,20 @@ Invariants that are easy to violate and must be preserved:
   queue every report and the window freezes until they are all shown, Cancel included. The run
   dialog is deliberately *not* on `DialogService`'s gate (its own questions must draw above it), and there
   is no outcome banner and no "Last run" panel — the dialog is the outcome.
+- **A profile's form closes only when it is finished.** `ProfileFormViewModel.MayClose` says when: saved,
+  discarded, or never changed. Any other close is undone in the same call, as `RunDialog` does, and Cancel,
+  Escape and a click outside then ask *Discard the changes?*. A refused save must leave the form as typed.
+  `ProfileCatalog.UpdateAsync` writes the contents first and the new name second, so that a failure in
+  between leaves one whole profile under the name the form still has.
 - **An in-window dialog has to be given the keyboard focus.** `ContentDialog` handles Escape itself and
   each dialog's content binds Enter, but both need the focus to be inside the dialog; a window used to
   grant that for free. Every dialog content takes it on attach (posted at `DispatcherPriority.Loaded`,
   because the content is attached while the host is still collapsed). Without it the keys reach the
   window *behind* the scrim. The library would focus a dialog's main button by itself where the content did
   not; `HostRunDialog` turns that off (`FocusMainButton="False"`), because its button is Cancel and an Enter
-  or a Space would stop a backup — so `RunDialog` gives the focus back to the content when it reopens. The
+  or a Space would stop a backup — so `RunDialog` gives the focus back to the content when it reopens.
+  `HostProfileDialog` turns it off as well: reopening a form would pull the focus from under the question
+  raised above it. The
   dialog's own buttons follow their command's `CanExecute`: a question that validates input only needs its
   accept command to refuse.
 - **The dialogs take turns.** `DialogService` holds a one-slot gate (`DialogTurns`) from the moment a dialog is raised

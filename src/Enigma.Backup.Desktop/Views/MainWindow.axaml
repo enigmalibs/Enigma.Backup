@@ -127,9 +127,12 @@
 
     <!-- The large dialogs that show profiles. A host of its own, because the question host shows one dialog
          at a time and is sized for a question; this one takes most of the window, and the code-behind
-         keeps it so as the window is resized. On the window's own surface, like the pages. -->
+         keeps it so as the window is resized. On the window's own surface, like the pages. The contents
+         take the focus themselves: left to the library, it would go to a button here each time a form is
+         reopened, from under the question that reopening it raised. -->
     <contentDialog:ContentDialog x:Name="HostProfileDialog"
                                  Classes="secondary fill"
+                                 FocusMainButton="False"
                                  OverlayBrush="{DynamicResource EnigmaOverlayBrush}"
                                  DialogMinWidth="0"
                                  DialogMaxWidth="Infinity" />

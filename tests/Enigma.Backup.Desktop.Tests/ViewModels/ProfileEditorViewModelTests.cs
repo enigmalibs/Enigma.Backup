@@ -544,5 +544,46 @@ public sealed class ProfileEditorViewModelTests
         Assert.Equal(profile.PatternInputs, written.PatternInputs);
     }
 
+    [Fact]
+    public async Task AddPattern_AsksForOneAndPutsItInTheInputs()
+    {
+        Harness harness = new();
+        ProfileEditorViewModel editor = harness.CreateEditor();
+        harness.Dialogs.Patterns.Enqueue(new PatternInput("/var/log", "*.log"));
+
+        await editor.AddPatternCommand.ExecuteAsync(null);
+
+        InputItem only = Assert.Single(editor.Inputs);
+        Assert.True(only.IsPattern);
+        Assert.Equal("/var/log ▸ *.log", only.Display);
+    }
+
+    [Fact]
+    public async Task AddPattern_AddsNothingWhenThePromptIsCancelled()
+    {
+        Harness harness = new();
+        ProfileEditorViewModel editor = harness.CreateEditor();
+
+        await editor.AddPatternCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, harness.Dialogs.PatternRequests);
+        Assert.Empty(editor.Inputs);
+    }
+
+    [Fact]
+    public async Task AddPattern_AddsAPatternTheProfileAlreadyHasOnlyOnce()
+    {
+        Harness harness = new();
+        ProfileEditorViewModel editor = harness.CreateEditor();
+        harness.Dialogs.Patterns.Enqueue(new PatternInput("/var/log", "*.log"));
+        harness.Dialogs.Patterns.Enqueue(new PatternInput("/var/log", "*.log"));
+
+        await editor.AddPatternCommand.ExecuteAsync(null);
+        await editor.AddPatternCommand.ExecuteAsync(null);
+
+        Assert.Single(editor.Inputs);
+        Assert.Equal(2, harness.Dialogs.PatternRequests);
+    }
+
     private static ProfileEditorViewModel Editor() => new(new FakeFilePicker(), new FakeDialogService());
 }

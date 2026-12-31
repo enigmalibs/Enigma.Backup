@@ -32,10 +32,8 @@ public sealed class ServiceCollectionExtensionsTests
         MainWindowViewModel viewModel = provider.GetRequiredService<MainWindowViewModel>();
 
         Assert.NotNull(viewModel.BackupPage.Single);
-        Assert.NotNull(viewModel.ProfilesPage.Editor);
-        Assert.NotSame(viewModel.BackupPage.Single, viewModel.ProfilesPage.Editor);
+        Assert.NotNull(viewModel.ProfilesPage.Profiles);
         Assert.NotSame(viewModel.BackupPage.Single, viewModel.BackupPage.FromProfile);
-        Assert.NotSame(viewModel.BackupPage.FromProfile, viewModel.ProfilesPage.Editor);
         Assert.NotNull(viewModel.VerifyRestorePage);
         Assert.NotNull(viewModel.SettingsPage);
         Assert.Equal(AppPage.Backup, viewModel.CurrentPage);
