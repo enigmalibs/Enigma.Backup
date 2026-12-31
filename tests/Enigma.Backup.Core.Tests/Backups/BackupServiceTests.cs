@@ -106,6 +106,34 @@ public sealed class BackupServiceTests
     }
 
     [Fact]
+    public async Task RunAsync_LetsOnlyTheOwnerReadTheArchive_FromItsFirstByteOn()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows gives a file the access rules of its folder.");
+
+        // The skip above is no guard to the compiler.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using TempDirectory temp = new();
+        temp.WriteFile("source/a.txt", "hello");
+        HashSet<UnixFileMode> seen = [];
+        SynchronousProgress<BackupProgress> progress = new(report =>
+        {
+            if (report.Phase is BackupPhase.Archiving or BackupPhase.Finishing && !OperatingSystem.IsWindows())
+            {
+                seen.Add(File.GetUnixFileMode(Assert.Single(Directory.GetFiles(temp.Resolve("out")))));
+            }
+        });
+
+        BackupResult result = await RunAsync(temp, progress: progress);
+
+        seen.Add(File.GetUnixFileMode(result.OutputPath));
+        Assert.Equal([UnixFileMode.UserRead | UnixFileMode.UserWrite], seen);
+    }
+
+    [Fact]
     public async Task RunAsync_LeavesAnotherRunsUnfinishedArchiveAlone()
     {
         using TempDirectory temp = new();

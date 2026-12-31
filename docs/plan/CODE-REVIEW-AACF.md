@@ -1,6 +1,6 @@
 # CODE-REVIEW-AACF — [Low] Archives start private
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-aacf-private-archives`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

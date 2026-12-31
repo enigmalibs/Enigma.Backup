@@ -202,6 +202,13 @@ public sealed class BackupService : IBackupService
             BufferSize = BufferSize,
         };
 
+        if (!OperatingSystem.IsWindows())
+        {
+            // It holds copies of files that others may not be allowed to read, whatever its folder allows. On
+            // Windows it takes the access rules of its folder.
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         while (true)
         {
             archivePath = ArchiveNaming.ResolveFreePath(directory, stem, extension);

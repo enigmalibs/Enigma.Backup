@@ -157,7 +157,9 @@ With Zip selected it is the same pair under a different name — `Documents_2026
 `Documents_2026-08-01_143012.zip.sha256`.
 
 While it is being written, the archive's name ends in `.partial`. It gets its real name once it is complete
-and on the disk, so when the app says a backup is made, the drive can be unplugged.
+and on the disk, so when the app says a backup is made, the drive can be unplugged. On Linux only you can read
+a new archive (mode `600`), whatever its folder allows, because it may hold files that others may not see; use
+`chmod` on it to share it.
 
 Encrypted runs add `.enc` to the archive name (`…tar.zst.enc`, with the sidecar alongside it as
 `…tar.zst.enc.sha256`). Nothing is ever overwritten or pruned — the timestamp makes each run a new
