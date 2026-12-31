@@ -1,6 +1,6 @@
 # CODE-REVIEW-DFCD — [High] Cut gzip never looks complete
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-dfcd-cut-gzip`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

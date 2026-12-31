@@ -231,6 +231,11 @@ public sealed class RestoreService : IRestoreService
 
             if (entry is null)
             {
+                // The tar ends here, but the streams around it do not: gzip's checksum, Zstandard's epilogue
+                // and the encrypted container's end marker all come after it, and each is only checked by
+                // whoever reads that far. An archive cut short in between is damaged, not complete.
+                await decompressed.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
+
                 return;
             }
 

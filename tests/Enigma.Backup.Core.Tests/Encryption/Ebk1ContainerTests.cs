@@ -403,20 +403,24 @@ public sealed class Ebk1ContainerTests
     }
 
     [Fact]
-    public async Task Verify_OfAContainerMissingOnlyItsEndOfStreamMarker_Fails()
+    public async Task AContainerMissingOnlyItsEndOfStreamMarker_IsNeverTakenForAWholeOne()
     {
         using TempDirectory temp = new();
         BackupResult backup = await BackupResultAsync(temp, payloadFiles: 12);
         IReadOnlyList<Ebk1Chunk> chunks = Ebk1File.ReadChunks(backup.OutputPath);
 
         // Cut off nothing but the marker. Every byte of payload is still there and still
-        // authenticates, so a restore — which stops as soon as the tar inside says it is done —
-        // succeeds, and correctly so: it read nothing it had not verified.
+        // authenticates, so a restore writes every file — and then says that the archive was cut short,
+        // because the marker is there to say it was not.
         Ebk1File.Truncate(backup.OutputPath, chunks[^1].Offset);
-        Assert.Equal(RestoreOutcome.Completed, (await RestoreAsync(backup.OutputPath, temp.Resolve("restored"), Password)).Outcome);
+        EncryptedArchiveException exception = await Assert.ThrowsAsync<EncryptedArchiveException>(() =>
+            RestoreAsync(backup.OutputPath, temp.Resolve("restored"), Password));
 
-        // Verification is the check that reads the container to the end, and that is where the
-        // missing marker is caught.
+        Assert.Contains("incomplete", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            FileTree.Snapshot(temp.Resolve("source")),
+            FileTree.Snapshot(temp.Resolve("restored/source")));
+
         VerificationResult result = await VerifyAsync(backup.OutputPath, Password);
 
         Assert.False(result.PayloadAuthenticated);

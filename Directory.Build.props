@@ -20,4 +20,12 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
+  <!-- By default a gzip or zip stream that was cut short just ends early, as if it were whole, and a
+       damaged backup would be restored as a complete one. This makes the runtime check the end of every
+       such stream. It reaches each executable (the app, the test projects) through its
+       runtimeconfig.json; a library has nowhere to put it, so a new executable gets it from here. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.IO.Compression.UseStrictValidation" Value="true" />
+  </ItemGroup>
+
 </Project>

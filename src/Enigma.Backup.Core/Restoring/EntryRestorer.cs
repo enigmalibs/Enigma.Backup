@@ -154,7 +154,7 @@ internal static class EntryRestorer
 
         await using (target)
         {
-            if (data is not null && !await CopyAsync(data, target.SafeFileHandle, destinationPath, state, cancellationToken).ConfigureAwait(false))
+            if (data is not null && !await CopyAsync(data, entry, target.SafeFileHandle, destinationPath, state, cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }
@@ -284,7 +284,14 @@ internal static class EntryRestorer
     /// reading fails, it is the archive that is damaged.
     /// </remarks>
     /// <returns><see langword="false"/> when the file has been left out.</returns>
-    private static async Task<bool> CopyAsync(Stream source, SafeFileHandle target, string path, RestoreState state, CancellationToken cancellationToken)
+    /// <exception cref="InvalidDataException">The archive ran out before the entry did.</exception>
+    private static async Task<bool> CopyAsync(
+        Stream source,
+        ArchivedEntry entry,
+        SafeFileHandle target,
+        string path,
+        RestoreState state,
+        CancellationToken cancellationToken)
     {
         byte[] buffer = state.Buffer;
         long written = 0;
@@ -295,7 +302,11 @@ internal static class EntryRestorer
             int read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                return true;
+                // The layers below report an archive that was cut short themselves. This is the last chance
+                // to notice before the file gets its real name, so it is not left to them.
+                return written == entry.Length
+                    ? true
+                    : throw new InvalidDataException($"'{entry.Name}' ends after {written} of its {entry.Length} bytes.");
             }
 
             while (true)

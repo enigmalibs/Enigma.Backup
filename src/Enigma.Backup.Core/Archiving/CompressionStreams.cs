@@ -64,7 +64,8 @@ internal static class CompressionStreams
 
         return layer switch
         {
-            // checkEndOfStream makes a truncated file fail instead of returning a short archive.
+            // checkEndOfStream makes a truncated file fail instead of returning a short archive. For gzip the
+            // same takes a runtime switch, System.IO.Compression.UseStrictValidation (Directory.Build.props).
             ArchiveLayer.Zstd => new DecompressionStream(source, bufferSize: 0, checkEndOfStream: true, leaveOpen: true),
             ArchiveLayer.Gzip => new GZipStream(source, CompressionMode.Decompress, leaveOpen: true),
             _ => throw new ArgumentOutOfRangeException(nameof(layer), layer, "The layer is not a compression layer."),
