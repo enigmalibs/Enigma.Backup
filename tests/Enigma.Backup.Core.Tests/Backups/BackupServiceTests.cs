@@ -476,21 +476,6 @@ public sealed class BackupServiceTests
     [Theory]
     [InlineData(CompressionAlgorithm.Zstd)]
     [InlineData(CompressionAlgorithm.Zip)]
-    public async Task RunAsync_WhenASourceFailsMidEntry_NamesTheSource(CompressionAlgorithm compression)
-    {
-        using TempDirectory temp = new();
-        string path = WriteNoise(temp, "source/failing.bin");
-
-        BackupFailedException exception = await FailAsync(temp, compression, report => report.CurrentPath == path ? path : null);
-
-        Assert.StartsWith($"'{path}' became unreadable", exception.Message, StringComparison.Ordinal);
-        Assert.NotNull(exception.InnerException);
-        Assert.Empty(Directory.GetFiles(temp.Resolve("out")));
-    }
-
-    [Theory]
-    [InlineData(CompressionAlgorithm.Zstd)]
-    [InlineData(CompressionAlgorithm.Zip)]
     public async Task RunAsync_WhenTheDiskFillsUp_NamesTheArchiveAndNotTheFileInFlight(CompressionAlgorithm compression)
     {
         using TempDirectory temp = new();

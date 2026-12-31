@@ -1,6 +1,6 @@
 # CODE-REVIEW-C384 — [Medium] Ask about a mid-file read error
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-c384-mid-file-read-error`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

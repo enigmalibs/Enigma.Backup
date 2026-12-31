@@ -119,7 +119,9 @@ saved, and **Output** its folder and options, without letting you change them he
    and the copyright.
 
 If a file cannot be read, the run stops and asks: **Skip**, **Retry** or **Abort**, with an
-*apply to all further errors* option. Aborting — like cancelling — deletes the partial archive, so a
+*apply to all further errors* option. A file that fails half-way, on a bad sector for one, can only be
+skipped in part: what was read of it stays in the archive, with zeros for the rest, and the outcome lists it
+as damaged. Aborting — like cancelling — deletes the partial archive, so a
 half-written backup is never left behind; should the file refuse to be deleted, the outcome names it.
 Closing the window during a backup does not do that: the unfinished archive stays in the output folder,
 under a name that ends in `.partial`. Use `Cancel` first.

@@ -107,7 +107,7 @@
 | CODE-REVIEW-5A28 | [High] Archive regular files only            | DONE      | docs/plan/CODE-REVIEW-5A28.md |
 | CODE-REVIEW-8488 | [High] Archive on disk before success        | DONE      | docs/plan/CODE-REVIEW-8488.md |
 | CODE-REVIEW-DCBB | [High] Round trips of untidy trees           | DONE      | docs/plan/CODE-REVIEW-DCBB.md |
-| CODE-REVIEW-C384 | [Medium] Ask about a mid-file read error     | TODO      | docs/plan/CODE-REVIEW-C384.md |
+| CODE-REVIEW-C384 | [Medium] Ask about a mid-file read error     | DONE      | docs/plan/CODE-REVIEW-C384.md |
 | CODE-REVIEW-9701 | [Medium] Padded file is not a success        | TODO      | docs/plan/CODE-REVIEW-9701.md |
 | CODE-REVIEW-7DA3 | [Medium] Log what a run left out             | TODO      | docs/plan/CODE-REVIEW-7DA3.md |
 | CODE-REVIEW-53DE | [Medium] Cancel test without a clock         | TODO      | docs/plan/CODE-REVIEW-53DE.md |

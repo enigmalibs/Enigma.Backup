@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Enigma.Backup.Core.Errors;
 
 namespace Enigma.Backup.Core.Archiving;
 
@@ -20,43 +19,48 @@ namespace Enigma.Backup.Core.Archiving;
 /// file instead of lying about it.
 /// </para>
 /// <para>
-/// A source that cannot be read any further is reported as a <see cref="BackupFailedException"/> naming the
-/// file. It is said here because this is the last place that knows: once the exception has come up through
-/// the archive writer, a failed read and a failed write look the same.
+/// A read that fails is asked about here, because this is the last place that knows what it was: once the
+/// exception has come up through the archive writer, a failed read and a failed write look the same. The answer
+/// is another stream to go on with, or none, and then zeros take the place of the rest.
 /// </para>
 /// <para>This is also where per-file byte progress comes from, which is what keeps a multi-gigabyte
 /// file from looking like a frozen progress bar.</para>
 /// </remarks>
 internal sealed class FixedLengthReadStream : Stream
 {
-    private readonly Stream _source;
-    private readonly string _sourcePath;
+    private readonly Func<Exception, long, CancellationToken, Task<Stream?>> _recover;
     private readonly long _length;
     private readonly Action<int>? _onBytesRead;
-    private readonly bool _leaveOpen;
+    private Stream _source;
     private long _position;
     private bool _sourceEnded;
+    private bool _sourceAbandoned;
 
     /// <summary>Creates a fixed-length view over <paramref name="source"/>.</summary>
-    /// <param name="source">The stream to read from, positioned at its start.</param>
-    /// <param name="sourcePath">The file it reads, as a failure names it.</param>
+    /// <param name="source">The stream to read from, positioned at its start; not disposed.</param>
     /// <param name="length">The number of bytes this stream promises to deliver.</param>
+    /// <param name="recover">
+    /// Told why a read failed and how many bytes had been delivered, returns the stream to go on with from
+    /// there, or <see langword="null"/> to give the source up.
+    /// </param>
     /// <param name="onBytesRead">Called with the size of every chunk handed out; may be <see langword="null"/>.</param>
-    /// <param name="leaveOpen">Whether <paramref name="source"/> survives this stream's disposal.</param>
-    public FixedLengthReadStream(Stream source, string sourcePath, long length, Action<int>? onBytesRead = null, bool leaveOpen = true)
+    public FixedLengthReadStream(
+        Stream source,
+        long length,
+        Func<Exception, long, CancellationToken, Task<Stream?>> recover,
+        Action<int>? onBytesRead = null)
     {
         ArgumentNullException.ThrowIfNull(source);
-        ArgumentException.ThrowIfNullOrEmpty(sourcePath);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentNullException.ThrowIfNull(recover);
 
         _source = source;
-        _sourcePath = sourcePath;
         _length = length;
+        _recover = recover;
         _onBytesRead = onBytesRead;
-        _leaveOpen = leaveOpen;
     }
 
-    /// <summary>Whether the source ran out early, so the tail was padded with zeros.</summary>
+    /// <summary>Whether the source ran out early, so the tail was padded with zeros; not when it was given up.</summary>
     public bool SourcePadded { get; private set; }
 
     /// <inheritdoc />
@@ -79,33 +83,8 @@ internal sealed class FixedLengthReadStream : Stream
     }
 
     /// <inheritdoc />
-    public override int Read(byte[] buffer, int offset, int count)
-    {
-        ValidateBufferArguments(buffer, offset, count);
-
-        return Read(buffer.AsSpan(offset, count));
-    }
-
-    /// <inheritdoc />
-    public override int Read(Span<byte> buffer)
-    {
-        int available = Available(buffer.Length);
-        if (available == 0)
-        {
-            return 0;
-        }
-
-        Span<byte> window = buffer[..available];
-
-        try
-        {
-            return Accept(window, _sourceEnded ? 0 : _source.Read(window));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            throw Unreadable(exception);
-        }
-    }
+    /// <remarks>Asking about a failed read means waiting for the answer, and the archive writers never read like this.</remarks>
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
     /// <inheritdoc />
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
@@ -126,16 +105,30 @@ internal sealed class FixedLengthReadStream : Stream
 
         Memory<byte> window = buffer[..available];
 
-        try
-        {
-            int read = _sourceEnded ? 0 : await _source.ReadAsync(window, cancellationToken).ConfigureAwait(false);
+        int read = 0;
 
-            return Accept(window.Span, read);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        while (!_sourceEnded)
         {
-            throw Unreadable(exception);
+            try
+            {
+                read = await _source.ReadAsync(window, cancellationToken).ConfigureAwait(false);
+                break;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (await _recover(exception, _position, cancellationToken).ConfigureAwait(false) is Stream next)
+                {
+                    _source = next;
+                }
+                else
+                {
+                    _sourceEnded = true;
+                    _sourceAbandoned = true;
+                }
+            }
         }
+
+        return Accept(window.Span, read);
     }
 
     /// <inheritdoc />
@@ -169,20 +162,6 @@ internal sealed class FixedLengthReadStream : Stream
     /// <inheritdoc />
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
-    /// <inheritdoc />
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing && !_leaveOpen)
-        {
-            _source.Dispose();
-        }
-
-        base.Dispose(disposing);
-    }
-
-    private BackupFailedException Unreadable(Exception cause) =>
-        new($"'{_sourcePath}' became unreadable while it was being archived: {cause.Message}", cause);
-
     private int Available(int requested) => (int)Math.Min(requested, Math.Max(0, _length - _position));
 
     /// <summary>Turns a source read into what this stream hands out, padding a source that ended early.</summary>
@@ -193,7 +172,7 @@ internal sealed class FixedLengthReadStream : Stream
             // The source is done but the header already promised more: zero-fill the rest so the
             // entry stays exactly the size it claims to be.
             _sourceEnded = true;
-            SourcePadded = true;
+            SourcePadded = !_sourceAbandoned;
             window.Clear();
             read = window.Length;
         }

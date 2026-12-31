@@ -321,7 +321,7 @@ public sealed class BackupService : IBackupService
         List<BackupWarning> warnings,
         CancellationToken cancellationToken)
     {
-        FileStream? source = await OpenSourceAsync(entry, policy, skipped, cancellationToken).ConfigureAwait(false);
+        SourceFile? source = await SourceFile.OpenAsync(entry.SourcePath, policy, skipped, cancellationToken).ConfigureAwait(false);
         if (source is null)
         {
             return;
@@ -331,14 +331,21 @@ public sealed class BackupService : IBackupService
         {
             // The length is taken now, not from the scan, so a file that changed in between is still
             // archived correctly.
-            long length = source.Length;
+            long length = source.Stream.Length;
             reporter.StartFile(entry.SourcePath);
 
-            using FixedLengthReadStream data = new(source, entry.SourcePath, length, reporter.AddBytes);
+            using FixedLengthReadStream data = new(source.Stream, length, source.RecoverAsync, reporter.AddBytes);
 
-            // The entry's header is in the stream before its data, so a failure from here on cannot be
-            // skipped: the archive is compromised and the run has to end. The partial file is deleted.
+            // The entry's header is in the stream before its data, so from here on the entry can only be
+            // completed, never taken back. A source that fails asks about it; a failure to write ends the run.
             await writer.WriteFileAsync(entry, data, cancellationToken).ConfigureAwait(false);
+
+            if (source.Damage is SkippedEntry damage)
+            {
+                skipped.Add(damage);
+
+                return;
+            }
 
             if (data.SourcePadded)
             {
@@ -347,7 +354,7 @@ public sealed class BackupService : IBackupService
                     entry.SourcePath,
                     $"'{entry.SourcePath}' shrank while it was being archived; the entry was padded to the size it declared."));
             }
-            else if (source.Length > length)
+            else if (source.Stream.Length > length)
             {
                 warnings.Add(new BackupWarning(
                     BackupWarningKind.SourceGrewWhileReading,
@@ -356,62 +363,6 @@ public sealed class BackupService : IBackupService
             }
 
             reporter.CompleteFile();
-        }
-    }
-
-    /// <summary>Opens a source file, routing a refusal through the error handler until it is answered.</summary>
-    private static async Task<FileStream?> OpenSourceAsync(
-        ScanEntry entry,
-        ErrorDecisionPolicy policy,
-        List<SkippedEntry> skipped,
-        CancellationToken cancellationToken)
-    {
-        FileStreamOptions options = new()
-        {
-            Mode = FileMode.Open,
-            Access = FileAccess.Read,
-            // A file another program is writing to must still be backed up, so its own lock is not
-            // demanded here; the entry is size-stable either way.
-            Share = FileShare.ReadWrite | FileShare.Delete,
-            Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
-            BufferSize = BufferSize,
-        };
-
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            try
-            {
-                // The scan left these out, but that was a while ago, and opening a pipe waits for whoever writes
-                // to it: neither Cancel nor this question would be heard any more.
-                if (FileTypes.DescribeSpecial(entry.SourcePath) is string special)
-                {
-                    throw new IOException($"It is {special} now, not a file.");
-                }
-
-                return new FileStream(entry.SourcePath, options);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                BackupErrorKind kind = exception switch
-                {
-                    FileNotFoundException or DirectoryNotFoundException => BackupErrorKind.MissingInput,
-                    UnauthorizedAccessException => BackupErrorKind.AccessDenied,
-                    _ => BackupErrorKind.ReadFailed,
-                };
-
-                BackupError error = new(
-                    kind,
-                    entry.SourcePath,
-                    $"'{entry.SourcePath}' could not be read: {exception.Message}",
-                    exception);
-
-                if (!await policy.AskToRetryAsync(error, skipped, cancellationToken).ConfigureAwait(false))
-                {
-                    return null;
-                }
-            }
         }
     }
 
