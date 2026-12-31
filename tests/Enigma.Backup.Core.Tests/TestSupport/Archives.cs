@@ -1,5 +1,9 @@
 using System;
+using System.Formats.Tar;
 using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Enigma.Backup.Core.Backups;
 using Enigma.Backup.Core.Errors;
@@ -65,5 +69,59 @@ public static class Archives
         File.WriteAllBytes(path, contents);
 
         return path;
+    }
+
+    /// <summary>
+    /// Writes a tarball by hand, so a restore can be given the entries a well-behaved backup would
+    /// never produce.
+    /// </summary>
+    public static async Task WriteTarballAsync(string path, params (TarEntryType Type, string Name, string? Content)[] entries)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        await using FileStream file = File.Create(path);
+        await using (GZipStream gzip = new(file, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            await using TarWriter tar = new(gzip, TarEntryFormat.Pax, leaveOpen: true);
+
+            foreach ((TarEntryType type, string name, string? content) in entries)
+            {
+                PaxTarEntry entry = new(type, name);
+
+                if (type == TarEntryType.SymbolicLink)
+                {
+                    entry.LinkName = "a.txt";
+                }
+                else if (content is not null)
+                {
+                    entry.DataStream = new MemoryStream(Encoding.UTF8.GetBytes(content));
+                }
+
+                await tar.WriteEntryAsync(entry, TestContext.Current.CancellationToken);
+            }
+        }
+    }
+
+    /// <summary>Restores an archive holding one large file, and cancels once part of it has been written.</summary>
+    public static async Task<OperationCanceledException> CancelMidFileAsync(string archive, string destination, Action? beforeCancelling = null)
+    {
+        using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        SynchronousProgress<RestoreProgress> progress = new(report =>
+        {
+            if (report.BytesRestored > 0 && report.FilesRestored == 0 && !cancellation.IsCancellationRequested)
+            {
+                beforeCancelling?.Invoke();
+                cancellation.Cancel();
+            }
+        });
+
+        return await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Pipeline.Restore().RestoreAsync(
+            archive,
+            destination,
+            password: null,
+            new ScriptedConflictHandler(RestoreConflictDecision.Overwrite()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
+            progress,
+            cancellation.Token));
     }
 }

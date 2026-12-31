@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -9,9 +8,13 @@ using Enigma.Backup.Core.Profiles;
 using Enigma.Backup.Core.Scanning;
 using Enigma.Backup.Core.Tests.TestSupport;
 using Xunit;
+using static Enigma.Backup.Core.Tests.TestSupport.Scans;
 
 namespace Enigma.Backup.Core.Tests.Scanning;
 
+/// <summary>
+/// What a scan finds, and the names it gives it.
+/// </summary>
 public sealed class InputScannerTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -234,178 +237,6 @@ public sealed class InputScannerTests
     }
 
     [Fact]
-    public async Task ScanAsync_ExcludeGlobEndingInDoubleStar_PrunesTheDirectoryItNames()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("data/src/a.cs");
-        temp.WriteFile("data/src/bin/Debug/a.dll");
-        temp.WriteFile("data/bin/b.dll");
-
-        BackupProfile profile = Profile(temp.Resolve("data"));
-        profile.ExcludeGlobs = ["**/bin/**"];
-
-        ScanResult result = await ScanAsync(profile);
-
-        Assert.Equal(new[] { "data", "data/src", "data/src/a.cs" }, ArchivePaths(result));
-    }
-
-    [Fact]
-    public async Task ScanAsync_ExcludeGlobIsMatchedRelativeToTheInputItWasFoundUnder()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("data/app.log");
-        temp.WriteFile("data/keep.txt");
-        temp.WriteFile("data/sub/other.log");
-
-        BackupProfile profile = Profile(temp.Resolve("data"));
-        profile.ExcludeGlobs = ["*.log"];
-
-        ScanResult result = await ScanAsync(profile);
-
-        Assert.DoesNotContain("data/app.log", ArchivePaths(result));
-        Assert.Contains("data/keep.txt", ArchivePaths(result));
-        Assert.Contains("data/sub/other.log", ArchivePaths(result));
-    }
-
-    [Fact]
-    public async Task ScanAsync_ExcludeGlobCanMatchEverywhereWithARecursivePrefix()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("data/app.log");
-        temp.WriteFile("data/sub/other.log");
-        temp.WriteFile("data/keep.txt");
-
-        BackupProfile profile = Profile(temp.Resolve("data"));
-        profile.ExcludeGlobs = ["**/*.log"];
-
-        ScanResult result = await ScanAsync(profile);
-
-        Assert.Equal(new[] { "data", "data/keep.txt", "data/sub" }, ArchivePaths(result));
-    }
-
-    [Fact]
-    public async Task ScanAsync_BlankExcludeGlobsAreIgnored()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("data/a.txt");
-
-        BackupProfile profile = Profile(temp.Resolve("data"));
-        profile.ExcludeGlobs = ["", "   "];
-
-        ScanResult result = await ScanAsync(profile);
-
-        Assert.Equal(new[] { "data", "data/a.txt" }, ArchivePaths(result));
-    }
-
-    [Fact]
-    public async Task ScanAsync_OutputDirectoryInsideAnInput_IsLeftOut()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("data/a.txt");
-        temp.WriteFile("data/backups/previous.tar.zst");
-
-        BackupProfile profile = Profile(temp.Resolve("data"));
-        profile.OutputDirectory = temp.Resolve("data/backups");
-
-        ScanResult result = await ScanAsync(profile);
-
-        Assert.Equal(new[] { "data", "data/a.txt" }, ArchivePaths(result));
-        ScanWarning warning = Assert.Single(result.Warnings);
-        Assert.Equal(ScanWarningKind.OutputDirectoryExcluded, warning.Kind);
-        Assert.Equal(temp.Resolve("data/backups"), warning.Path);
-    }
-
-    [Fact]
-    public async Task ScanAsync_InputInsideTheOutputDirectory_IsLeftOut()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("out/stuff/a.txt");
-        temp.WriteFile("data/b.txt");
-
-        BackupProfile profile = Profile(temp.Resolve("out/stuff"), temp.Resolve("data"));
-        profile.OutputDirectory = temp.Resolve("out");
-
-        ScanResult result = await ScanAsync(profile);
-
-        Assert.Equal(new[] { "data", "data/b.txt" }, ArchivePaths(result));
-        Assert.Equal(ScanWarningKind.OutputDirectoryExcluded, Assert.Single(result.Warnings).Kind);
-    }
-
-    [Fact]
-    public async Task ScanAsync_MissingInputAnsweredWithSkip_IsRecordedAndTheRestIsScanned()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("data/a.txt");
-        ScriptedErrorHandler handler = new(BackupErrorDecision.Skip());
-
-        ScanResult result = await ScanAsync(Profile(temp.Resolve("gone"), temp.Resolve("data")), handler);
-
-        Assert.Equal(new[] { "data", "data/a.txt" }, ArchivePaths(result));
-        Assert.Equal(temp.Resolve("gone"), Assert.Single(result.Skipped).Path);
-        Assert.Equal(BackupErrorKind.MissingInput, Assert.Single(handler.Errors).Kind);
-    }
-
-    [Fact]
-    public async Task ScanAsync_MissingInputAnsweredWithAbort_StopsTheRun()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("data/a.txt");
-        ScriptedErrorHandler handler = new(BackupErrorDecision.Abort());
-
-        BackupAbortedException exception = await Assert.ThrowsAsync<BackupAbortedException>(
-            () => Scanner.ScanAsync(Profile(temp.Resolve("gone"), temp.Resolve("data")), handler, Token));
-
-        BackupError? error = exception.Error;
-        Assert.NotNull(error);
-        Assert.Equal(BackupErrorKind.MissingInput, error.Kind);
-        Assert.Equal(temp.Resolve("gone"), error.Path);
-    }
-
-    [Fact]
-    public async Task ScanAsync_MissingInputAnsweredWithRetry_AsksAgain()
-    {
-        using TempDirectory temp = new();
-        ScriptedErrorHandler handler = new(BackupErrorDecision.Skip(), BackupErrorDecision.Retry());
-
-        ScanResult result = await ScanAsync(Profile(temp.Resolve("gone")), handler);
-
-        Assert.Equal(2, handler.Errors.Count);
-        Assert.Single(result.Skipped);
-    }
-
-    [Fact]
-    public async Task ScanAsync_ApplyToAll_AsksOnceAndSkipsEveryFurtherFailure()
-    {
-        using TempDirectory temp = new();
-
-        // The fallback would abort the run, so reaching it at all fails this test.
-        ScriptedErrorHandler handler = new(BackupErrorDecision.Abort(), BackupErrorDecision.Skip(applyToAll: true));
-
-        ScanResult result = await ScanAsync(
-            Profile(temp.Resolve("gone-one"), temp.Resolve("gone-two"), temp.Resolve("gone-three")),
-            handler);
-
-        Assert.Single(handler.Errors);
-        Assert.Equal(3, result.Skipped.Count);
-        Assert.Empty(result.Entries);
-    }
-
-    [Fact]
-    public async Task ScanAsync_ApplyToAllIsNeverHonouredForRetry()
-    {
-        using TempDirectory temp = new();
-        ScriptedErrorHandler handler = new(
-            BackupErrorDecision.Skip(),
-            new BackupErrorDecision(BackupErrorAction.Retry, ApplyToAll: true));
-
-        ScanResult result = await ScanAsync(Profile(temp.Resolve("gone")), handler);
-
-        // Had "retry, apply to all" stuck, the scan would never have asked a second time — or stopped.
-        Assert.Equal(2, handler.Errors.Count);
-        Assert.Single(result.Skipped);
-    }
-
-    [Fact]
     public async Task ScanAsync_DirectorySymbolicLink_IsNotFollowedAndIsWarnedAbout()
     {
         using TempDirectory temp = new();
@@ -434,55 +265,6 @@ public sealed class InputScannerTests
     }
 
     [Fact]
-    public async Task ScanAsync_UnreadableDirectoryAnsweredWithSkip_IsRecordedAndTheRestIsScanned()
-    {
-        using TempDirectory temp = new();
-        temp.WriteFile("data/readable/a.txt");
-        string locked = temp.CreateDirectory("data/locked");
-        temp.WriteFile("data/locked/secret.txt");
-        MakeUnreadableOrSkip(locked);
-
-        try
-        {
-            ScriptedErrorHandler handler = new(BackupErrorDecision.Skip());
-
-            ScanResult result = await ScanAsync(Profile(temp.Resolve("data")), handler);
-
-            Assert.Equal(new[] { "data", "data/locked", "data/readable", "data/readable/a.txt" }, ArchivePaths(result));
-            Assert.Equal(locked, Assert.Single(result.Skipped).Path);
-            Assert.Equal(BackupErrorKind.AccessDenied, Assert.Single(handler.Errors).Kind);
-        }
-        finally
-        {
-            RestoreAccess(locked);
-        }
-    }
-
-    [Fact]
-    public async Task ScanAsync_UnreadableDirectoryAnsweredWithAbort_StopsTheRun()
-    {
-        using TempDirectory temp = new();
-        string locked = temp.CreateDirectory("data/locked");
-        MakeUnreadableOrSkip(locked);
-
-        try
-        {
-            ScriptedErrorHandler handler = new(BackupErrorDecision.Abort());
-
-            BackupAbortedException exception = await Assert.ThrowsAsync<BackupAbortedException>(
-                () => Scanner.ScanAsync(Profile(temp.Resolve("data")), handler, Token));
-
-            BackupError? error = exception.Error;
-            Assert.NotNull(error);
-            Assert.Equal(locked, error.Path);
-        }
-        finally
-        {
-            RestoreAccess(locked);
-        }
-    }
-
-    [Fact]
     public async Task ScanAsync_HonoursCancellation()
     {
         using TempDirectory temp = new();
@@ -500,71 +282,6 @@ public sealed class InputScannerTests
         await Assert.ThrowsAsync<ArgumentNullException>(
             () => Scanner.ScanAsync(null!, new ScriptedErrorHandler(BackupErrorDecision.Skip()), Token));
         await Assert.ThrowsAsync<ArgumentNullException>(() => Scanner.ScanAsync(new BackupProfile(), null!, Token));
-    }
-
-    private static InputScanner Scanner { get; } = new();
-
-    private static BackupProfile Profile(params string[] inputs) => new()
-    {
-        Name = "test",
-        Inputs = [.. inputs],
-    };
-
-    private static Task<ScanResult> ScanAsync(BackupProfile profile, ScriptedErrorHandler? handler = null) =>
-        Scanner.ScanAsync(profile, handler ?? new ScriptedErrorHandler(BackupErrorDecision.Abort()), Token);
-
-    private static string[] ArchivePaths(ScanResult result) => [.. result.Entries.Select(entry => entry.ArchivePath)];
-
-    /// <summary>
-    /// Takes every permission off a directory, skipping the test when that does not actually make it
-    /// unreadable — which is the case on Windows, and for a privileged user anywhere.
-    /// </summary>
-    private static void MakeUnreadableOrSkip(string path)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Skip("Directory access is governed by ACLs on Windows, not by a file mode.");
-            return;
-        }
-
-        try
-        {
-            File.SetUnixFileMode(path, UnixFileMode.None);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            Assert.Skip($"Directory permissions cannot be removed here: {exception.Message}");
-            return;
-        }
-
-        try
-        {
-            _ = new DirectoryInfo(path).GetFileSystemInfos();
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return;
-        }
-
-        RestoreAccess(path);
-        Assert.Skip("The directory is still readable after removing its permissions (running as a privileged user?).");
-    }
-
-    private static void RestoreAccess(string path)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        try
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Nothing to restore, or nothing that can be: the temp directory cleanup copes either way.
-        }
     }
 
     private static void CreateDirectoryLinkOrSkip(string linkPath, string targetPath)

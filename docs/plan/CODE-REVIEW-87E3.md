@@ -1,6 +1,6 @@
 # CODE-REVIEW-87E3 — [Low] Split five long test files
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-87e3-split-test-files`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

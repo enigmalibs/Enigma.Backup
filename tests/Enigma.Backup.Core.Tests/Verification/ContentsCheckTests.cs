@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Formats.Tar;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
@@ -172,14 +171,11 @@ public sealed class ContentsCheckTests
     {
         using TempDirectory temp = new();
         string archive = temp.Resolve("foreign.tar.gz");
-        await using (GZipStream gzip = new(File.Create(archive), CompressionLevel.Fastest))
-        await using (TarWriter tar = new(gzip, TarEntryFormat.Pax))
-        {
-            await tar.WriteEntryAsync(new PaxTarEntry(TarEntryType.RegularFile, "good.txt") { DataStream = new MemoryStream("good"u8.ToArray()) }, Token);
-            await tar.WriteEntryAsync(new PaxTarEntry(TarEntryType.RegularFile, "../outside.txt") { DataStream = new MemoryStream("bad"u8.ToArray()) }, Token);
-            await tar.WriteEntryAsync(new PaxTarEntry(TarEntryType.SymbolicLink, "link") { LinkName = "good.txt" }, Token);
-        }
-
+        await Archives.WriteTarballAsync(
+            archive,
+            (TarEntryType.RegularFile, "good.txt", "good"),
+            (TarEntryType.RegularFile, "../outside.txt", "bad"),
+            (TarEntryType.SymbolicLink, "link", null));
         WriteChecksum(archive);
 
         VerificationResult result = await VerifyAsync(archive);
