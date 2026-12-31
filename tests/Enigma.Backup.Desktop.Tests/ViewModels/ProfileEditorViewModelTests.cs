@@ -25,7 +25,7 @@ public sealed class ProfileEditorViewModelTests
     public void CanRun_IsFalse_WhenThereIsNowhereToPutIt()
     {
         ProfileEditorViewModel editor = Editor();
-        editor.AddInputs(["/home/jo/Documents"]);
+        editor.Inputs.AddPaths(["/home/jo/Documents"]);
 
         Assert.False(editor.CanRun);
     }
@@ -34,7 +34,7 @@ public sealed class ProfileEditorViewModelTests
     public void CanRun_IsFalse_WhenTheOutputDirectoryIsOnlySpaces()
     {
         ProfileEditorViewModel editor = Editor();
-        editor.AddInputs(["/home/jo/Documents"]);
+        editor.Inputs.AddPaths(["/home/jo/Documents"]);
         editor.OutputDirectory = "   ";
 
         Assert.False(editor.CanRun);
@@ -44,58 +44,10 @@ public sealed class ProfileEditorViewModelTests
     public void CanRun_IsTrue_WithSomethingToBackUpAndSomewhereToPutIt()
     {
         ProfileEditorViewModel editor = Editor();
-        editor.AddInputs(["/home/jo/Documents"]);
+        editor.Inputs.AddPaths(["/home/jo/Documents"]);
         editor.OutputDirectory = "/backups";
 
         Assert.True(editor.CanRun);
-    }
-
-    [Fact]
-    public void AddInputs_IgnoresPathsTheProfileAlreadyLists()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        Assert.Equal(1, editor.AddInputs(["/home/jo/Documents"]));
-        Assert.Equal(0, editor.AddInputs(["/home/jo/Documents"]));
-
-        InputItem only = Assert.Single(editor.Inputs);
-        Assert.Equal("/home/jo/Documents", only.Path);
-        Assert.False(only.IsPattern);
-    }
-
-    [Fact]
-    public void AddInputs_DropsATrailingSeparator_SoOneFolderIsNotListedTwice()
-    {
-        ProfileEditorViewModel editor = Editor();
-        string folder = Path.Combine(Path.DirectorySeparatorChar.ToString(), "home", "jo", "Documents");
-
-        editor.AddInputs([folder + Path.DirectorySeparatorChar]);
-        editor.AddInputs([folder]);
-
-        InputItem only = Assert.Single(editor.Inputs);
-        Assert.Equal(folder, only.Path);
-    }
-
-    [Fact]
-    public void AddInputs_ComparesPathsTheWayTheScanDoes()
-    {
-        ProfileEditorViewModel editor = Editor();
-        bool caseMatters = PathUtilities.Comparison == StringComparison.Ordinal;
-
-        editor.AddInputs(["/home/jo/Documents", "/home/jo/DOCUMENTS"]);
-        editor.AddPatternInput("/home/jo", "logs*");
-        editor.AddPatternInput("/home/JO", "LOGS*");
-
-        Assert.Equal(caseMatters ? 4 : 2, editor.Inputs.Count);
-    }
-
-    [Fact]
-    public void AddInputs_IgnoresBlanks()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        Assert.Equal(0, editor.AddInputs(["", "   "]));
-        Assert.Empty(editor.Inputs);
     }
 
     [Fact]
@@ -113,16 +65,26 @@ public sealed class ProfileEditorViewModelTests
         string[] expectedInputs = ["/a", "/b"];
         string[] expectedGlobs = ["*.log"];
 
-        Assert.Equal(expectedInputs, editor.Inputs.Select(static input => input.Path));
-        Assert.Equal(expectedGlobs, editor.ExcludeGlobs);
+        Assert.Equal(expectedInputs, editor.Inputs.Items.Select(static input => input.Path));
+        Assert.Equal(expectedGlobs, editor.Excludes.Globs);
         Assert.Equal("/backups", editor.OutputDirectory);
         Assert.Equal(CompressionAlgorithm.Gzip, editor.SelectedCompression.Value);
         Assert.True(editor.Encrypt);
         Assert.False(editor.IsDirty);
     }
 
-    [Fact]
-    public void EditingAnything_MarksTheProfileDirtyAndAnnouncesIt()
+    public static TheoryData<string, Action<ProfileEditorViewModel>> Edits => new()
+    {
+        { "an input", static editor => editor.Inputs.AddPaths(["/a"]) },
+        { "an exclude pattern", static editor => AddExclude(editor, "*.log") },
+        { "the output folder", static editor => editor.OutputDirectory = "/elsewhere" },
+        { "the compression", static editor => editor.SelectedCompression = CompressionOption.For(CompressionAlgorithm.Gzip) },
+        { "the encryption", static editor => editor.Encrypt = true },
+    };
+
+    [Theory]
+    [MemberData(nameof(Edits), DisableDiscoveryEnumeration = true)]
+    public void EditingAnything_MarksTheProfileDirtyAndAnnouncesIt(string what, Action<ProfileEditorViewModel> edit)
     {
         ProfileEditorViewModel editor = Editor();
         editor.LoadFrom(Harness.Profile());
@@ -130,9 +92,9 @@ public sealed class ProfileEditorViewModelTests
         int announcements = 0;
         editor.Changed += (_, _) => announcements++;
 
-        editor.Encrypt = true;
+        edit(editor);
 
-        Assert.True(editor.IsDirty);
+        Assert.True(editor.IsDirty, what);
         Assert.Equal(1, announcements);
     }
 
@@ -151,12 +113,12 @@ public sealed class ProfileEditorViewModelTests
     public void ToProfile_ReadsBackWhatTheEditorShows()
     {
         ProfileEditorViewModel editor = Editor();
-        editor.AddInputs(["/a", "/b"]);
+        editor.Inputs.AddPaths(["/a", "/b"]);
         editor.OutputDirectory = "  /backups  ";
         editor.SelectedCompression = CompressionOption.For(CompressionAlgorithm.Gzip);
         editor.Encrypt = true;
-        editor.NewExcludeGlob = "**/bin/**";
-        editor.AddExcludeCommand.Execute(null);
+        editor.Excludes.NewGlob = "**/bin/**";
+        editor.Excludes.AddCommand.Execute(null);
 
         BackupProfile profile = editor.ToProfile("Documents");
 
@@ -175,10 +137,10 @@ public sealed class ProfileEditorViewModelTests
     public void ToProfile_TakesACopy_SoLaterEditsDoNotReachTheProfile()
     {
         ProfileEditorViewModel editor = Editor();
-        editor.AddInputs(["/a"]);
+        editor.Inputs.AddPaths(["/a"]);
 
         BackupProfile profile = editor.ToProfile("Documents");
-        editor.AddInputs(["/b"]);
+        editor.Inputs.AddPaths(["/b"]);
 
         Assert.Single(profile.Inputs);
     }
@@ -191,69 +153,12 @@ public sealed class ProfileEditorViewModelTests
 
         editor.Reset();
 
-        Assert.Empty(editor.Inputs);
-        Assert.Empty(editor.ExcludeGlobs);
+        Assert.Empty(editor.Inputs.Items);
+        Assert.Empty(editor.Excludes.Globs);
         Assert.Equal(string.Empty, editor.OutputDirectory);
         Assert.False(editor.Encrypt);
         Assert.Equal(CompressionAlgorithm.Zstd, editor.SelectedCompression.Value);
         Assert.False(editor.IsDirty);
-    }
-
-    [Fact]
-    public void AddExclude_TrimsTheTypedPatternAndClearsTheBox()
-    {
-        ProfileEditorViewModel editor = Editor();
-        editor.NewExcludeGlob = "  *.log  ";
-
-        editor.AddExcludeCommand.Execute(null);
-
-        string only = Assert.Single(editor.ExcludeGlobs);
-        Assert.Equal("*.log", only);
-        Assert.Equal(string.Empty, editor.NewExcludeGlob);
-    }
-
-    [Fact]
-    public void AddExclude_IsDisabledWhileTheBoxIsBlank()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        Assert.False(editor.AddExcludeCommand.CanExecute(null));
-
-        editor.NewExcludeGlob = "   ";
-        Assert.False(editor.AddExcludeCommand.CanExecute(null));
-
-        editor.NewExcludeGlob = "*.log";
-        Assert.True(editor.AddExcludeCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void AddExclude_DoesNotListTheSamePatternTwice()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        editor.NewExcludeGlob = "*.log";
-        editor.AddExcludeCommand.Execute(null);
-        editor.NewExcludeGlob = "*.log";
-        editor.AddExcludeCommand.Execute(null);
-
-        Assert.Single(editor.ExcludeGlobs);
-    }
-
-    [Fact]
-    public void TheExcludePatterns_AreHiddenUntilAskedFor_AndShownForAProfileThatHasSome()
-    {
-        ProfileEditorViewModel editor = Editor();
-        Assert.False(editor.ShowExcludes);
-
-        editor.LoadFrom(Harness.Profile(excludeGlobs: ["*.tmp"]));
-        Assert.True(editor.ShowExcludes);
-
-        editor.LoadFrom(Harness.Profile());
-        Assert.False(editor.ShowExcludes);
-
-        editor.ShowExcludes = true;
-        editor.Reset();
-        Assert.False(editor.ShowExcludes);
     }
 
     /// <remarks>
@@ -268,82 +173,12 @@ public sealed class ProfileEditorViewModelTests
         int changes = 0;
         editor.Changed += (_, _) => changes++;
 
-        editor.ShowExcludes = false;
+        editor.Excludes.IsShown = false;
 
         Assert.False(editor.IsDirty);
         Assert.Equal(0, changes);
         Assert.Equal(["*.tmp", "**/obj/**"], editor.ToProfile("Documents").ExcludeGlobs);
-        Assert.StartsWith("2 patterns leave ", editor.ExcludesDescription, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void TheExcludeCard_CountsThePatternsThatApply()
-    {
-        ProfileEditorViewModel editor = Editor();
-        int announced = 0;
-        editor.PropertyChanged += (_, e) => announced += e.PropertyName == nameof(ProfileEditorViewModel.ExcludesDescription) ? 1 : 0;
-        Assert.StartsWith("Leave files and folders out", editor.ExcludesDescription, StringComparison.Ordinal);
-
-        editor.NewExcludeGlob = "*.log";
-        editor.AddExcludeCommand.Execute(null);
-        Assert.StartsWith("1 pattern leaves ", editor.ExcludesDescription, StringComparison.Ordinal);
-
-        editor.SelectedExcludeGlob = "*.log";
-        editor.RemoveExcludeCommand.Execute(null);
-        Assert.StartsWith("Leave files and folders out", editor.ExcludesDescription, StringComparison.Ordinal);
-        Assert.Equal(2, announced);
-    }
-
-    [Fact]
-    public void RemoveCommands_NeedASelection()
-    {
-        ProfileEditorViewModel editor = Editor();
-        editor.AddInputs(["/a"]);
-        editor.NewExcludeGlob = "*.log";
-        editor.AddExcludeCommand.Execute(null);
-
-        Assert.False(editor.RemoveInputCommand.CanExecute(null));
-        Assert.False(editor.RemoveExcludeCommand.CanExecute(null));
-
-        editor.SelectedInput = editor.Inputs[0];
-        editor.SelectedExcludeGlob = "*.log";
-
-        Assert.True(editor.RemoveInputCommand.CanExecute(null));
-        Assert.True(editor.RemoveExcludeCommand.CanExecute(null));
-
-        editor.RemoveInputCommand.Execute(null);
-        editor.RemoveExcludeCommand.Execute(null);
-
-        Assert.Empty(editor.Inputs);
-        Assert.Empty(editor.ExcludeGlobs);
-        Assert.Null(editor.SelectedInput);
-        Assert.Null(editor.SelectedExcludeGlob);
-    }
-
-    [Fact]
-    public void ClearInputs_NeedsSomethingToClear()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        Assert.False(editor.ClearInputsCommand.CanExecute(null));
-
-        editor.AddInputs(["/a", "/b"]);
-        Assert.True(editor.ClearInputsCommand.CanExecute(null));
-
-        editor.ClearInputsCommand.Execute(null);
-        Assert.Empty(editor.Inputs);
-    }
-
-    [Fact]
-    public async Task AddFiles_AddsWhateverThePickerReturned()
-    {
-        FakeFilePicker picker = new();
-        picker.InputFiles.Enqueue(["/a", "/b"]);
-        ProfileEditorViewModel editor = new(picker, new FakeDialogService());
-
-        await editor.AddFilesCommand.ExecuteAsync(null);
-
-        Assert.Equal(2, editor.Inputs.Count);
+        Assert.StartsWith("2 patterns leave ", editor.Excludes.Description, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -436,72 +271,10 @@ public sealed class ProfileEditorViewModelTests
     }
 
     [Fact]
-    public void AddPatternInput_AddsARowThatReadsAsThePair()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        Assert.True(editor.AddPatternInput("/var/log", "*.log"));
-
-        InputItem only = Assert.Single(editor.Inputs);
-        Assert.True(only.IsPattern);
-        Assert.Equal("/var/log", only.Path);
-        Assert.Equal("*.log", only.Pattern);
-        Assert.Equal("/var/log ▸ *.log", only.Display);
-        Assert.Contains("*.log", only.Detail, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void AddPatternInput_StoresTheGlobWithForwardSeparators()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        Assert.True(editor.AddPatternInput("/var/log", @"  sub\*.log  "));
-
-        Assert.Equal("sub/*.log", Assert.Single(editor.Inputs).Pattern);
-    }
-
-    [Fact]
-    public void AddPatternInput_IgnoresAPatternTheProfileAlreadyLists()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        Assert.True(editor.AddPatternInput("/var/log", "*.log"));
-        Assert.False(editor.AddPatternInput("/var/log/", @"*.log"));
-
-        // A different pattern over the same folder is a different rule, so it is a second row.
-        Assert.True(editor.AddPatternInput("/var/log", "*.txt"));
-
-        Assert.Equal(2, editor.Inputs.Count);
-    }
-
-    [Fact]
-    public void AddPatternInput_RefusesBlanks()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        Assert.False(editor.AddPatternInput("   ", "*.log"));
-        Assert.False(editor.AddPatternInput("/var/log", "   "));
-        Assert.Empty(editor.Inputs);
-    }
-
-    [Fact]
-    public void AFolderCanBeBothAPlainInputAndAPatternsBase()
-    {
-        ProfileEditorViewModel editor = Editor();
-
-        editor.AddInputs(["/var/log"]);
-        Assert.True(editor.AddPatternInput("/var/log", "*.log"));
-
-        // "All of it" and "the logs in it" are different requests; neither hides the other.
-        Assert.Equal(2, editor.Inputs.Count);
-        Assert.Equal(1, editor.AddInputs(["/var/log/archive"]));
-    }
-
-    [Fact]
     public void CanRun_IsTrue_WithNothingButAPattern()
     {
         ProfileEditorViewModel editor = Editor();
-        editor.AddPatternInput("/var/log", "*.log");
+        editor.Inputs.AddPattern("/var/log", "*.log");
         editor.OutputDirectory = "/backups";
 
         Assert.True(editor.CanRun);
@@ -511,8 +284,8 @@ public sealed class ProfileEditorViewModelTests
     public void ToProfile_SplitsThePathsFromThePatterns()
     {
         ProfileEditorViewModel editor = Editor();
-        editor.AddInputs(["/a", "/b"]);
-        editor.AddPatternInput("/var/log", "*.log");
+        editor.Inputs.AddPaths(["/a", "/b"]);
+        editor.Inputs.AddPattern("/var/log", "*.log");
         editor.OutputDirectory = "/backups";
 
         BackupProfile profile = editor.ToProfile("Mixed");
@@ -535,7 +308,7 @@ public sealed class ProfileEditorViewModelTests
         editor.LoadFrom(profile);
 
         string[] expectedRows = ["/a", "/b", "/var/log ▸ *.log"];
-        Assert.Equal(expectedRows, editor.Inputs.Select(static input => input.Display));
+        Assert.Equal(expectedRows, editor.Inputs.Items.Select(static input => input.Display));
         Assert.False(editor.IsDirty);
 
         BackupProfile written = editor.ToProfile(profile.Name);
@@ -544,45 +317,10 @@ public sealed class ProfileEditorViewModelTests
         Assert.Equal(profile.PatternInputs, written.PatternInputs);
     }
 
-    [Fact]
-    public async Task AddPattern_AsksForOneAndPutsItInTheInputs()
+    private static void AddExclude(ProfileEditorViewModel editor, string glob)
     {
-        Harness harness = new();
-        ProfileEditorViewModel editor = harness.CreateEditor();
-        harness.Dialogs.Patterns.Enqueue(new PatternInput("/var/log", "*.log"));
-
-        await editor.AddPatternCommand.ExecuteAsync(null);
-
-        InputItem only = Assert.Single(editor.Inputs);
-        Assert.True(only.IsPattern);
-        Assert.Equal("/var/log ▸ *.log", only.Display);
-    }
-
-    [Fact]
-    public async Task AddPattern_AddsNothingWhenThePromptIsCancelled()
-    {
-        Harness harness = new();
-        ProfileEditorViewModel editor = harness.CreateEditor();
-
-        await editor.AddPatternCommand.ExecuteAsync(null);
-
-        Assert.Equal(1, harness.Dialogs.PatternRequests);
-        Assert.Empty(editor.Inputs);
-    }
-
-    [Fact]
-    public async Task AddPattern_AddsAPatternTheProfileAlreadyHasOnlyOnce()
-    {
-        Harness harness = new();
-        ProfileEditorViewModel editor = harness.CreateEditor();
-        harness.Dialogs.Patterns.Enqueue(new PatternInput("/var/log", "*.log"));
-        harness.Dialogs.Patterns.Enqueue(new PatternInput("/var/log", "*.log"));
-
-        await editor.AddPatternCommand.ExecuteAsync(null);
-        await editor.AddPatternCommand.ExecuteAsync(null);
-
-        Assert.Single(editor.Inputs);
-        Assert.Equal(2, harness.Dialogs.PatternRequests);
+        editor.Excludes.NewGlob = glob;
+        editor.Excludes.AddCommand.Execute(null);
     }
 
     private static ProfileEditorViewModel Editor() => new(new FakeFilePicker(), new FakeDialogService());

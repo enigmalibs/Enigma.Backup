@@ -113,7 +113,7 @@ public sealed class ProfilesPageViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(paths);
 
-        _form?.Editor.AddInputs(paths);
+        _form?.Editor.Inputs.AddPaths(paths);
     }
 
     private Task OnNewProfileAsync() => ShowFormAsync(_forms.CreateNew());

@@ -23,13 +23,13 @@ public sealed class BackupPageViewModelRunTests
 
         Assert.False(harness.BackupPage.BackupCommand.CanExecute(null));
 
-        harness.BackupEditor.AddInputs(["/home/jo/Documents"]);
+        harness.BackupEditor.Inputs.AddPaths(["/home/jo/Documents"]);
         Assert.False(harness.BackupPage.BackupCommand.CanExecute(null));
 
         harness.BackupEditor.OutputDirectory = "/backups";
         Assert.True(harness.BackupPage.BackupCommand.CanExecute(null));
 
-        harness.BackupEditor.ClearInputsCommand.Execute(null);
+        harness.BackupEditor.Inputs.ClearCommand.Execute(null);
         Assert.False(harness.BackupPage.BackupCommand.CanExecute(null));
     }
 
@@ -37,7 +37,7 @@ public sealed class BackupPageViewModelRunTests
     public async Task Backup_HandsTheCoreExactlyWhatThePageShows()
     {
         Harness harness = new();
-        harness.BackupEditor.AddInputs(["/docs"]);
+        harness.BackupEditor.Inputs.AddPaths(["/docs"]);
         harness.BackupEditor.OutputDirectory = "/backups";
         harness.BackupEditor.SelectedCompression = CompressionOption.For(CompressionAlgorithm.Gzip);
 
@@ -255,13 +255,13 @@ public sealed class BackupPageViewModelRunTests
 
         Assert.Equal("Add something to back up, and choose where to save the archive.", harness.BackupPage.MissingForBackup);
 
-        harness.BackupEditor.AddInputs(["/home/jo/Documents"]);
+        harness.BackupEditor.Inputs.AddPaths(["/home/jo/Documents"]);
         Assert.Equal("Choose where to save the archive.", harness.BackupPage.MissingForBackup);
 
         harness.BackupEditor.OutputDirectory = "/backups";
         Assert.Null(harness.BackupPage.MissingForBackup);
 
-        harness.BackupEditor.ClearInputsCommand.Execute(null);
+        harness.BackupEditor.Inputs.ClearCommand.Execute(null);
         Assert.Equal("Add a file, a folder or a pattern to back up.", harness.BackupPage.MissingForBackup);
     }
 
@@ -272,12 +272,12 @@ public sealed class BackupPageViewModelRunTests
 
         harness.BackupPage.AddDroppedInputs(["/a", "/b"]);
 
-        Assert.Equal(2, harness.BackupEditor.Inputs.Count);
+        Assert.Equal(2, harness.BackupEditor.Inputs.Items.Count);
         Assert.Equal("Added 2 inputs.", harness.BackupPage.StatusText);
 
         harness.BackupPage.AddDroppedInputs(["/a"]);
 
-        Assert.Equal(2, harness.BackupEditor.Inputs.Count);
+        Assert.Equal(2, harness.BackupEditor.Inputs.Items.Count);
         Assert.Equal("Nothing was added — those paths are already in the list.", harness.BackupPage.StatusText);
     }
 }

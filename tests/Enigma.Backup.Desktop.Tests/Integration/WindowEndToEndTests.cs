@@ -150,7 +150,7 @@ public sealed class WindowEndToEndTests
         Directory.CreateDirectory(output);
 
         Fixture fixture = new(temp.Combine("profiles"));
-        fixture.BackupEditor.AddInputs([source]);
+        fixture.BackupEditor.Inputs.AddPaths([source]);
         fixture.BackupEditor.OutputDirectory = output;
         fixture.BackupEditor.Encrypt = true;
 
@@ -192,12 +192,12 @@ public sealed class WindowEndToEndTests
         fixture.ProfileDialogs.Save(form =>
         {
             form.Name = "Documents";
-            form.Editor.AddInputs([temp.Path]);
+            form.Editor.Inputs.AddPaths([temp.Path]);
             form.Editor.OutputDirectory = temp.Combine("out");
             form.Editor.SelectedCompression = CompressionOption.For(CompressionAlgorithm.Gzip);
             form.Editor.Encrypt = true;
-            form.Editor.NewExcludeGlob = "*.tmp";
-            form.Editor.AddExcludeCommand.Execute(null);
+            form.Editor.Excludes.NewGlob = "*.tmp";
+            form.Editor.Excludes.AddCommand.Execute(null);
         });
         await fixture.ProfilesPage.NewProfileCommand.ExecuteAsync(null);
 
@@ -209,10 +209,10 @@ public sealed class WindowEndToEndTests
         reopened.ProfileDialogs.Save(form =>
         {
             Assert.Equal("Documents", form.Name);
-            Assert.Equal(temp.Path, Assert.Single(form.Editor.Inputs).Path);
+            Assert.Equal(temp.Path, Assert.Single(form.Editor.Inputs.Items).Path);
             Assert.Equal(CompressionAlgorithm.Gzip, form.Editor.SelectedCompression.Value);
             Assert.True(form.Editor.Encrypt);
-            Assert.Equal("*.tmp", Assert.Single(form.Editor.ExcludeGlobs));
+            Assert.Equal("*.tmp", Assert.Single(form.Editor.Excludes.Globs));
 
             form.Name = "Papers";
         });
@@ -266,8 +266,8 @@ public sealed class WindowEndToEndTests
         fixture.ProfileDialogs.Save(form =>
         {
             form.Name = "Logs";
-            Assert.True(form.Editor.AddPatternInput(logs, "*.log"));
-            Assert.True(form.Editor.AddPatternInput(logs, "DirPrefix*"));
+            Assert.True(form.Editor.Inputs.AddPattern(logs, "*.log"));
+            Assert.True(form.Editor.Inputs.AddPattern(logs, "DirPrefix*"));
             form.Editor.OutputDirectory = output;
         });
         await fixture.ProfilesPage.NewProfileCommand.ExecuteAsync(null);
@@ -305,12 +305,12 @@ public sealed class WindowEndToEndTests
     /// <summary>Fills an editor the way a user would: one folder, an output, the options and an exclude.</summary>
     private static void Describe(ProfileEditorViewModel editor, string source, string output, CompressionAlgorithm compression, bool encrypt)
     {
-        editor.AddInputs([source]);
+        editor.Inputs.AddPaths([source]);
         editor.OutputDirectory = output;
         editor.SelectedCompression = CompressionOption.For(compression);
         editor.Encrypt = encrypt;
-        editor.NewExcludeGlob = "**/build/**";
-        editor.AddExcludeCommand.Execute(null);
+        editor.Excludes.NewGlob = "**/build/**";
+        editor.Excludes.AddCommand.Execute(null);
     }
 
     private static Dictionary<string, byte[]> ReadTree(string root)

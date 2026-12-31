@@ -65,10 +65,11 @@
             </StackPanel>
 
             <!-- A one-off: the list is edited here. The wrapper carries the visibility, because the
-                 editor's own bindings resolve against the editor it is given. -->
-            <Panel IsVisible="{Binding IsSingleMode}">
-              <views:InputsEditor DataContext="{Binding Single}" />
-            </Panel>
+                 editors' own bindings resolve against what they are given. -->
+            <StackPanel Spacing="6" IsVisible="{Binding IsSingleMode}">
+              <views:InputsEditor DataContext="{Binding Single.Inputs}" />
+              <views:ExcludesEditor DataContext="{Binding Single.Excludes}" />
+            </StackPanel>
 
             <!-- A profile: chosen in a dialog and summed up, never edited — that is the Profiles page. -->
             <StackPanel Spacing="10" IsVisible="{Binding UseProfile}">

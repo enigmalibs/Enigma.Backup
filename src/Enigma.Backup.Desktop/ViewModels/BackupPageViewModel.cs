@@ -190,14 +190,14 @@ public sealed class BackupPageViewModel : ObservableObject
             return;
         }
 
-        int added = Single.AddInputs(paths);
+        int added = Single.Inputs.AddPaths(paths);
 
         StatusText = added == 0
             ? "Nothing was added — those paths are already in the list."
             : $"Added {DisplayFormat.Count(added, "input", "inputs")}.";
     }
 
-    private string? MissingForOneOffBackup() => (Single.Inputs.Count > 0, Single.OutputDirectory.Trim().Length > 0) switch
+    private string? MissingForOneOffBackup() => (Single.Inputs.Items.Count > 0, Single.OutputDirectory.Trim().Length > 0) switch
     {
         (false, false) => "Add something to back up, and choose where to save the archive.",
         (false, true) => "Add a file, a folder or a pattern to back up.",
@@ -217,7 +217,7 @@ public sealed class BackupPageViewModel : ObservableObject
             return "Choose the profile to back up.";
         }
 
-        if (FromProfile.Inputs.Count == 0)
+        if (FromProfile.Inputs.Items.Count == 0)
         {
             return "This profile backs up nothing yet — add to it on the Profiles page.";
         }

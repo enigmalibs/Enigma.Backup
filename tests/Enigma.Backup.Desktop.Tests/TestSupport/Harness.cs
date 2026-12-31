@@ -125,7 +125,7 @@ internal sealed class Harness
     /// <param name="encrypt">Whether the profile encrypts, which decides if a password is prompted for.</param>
     public void FillEditor(bool encrypt = false)
     {
-        BackupEditor.AddInputs(["/home/jo/Documents"]);
+        BackupEditor.Inputs.AddPaths(["/home/jo/Documents"]);
         BackupEditor.OutputDirectory = "/backups";
         BackupEditor.Encrypt = encrypt;
     }

@@ -1,6 +1,6 @@
 # CODE-REVIEW-083E — [Medium] Split ProfileEditorViewModel
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-083e-split-profile-editor`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes
