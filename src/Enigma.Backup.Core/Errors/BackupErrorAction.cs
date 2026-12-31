@@ -9,6 +9,8 @@ public enum BackupErrorAction
     /// <summary>Attempt the failed operation once more.</summary>
     Retry,
 
-    /// <summary>Stop the whole run; any partial output is discarded.</summary>
+    /// <summary>
+    /// Stop the whole run. A backup discards its partial archive; a restore keeps what it has already written.
+    /// </summary>
     Abort,
 }

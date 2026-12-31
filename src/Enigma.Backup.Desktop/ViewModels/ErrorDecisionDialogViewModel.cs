@@ -6,7 +6,7 @@ using Enigma.Backup.Core.Errors;
 namespace Enigma.Backup.Desktop.ViewModels;
 
 /// <summary>
-/// The Skip / Retry / Abort prompt a run raises for every file it cannot read.
+/// The Skip / Retry / Abort prompt a run raises for every file it cannot read, or cannot write back.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -33,8 +33,12 @@ public sealed class ErrorDecisionDialogViewModel : DialogViewModel
         {
             BackupErrorKind.MissingInput => "A path is missing",
             BackupErrorKind.AccessDenied => "Access was denied",
+            BackupErrorKind.WriteFailed => "A file or folder could not be restored",
             _ => "A file could not be read",
         };
+
+        // Only a restore writes the user's files, so the kind says which run is asking.
+        AbortLabel = error.Kind == BackupErrorKind.WriteFailed ? "Stop the restore" : "Abort the backup";
 
         SkipCommand = new RelayCommand(() => Decide(BackupErrorAction.Skip));
         RetryCommand = new RelayCommand(() => Decide(BackupErrorAction.Retry));
@@ -47,7 +51,10 @@ public sealed class ErrorDecisionDialogViewModel : DialogViewModel
     /// <summary>The dialog's title, which names the kind of failure.</summary>
     public string Title { get; }
 
-    /// <summary>The file or directory that could not be read.</summary>
+    /// <summary>What the button that ends the run says, which is what it ends.</summary>
+    public string AbortLabel { get; }
+
+    /// <summary>The file or directory that failed.</summary>
     public string Path => Error.Path;
 
     /// <summary>The core's ready-to-display explanation.</summary>
@@ -66,13 +73,13 @@ public sealed class ErrorDecisionDialogViewModel : DialogViewModel
     /// </summary>
     public BackupErrorDecision Decision { get; private set; } = BackupErrorDecision.Abort();
 
-    /// <summary>Leaves this entry out of the archive and carries on.</summary>
+    /// <summary>Leaves this entry out and carries on.</summary>
     public RelayCommand SkipCommand { get; }
 
     /// <summary>Tries the same file again.</summary>
     public RelayCommand RetryCommand { get; }
 
-    /// <summary>Stops the run and discards the partial archive.</summary>
+    /// <summary>Stops the run. A backup discards its partial archive; a restore keeps what it has written.</summary>
     public RelayCommand AbortCommand { get; }
 
     private void Decide(BackupErrorAction action)

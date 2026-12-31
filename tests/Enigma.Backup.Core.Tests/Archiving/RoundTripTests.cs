@@ -233,6 +233,7 @@ public sealed class RoundTripTests
             destination,
             password: null,
             new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             progress: null,
             Token);
 

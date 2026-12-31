@@ -1,6 +1,6 @@
 # CODE-REVIEW-A1C6 — [High] Skip or retry a failed entry
 
-**Status:** TODO
+**Status:** DONE
 **Type:** CODE-REVIEW (single-phase)
 **Branch:** `review/code-review-a1c6-restore-entry-errors`, cut from the run-branch tip.
 **Run:** review/2026-12-31-solution-review-fixes

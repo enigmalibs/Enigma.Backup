@@ -286,6 +286,7 @@ public sealed class ZipFormatTests
                 temp.Resolve("restored"),
                 "secret",
                 new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+                new ScriptedErrorHandler(BackupErrorDecision.Abort()),
                 progress: null,
                 Token));
 
@@ -314,6 +315,7 @@ public sealed class ZipFormatTests
             destination,
             password: null,
             handler ?? new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             progress: null,
             Token);
 

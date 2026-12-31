@@ -27,6 +27,7 @@ internal delegate Task<BackupResult> BackupBehaviour(
 /// <param name="destinationDirectory">The folder that was chosen.</param>
 /// <param name="password">The password the view model supplied, if any.</param>
 /// <param name="conflictHandler">The handler it wired the conflict dialog to.</param>
+/// <param name="errorHandler">The handler it wired the error dialog to.</param>
 /// <param name="progress">Where progress reports go.</param>
 /// <param name="cancellationToken">The token the Cancel button holds.</param>
 internal delegate Task<RestoreResult> RestoreBehaviour(
@@ -34,6 +35,7 @@ internal delegate Task<RestoreResult> RestoreBehaviour(
     string destinationDirectory,
     string? password,
     IRestoreConflictHandler conflictHandler,
+    IBackupErrorHandler errorHandler,
     IProgress<RestoreProgress>? progress,
     CancellationToken cancellationToken);
 
@@ -99,6 +101,7 @@ internal sealed class FakeRestoreService : IRestoreService
         string destinationDirectory,
         string? password,
         IRestoreConflictHandler conflictHandler,
+        IBackupErrorHandler errorHandler,
         IProgress<RestoreProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -106,7 +109,7 @@ internal sealed class FakeRestoreService : IRestoreService
         LastPassword = password;
 
         return Behaviour is not null
-            ? Behaviour(archivePath, destinationDirectory, password, conflictHandler, progress, cancellationToken)
+            ? Behaviour(archivePath, destinationDirectory, password, conflictHandler, errorHandler, progress, cancellationToken)
             : Task.FromResult(Results.Restore(archivePath, destinationDirectory));
     }
 }

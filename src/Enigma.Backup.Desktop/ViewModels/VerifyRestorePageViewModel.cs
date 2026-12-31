@@ -89,13 +89,14 @@ public sealed class VerifyRestorePageViewModel : ObservableObject
         {
             IProgress<RestoreProgress> progress = run.CreateProgress<RestoreProgress>(ApplyRestoreProgress);
             DialogRestoreConflictHandler conflicts = new(_dialogs);
+            DialogBackupErrorHandler errors = new(_dialogs);
             string? password = null;
 
             while (true)
             {
                 try
                 {
-                    RestoreResult result = await _restores.RestoreAsync(archive, destination, password, conflicts, progress, token);
+                    RestoreResult result = await _restores.RestoreAsync(archive, destination, password, conflicts, errors, progress, token);
 
                     return RunSummary.FromRestore(result);
                 }

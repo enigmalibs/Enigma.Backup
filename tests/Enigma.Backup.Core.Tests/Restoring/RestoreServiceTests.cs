@@ -272,6 +272,7 @@ public sealed class RestoreServiceTests
             temp.Resolve("restored"),
             password: null,
             new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             new SynchronousProgress<RestoreProgress>(reports.Add),
             Token);
 
@@ -296,6 +297,15 @@ public sealed class RestoreServiceTests
             archive,
             temp.Resolve("restored"),
             password: null,
+            null!,
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
+            progress: null,
+            Token));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => Pipeline.Restore().RestoreAsync(
+            archive,
+            temp.Resolve("restored"),
+            password: null,
+            new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
             null!,
             progress: null,
             Token));
@@ -352,16 +362,23 @@ public sealed class RestoreServiceTests
             }
         });
 
-        // An archive that is fine must not be called damaged because the disk is full.
-        IOException exception = await Assert.ThrowsAnyAsync<IOException>(() => Pipeline.Restore().RestoreAsync(
+        ScriptedErrorHandler errors = new(BackupErrorDecision.Abort());
+
+        RestoreResult result = await Pipeline.Restore().RestoreAsync(
             archive,
             temp.Resolve("restored"),
             password: null,
             new ScriptedConflictHandler(RestoreConflictDecision.Overwrite()),
+            errors,
             progress,
-            Token));
+            Token);
 
-        Assert.DoesNotContain("damaged", exception.Message, StringComparison.Ordinal);
+        // An archive that is fine must not be called damaged because the disk is full.
+        BackupError error = Assert.Single(errors.Errors);
+        Assert.Equal(BackupErrorKind.WriteFailed, error.Kind);
+        Assert.Equal(existing, error.Path);
+        Assert.DoesNotContain("damaged", error.Message, StringComparison.Ordinal);
+        Assert.Equal(RestoreOutcome.Aborted, result.Outcome);
         Assert.Equal([existing], Directory.GetFiles(folder));
         Assert.Equal("the version on disk", await File.ReadAllTextAsync(existing, Token));
     }
@@ -523,6 +540,7 @@ public sealed class RestoreServiceTests
             temp.Resolve("restored"),
             password: null,
             new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             progress,
             Token);
 
@@ -587,6 +605,7 @@ public sealed class RestoreServiceTests
             destination,
             password: null,
             handler ?? new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             progress: null,
             Token);
 
@@ -616,6 +635,7 @@ public sealed class RestoreServiceTests
             destination,
             password: null,
             new ScriptedConflictHandler(RestoreConflictDecision.Overwrite()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             progress,
             cancellation.Token));
     }

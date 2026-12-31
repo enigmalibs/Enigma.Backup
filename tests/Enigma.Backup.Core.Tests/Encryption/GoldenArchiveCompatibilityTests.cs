@@ -1,6 +1,7 @@
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Enigma.Backup.Core.Errors;
 using Enigma.Backup.Core.Restoring;
 using Enigma.Backup.Core.Tests.TestSupport;
 using Enigma.Backup.Core.Verification;
@@ -65,6 +66,7 @@ public sealed class GoldenArchiveCompatibilityTests
             temp.Resolve("restored"),
             golden.Password,
             new ScriptedConflictHandler(RestoreConflictDecision.Abort()),
+            new ScriptedErrorHandler(BackupErrorDecision.Abort()),
             progress: null,
             Token);
 

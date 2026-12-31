@@ -22,11 +22,13 @@ public sealed class DecisionDialogViewModelTests
     [InlineData(BackupErrorKind.MissingInput, "A path is missing")]
     [InlineData(BackupErrorKind.AccessDenied, "Access was denied")]
     [InlineData(BackupErrorKind.ReadFailed, "A file could not be read")]
-    public void AnErrorDialogSaysWhichKindOfFailureItIs(BackupErrorKind kind, string expectedTitle)
+    [InlineData(BackupErrorKind.WriteFailed, "A file or folder could not be restored", "Stop the restore")]
+    public void AnErrorDialogSaysWhichKindOfFailureItIs(BackupErrorKind kind, string expectedTitle, string expectedAbort = "Abort the backup")
     {
         ErrorDecisionDialogViewModel dialog = new(Error(kind));
 
         Assert.Equal(expectedTitle, dialog.Title);
+        Assert.Equal(expectedAbort, dialog.AbortLabel);
         Assert.Equal("/secret", dialog.Path);
     }
 

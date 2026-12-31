@@ -42,6 +42,10 @@ namespace Enigma.Backup.Core.Restoring;
 /// costs the user the one that was already there.
 /// </para>
 /// <para>
+/// A file or folder the destination does not take is a question for the error handler, and costs that one
+/// entry at most. A failure of the archive itself is not: past that point nothing in it can be trusted.
+/// </para>
+/// <para>
 /// Directory timestamps and modes are applied last, deepest first — writing a file into a directory
 /// updates that directory's timestamp, and a read-only directory cannot be written into at all.
 /// </para>
@@ -65,12 +69,14 @@ public sealed class RestoreService : IRestoreService
         string destinationDirectory,
         string? password,
         IRestoreConflictHandler conflictHandler,
+        IBackupErrorHandler errorHandler,
         IProgress<RestoreProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationDirectory);
         ArgumentNullException.ThrowIfNull(conflictHandler);
+        ArgumentNullException.ThrowIfNull(errorHandler);
 
         long startedAt = _timeProvider.GetTimestamp();
 
@@ -88,6 +94,7 @@ public sealed class RestoreService : IRestoreService
         {
             DestinationRoot = destinationRoot,
             Policy = new RestoreConflictPolicy(conflictHandler),
+            Errors = new ErrorDecisionPolicy(errorHandler),
             Progress = progress,
         };
 
@@ -106,13 +113,26 @@ public sealed class RestoreService : IRestoreService
 
             ArchiveLayer layer = await ArchiveFormatDetector.DetectAsync(archive, cancellationToken).ConfigureAwait(false);
 
-            if (layer == ArchiveLayer.Zip)
+            try
             {
-                await RestoreFromZipAsync(archive, archivePath, state, cancellationToken).ConfigureAwait(false);
+                if (layer == ArchiveLayer.Zip)
+                {
+                    await RestoreFromZipAsync(archive, archivePath, state, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    await RestoreFromTarAsync(archive, archivePath, layer, password, state, cancellationToken).ConfigureAwait(false);
+                }
             }
-            else
+            catch (BackupAbortedException exception)
             {
-                await RestoreFromTarAsync(archive, archivePath, layer, password, state, cancellationToken).ConfigureAwait(false);
+                // An answer like the Abort of a conflict, so it ends the same way: what is there stays.
+                state.Outcome = RestoreOutcome.Aborted;
+
+                if (exception.LeftoverFile is string leftover)
+                {
+                    state.AddLeftover(leftover);
+                }
             }
         }
 
@@ -225,7 +245,7 @@ public sealed class RestoreService : IRestoreService
             switch (entry.EntryType)
             {
                 case TarEntryType.Directory:
-                    EntryRestorer.RestoreDirectory(archived, destinationPath, state);
+                    await EntryRestorer.RestoreDirectoryAsync(archived, destinationPath, state, cancellationToken).ConfigureAwait(false);
                     break;
 
                 case TarEntryType.RegularFile:
@@ -291,7 +311,7 @@ public sealed class RestoreService : IRestoreService
 
                 if (IsDirectory(entry))
                 {
-                    EntryRestorer.RestoreDirectory(archived, destinationPath, state);
+                    await EntryRestorer.RestoreDirectoryAsync(archived, destinationPath, state, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
