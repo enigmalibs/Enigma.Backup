@@ -217,14 +217,14 @@ Invariants that are easy to violate and must be preserved:
   may be no logs today, and a pattern that quietly backs up nothing is the failure a backup tool must
   not have.
 - **`tests/Enigma.Backup.Core.Tests/Fixtures/` is evidence, not test input — never regenerate it.**
-  It holds a real encrypted archive written by the 1.0.0 build, and `GoldenArchiveCompatibilityTests`
-  verifies and restores it on every run. That is the only check that can catch a behavioural change
-  in Argon2id or AES-256-GCM arriving through an `Enigma.Core` / BouncyCastle bump: every other
-  encryption test seals and opens with the *same* build, so it agrees with itself whatever the
-  primitives do. Regenerating the fixture to make a red test pass turns it into a same-version round
+  It holds two archives real builds wrote, an encrypted one from 1.0.0 and a plain `.tar.zst` from 1.7.0,
+  and `GoldenArchiveCompatibilityTests` verifies and restores both on every run. That is the only check that
+  can catch a behavioural change in Argon2id or AES-256-GCM arriving through an `Enigma.Core` / BouncyCastle
+  bump, or in Zstandard through a `ZstdSharp.Port` one: every other test writes and reads with the *same*
+  build, so it agrees with itself whatever lies underneath does. Regenerating a fixture to make a red test pass turns it into a same-version round
   trip, silently deletes the evidence, and leaves "your old backups still open" untested — which is
   why `Fixtures/README.md` says so too. A failure there means archives people already hold can no
-  longer be read; investigate what changed under the cipher.
+  longer be read; investigate what changed underneath.
 
 ## Conventions (deliberate, enforced)
 

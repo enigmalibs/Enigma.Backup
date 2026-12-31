@@ -1,6 +1,6 @@
 # FEATURE-D02A — Every NuGet package at its latest
 
-**Status:** IN PROGRESS
+**Status:** DONE
 **Type:** FEATURE (multi-phase — 3 phases)
 **Branch (per phase, at build time):** `feature/feature-d02a-phaseNN-<slug>`, one branch per phase, cut from the run-branch tip.
 **Run:** feature/2026-12-31-packages-profile-list
@@ -87,7 +87,7 @@ Already at their latest: AvaloniaUI.DiagnosticsSupport 2.2.3, CommunityToolkit.M
 
 ## PHASE03 — ZstdSharp.Port 0.9.1
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 

@@ -17,7 +17,7 @@
     <!-- AES-256-GCM + Argon2id primitives for the EBK1 container (PHASE04). -->
     <PackageVersion Include="Enigma.Core" Version="3.0.1" />
     <!-- Zstandard compression (managed port); Gzip comes from the BCL (PHASE03). -->
-    <PackageVersion Include="ZstdSharp.Port" Version="0.8.8" />
+    <PackageVersion Include="ZstdSharp.Port" Version="0.9.1" />
     <!-- Glob exclusion patterns applied during the input scan (PHASE02). -->
     <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />
     <!-- The DI seam only: the core takes abstractions, never a container. -->
