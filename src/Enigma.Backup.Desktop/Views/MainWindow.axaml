@@ -14,27 +14,6 @@
         DragDrop.AllowDrop="True"
         WindowStartupLocation="CenterScreen">
 
-  <Window.Resources>
-    <!-- The rail's items: the icon alone, no label under it, as in Enigma.TextEditor. The name the
-         label would have shown is the tooltip and what a screen reader says. Keyed by type here, so it
-         replaces the library's theme for this window's rail only. -->
-    <ControlTheme x:Key="{x:Type nav:NavigationItem}" TargetType="nav:NavigationItem">
-      <Setter Property="Margin" Value="1" />
-      <Setter Property="ToolTip.Tip" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
-      <Setter Property="AutomationProperties.Name" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
-      <Setter Property="Template">
-        <ControlTemplate>
-          <PathIcon Data="{TemplateBinding IconData}"
-                    Width="20"
-                    Height="20"
-                    Margin="{TemplateBinding Margin}"
-                    HorizontalAlignment="Center"
-                    Foreground="{DynamicResource EnigmaForegroundBrush}" />
-        </ControlTemplate>
-      </Setter>
-    </ControlTheme>
-  </Window.Resources>
-
   <!-- What only this window uses. The looks every window shares are in Styles/Shared.axaml. -->
   <Window.Styles>
     <!-- A page's column: its header, its cards and its action bar's contents. Cards read badly stretched
@@ -104,7 +83,7 @@
 
       <!-- The rail: the pages at the top, the app's own at the bottom. Its items are built in the
            code-behind, because they are controls and the view model names none. -->
-      <nav:NavigationView x:Name="Rail" DockPanel.Dock="Left" PaneSize="44" />
+      <nav:NavigationView x:Name="Rail" DockPanel.Dock="Left" DisplayMode="SmallIconWithTooltip" />
 
       <!-- One page at a time. Each is built once and hidden rather than taken out, so a page keeps
            its state — a half-edited profile — while another one is shown. -->

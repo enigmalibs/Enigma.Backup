@@ -1,6 +1,6 @@
 # FEATURE-C3D8 — Enigma shell window
 
-**Status:** TODO
+**Status:** IN PROGRESS
 **Type:** FEATURE (multi-phase — 5 phases)
 **Run:** feature/2027-01-02-enigma-shell-window
 
@@ -37,7 +37,7 @@ left, with small icons and tooltips. A *Shell* section on the Settings page cust
 
 ## PHASE01 — Enigma.Avalonia.Desktop 1.6.0
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 

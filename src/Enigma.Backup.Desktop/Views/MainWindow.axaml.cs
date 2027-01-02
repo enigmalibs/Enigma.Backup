@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
@@ -102,6 +103,9 @@ public partial class MainWindow : Window
             Header = header,
             IconData = PhosphorIconSet.Instance.GetGlyph(icon, PhosphorWeight.Regular).ToGeometry(),
         };
+
+        // The rail shows the name as a tooltip only, which a screen reader does not take for a name.
+        AutomationProperties.SetName(item, header);
 
         _items[page] = item;
 
