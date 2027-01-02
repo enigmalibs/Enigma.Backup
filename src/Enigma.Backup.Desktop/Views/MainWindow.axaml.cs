@@ -27,6 +27,9 @@ public partial class MainWindow : ShellWindow
     /// <summary>The template part the shell shows its own dialog host in.</summary>
     private const string DialogHostPart = "PART_DialogHost";
 
+    /// <summary>The room the shell keeps for the window's shadow, on each side, where it draws one: on Linux.</summary>
+    private const double ShadowRoom = 40;
+
     /// <summary>Every rail item, by the page it shows.</summary>
     private readonly Dictionary<AppPage, NavigationItem> _items = [];
 
@@ -39,6 +42,14 @@ public partial class MainWindow : ShellWindow
     public MainWindow()
     {
         InitializeComponent();
+
+        if (OperatingSystem.IsLinux())
+        {
+            // The shadow is part of the window there, and the smallest size counts it: without this, the pages
+            // would get 80 less than they need, each way.
+            MinWidth += 2 * ShadowRoom;
+            MinHeight += 2 * ShadowRoom;
+        }
 
         _icon = TitleBarIcon;
 

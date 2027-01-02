@@ -1,6 +1,6 @@
 # FEATURE-2BE4 — Release 1.10.0
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE (single-phase)
 **Run:** feature/2027-01-02-enigma-shell-window
 

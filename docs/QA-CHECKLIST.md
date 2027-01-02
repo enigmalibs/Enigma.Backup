@@ -62,6 +62,10 @@ exclude patterns are behind a switch that starts at `Hidden`, or at `Shown` in a
 every backup (8.17). A restore asks about what it cannot write (5.9) and about an archive that has changed (5.8).
 An archive is named `….partial` until it is finished (4.13), and a backup that lacks something ends amber.
 
+**Since 1.10.0 the app draws its own title bar**, with the icon and the title at its left and the theme, About and
+Settings buttons at its right (1.4, 8.18, 8.19). The rail can be moved and redrawn on the Settings page (8.20), so
+"the rail on the left" below is how a fresh config shows it.
+
 ## 1. The artifact itself
 
 | # | Check | L | W |
@@ -191,7 +195,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.10 | A **Storage** card names the config folder and carries an **Open folder** button | ☐ | ☐ |
 | 8.11 | `Open folder` shows that folder in the desktop's file manager, with `settings.json` and `profiles/` in it | ☐ | ☐ |
 | 8.12 | On a fresh config — nothing written yet — `Open folder` **creates** the folder and opens it rather than reporting an error | ☐ | ☐ |
-| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.9.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.9.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
+| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.10.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.10.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
 | 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; opened from the title bar it is the same dialog | ☐ | ☐ |
 | 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
@@ -202,7 +206,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.21 | **Shell → Title bar** hides and shows the icon, the title and each of the three buttons, and the rest moves up | ☐ | ☐ |
 | 8.22 | Linux only: **Shell → Rounded corners** takes a number from 0 to 16 on Enter or when the field is left; anything else is refused in the field and changes nothing. A maximised window has square corners. On Windows the card is not there | ☐ | ☐ |
 | 8.23 | All of 8.20–8.22 is there after a restart, with no flash of the default window first | ☐ | ☐ |
-| 8.24 | Windows only: the window can be moved and maximised by its title bar, resized by its edges, snapped, and restored; its own three buttons work | — | ☐ |
+| 8.24 | The window can be moved by its title bar, maximised and restored by a double-click on it, resized by its edges and snapped; its own three buttons work, and a press on any button does not move it | ☐ | ☐ |
 
 ## 9. Pattern inputs
 
@@ -255,6 +259,41 @@ machine that has the **.NET 10 runtime** (the MSI is the framework-dependent pub
 | 11.3 | *Apps & features* lists **Enigma Backup**, version `X.Y.Z`, publisher `Josué Clément`, with the app icon | — | ☐ |
 | 11.4 | Installing a later MSI over an earlier one replaces it: *Apps & features* lists one **Enigma Backup**, at the new version | — | ☐ |
 | 11.5 | Uninstalling removes the folder and both shortcuts, and leaves `%APPDATA%\Enigma.Backup` (profiles and preferences) as it was | — | ☐ |
+
+---
+
+## What was verified for 1.10.0
+
+**Against the Linux x64 zip** (`Enigma.Backup-1.10.0-linux-x64.zip`, built here with `./publish.sh` and extracted to a
+scratch folder). The app ran in private sessions on a virtual KDE screen, with config folders of its own and throwaway
+data. One session drove it through the **accessibility tree** (AT-SPI), with a stand-in for the desktop's file picker;
+the other with a **simulated mouse**. Screenshots were looked at. The Windows zip was built and inspected, not run.
+
+| # | Check | Result |
+|---|-------|--------|
+| 1.1 | Each zip extracts to exactly two files, the executable and `app.ico` | Pass — `app.ico` is identical to the asset in both |
+| 1.2, 1.4 | The Linux binary has its executable bit; the window's title, its icon and the title bar's three buttons | Pass |
+| 1.3 | It launches without a .NET runtime | Pass on Linux, **with the machine's only .NET folder hidden from the app**; a machine that never had one is still the maintainer's check |
+| 1.6 | `kill -TERM` ends the process | Pass, in 31 ms |
+| 1.7 | The Windows exe's *Details* | Pass by its resources: `Enigma Backup`, 1.10.0. Task Manager was not seen |
+| 4.1, 4.5, 4.6 | A Zstandard backup and its checksum file; the exclude; the empty folder | Pass — `sha256sum -c` agrees, and `tar --zstd` lists the files, without `build/` and with `empty/` |
+| 4.3, 4.4 | An encrypted backup, with an accented password typed twice; a mismatch is said under the second field | Pass |
+| 5.1, 5.2 | Both archives restore the tree | Pass — contents compared |
+| 6.1 | Verify on the plain archive | Pass, green |
+| 8.13, 8.19 | About, from the title bar, shows `Version 1.10.0`; the title bar's gear shows the Settings page | Pass |
+| 8.16 | The log has each run | Pass — and no password |
+| 8.18 | The title bar's theme button, and what it writes | Pass |
+| 8.23 | A stored window (rail on the right with titles, corners of 16) is there at the start | Pass |
+| 8.24 | Moved, maximised, restored, resized down to its smallest size, closed, with the mouse | Pass. Snapping was not tried |
+
+**On a Debug build of the same code**, drawn by Avalonia's headless platform with real key presses and clicks: 3.10 and
+8.18 to 8.23, with the rail on each side in each of its four ways, at 1120 × 860 and at 820 × 644.
+
+**What was *not* exercised.**
+- The **Windows x64 zip** beyond its contents, and with it every **W** column. The title bar is the app's own there for
+  the first time, so **8.24 on Windows comes first**. §11 (the MSI, which only Windows can build).
+- The desktop's own file picker, and the rows not listed above. The automated suite covers much of them (943 tests).
+- **Known:** close to its smallest size on Linux, the window's border line is drawn past its corners.
 
 ---
 
