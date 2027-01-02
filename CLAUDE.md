@@ -62,12 +62,14 @@ Two production projects (`src/`), both `net10.0` on purpose:
   `AVLN2000`. Anything of ours merged there goes **after** it — a control theme of ours would read the
   library's brushes, and on a duplicate key the last dictionary wins, so anything of ours merged
   *before* it is silently ignored. Colours are the library's `Enigma*` brush keys, **always `DynamicResource`** —
-  `StaticResource` freezes the colour and the control stops following a theme switch. The window's own
-  `Background` is ours to set (`EnigmaBackgroundBrush`): the theme paints controls, not windows.
+  `StaticResource` freezes the colour and the control stops following a theme switch. `MainWindow` is the
+  library's **`ShellWindow`**, whose theme paints the window and draws the title bar; a plain `Window`, such as
+  `StartupErrorWindow`, has to set its own `Background` (`EnigmaBackgroundBrush`). The shell's menu bar, status bar
+  and right panel are left unset.
   A look that more than one view uses (`muted`, `caption`, `section`, `validation`, `glyphrow`, `glyph`,
   `inline`, `mono`) is a class in `Styles/Shared.axaml`, included in `Application.Styles` after
-  `<FluentTheme />` so every window has it; `MainWindow`'s own `Window.Styles` holds only what that window
-  alone uses.
+  `<FluentTheme />` so every window has it; `MainWindow`'s own `ShellWindow.Styles` holds only what that
+  window alone uses.
   Icons come from `Enigma.Icons.Phosphor` through `xmlns:ei="https://github.com/josueclement/Enigma.Icons"`.
 
 Invariants that are easy to violate and must be preserved:
@@ -85,7 +87,8 @@ Invariants that are easy to violate and must be preserved:
   implementations beside them); only the Views, `App` and those implementations touch Avalonia types.
   That includes the rail: its `NavigationItem`s are controls, so `MainWindow`'s code-behind builds them
   and syncs the selection with `MainWindowViewModel.CurrentPage` (an `AppPage`); the pages are shown and
-  hidden, never rebuilt, so each keeps its state.
+  hidden, never rebuilt, so each keeps its state. That is why `AddNavigationBar` is given no `Service`: the shell
+  would make the service's page the window's whole content.
   `IShellLauncher`, `IRunDialog` and `IProfileDialogs` are the three whose implementations are *also*
   registered under their concrete types, because `App` has to hand `ShellLauncher` the window's `TopLevel`
   and `RunDialog` and `ProfileDialogs` their `ContentDialog` hosts, and the interfaces deliberately name no
@@ -100,14 +103,17 @@ Invariants that are easy to violate and must be preserved:
   extension) and the ones the app uses are handed their host control — or the window's storage
   provider — once in `App.OnFrameworkInitializationCompleted`, before the window is shown; skip that and
   the first call throws. The overlay, info-bar and navigation services are registered with the set and
-  never called: their hosts are not in the window. Since dialogs and pickers no longer need an owner
-  `Window`, nothing supplies one: don't reintroduce a service that holds the main window.
-- **`MainWindow.axaml`'s root `Panel` ends with `HostProfileDialog` → `HostRunDialog` → `HostDialog`, in
-  that order.** All are `ContentDialog`s, and a `Panel` z-stacks its children: a mid-run decision
+  never called: the shell has hosts for them, and nothing hands those over. Since dialogs and pickers no longer
+  need an owner `Window`, nothing supplies one: don't reintroduce a service that holds the main window.
+- **The dialog hosts are stacked `HostProfileDialog` → `HostRunDialog` → the shell's `DialogHost`, in that
+  order.** All are `ContentDialog`s, and a `Panel` z-stacks its children: a mid-run decision
   (unreadable file, restore conflict, password) is raised *while* the run dialog is open — behind it, the
-  question cannot be clicked and the app looks hung. `HostProfileDialog` is for the dialogs that show
-  profiles — the chooser and the form a profile is edited in, whose questions are raised above it too:
-  `LargeDialogSize` sizes it as the window is resized, and its `fill` class stops the library from
+  question cannot be clicked and the app looks hung. The first two are in `Views/WindowDialogs`, which
+  `MainWindow.OnApplyTemplate` puts in the shell's template just before `PART_DialogHost`: in the window's content
+  they would leave the rail live beside an open dialog. A library update that renames that part fails the start.
+  `HostProfileDialog` is for the dialogs that show profiles — the chooser and the form a profile is edited in,
+  whose questions are raised above it too:
+  `LargeDialogSize` sizes it to the room under the title bar, and its `fill` class stops the library from
   scrolling the content, so that a list in it scrolls by itself under a fixed search box.
 - **A run lives in a dialog of its own, and it must always end closable.** `IRunDialog` (implemented
   by `Services/RunDialog` on `HostRunDialog`, its content `Views/RunView`) shows one `RunViewModel` per
@@ -156,8 +162,9 @@ Invariants that are easy to violate and must be preserved:
   `StartupErrorWindow` the main window instead: the same dialog on a host of its own, configured by hand
   because `DialogService` may be what failed. Closing it ends the app.
 - **The app's own preferences are Desktop-owned, and losing them is never fatal.** The theme variant
-  (`System` / `Light` / `Dark`, default `System`) and whether `BackupCheck` reads each archive back after it is
-  written (default no) live in `Desktop/Settings/` and are written to
+  (`System` / `Light` / `Dark`, default `System`), whether `BackupCheck` reads each archive back after it is
+  written (default no) and how the window around the pages looks (`ShellSettings`, which `ShellSettingsViewModel`
+  changes and `MainWindow` follows) live in `Desktop/Settings/` and are written to
   `<config>/Enigma.Backup/settings.json`, beside the `profiles/` folder — deliberately *not* in Core: a
   theme variant means nothing to a CLI, so a settings concept there would be UI leaking inward past the
   first invariant above. `IAppSettingsStore` is synchronous because the stored variant has to be applied

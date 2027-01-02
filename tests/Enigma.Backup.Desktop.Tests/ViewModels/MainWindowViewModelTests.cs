@@ -49,6 +49,17 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public void TheSettingsCommand_ShowsTheSettingsPage_AndKeepsItShown()
+    {
+        Harness harness = new();
+
+        harness.Shell.OpenSettingsCommand.Execute(null);
+        harness.Shell.OpenSettingsCommand.Execute(null);
+
+        Assert.Equal(AppPage.Settings, harness.Shell.CurrentPage);
+    }
+
+    [Fact]
     public void SwitchingPages_KeepsWhatThePageHeld()
     {
         Harness harness = new();

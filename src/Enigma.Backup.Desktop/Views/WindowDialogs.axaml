@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contentDialog="using:Enigma.Avalonia.Desktop.Controls.ContentDialog"
+             x:Class="Enigma.Backup.Desktop.Views.WindowDialogs">
+
+  <UserControl.Styles>
+    <!-- A dialog whose content fills the card and scrolls by itself. The library scrolls the content
+         instead, which gives it all the height it asks for: a list would then be as tall as its rows, and
+         push the search box out of the card. -->
+    <Style Selector="contentDialog|ContentDialog.fill /template/ Border#PART_Card > Grid > ScrollViewer">
+      <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+    </Style>
+  </UserControl.Styles>
+
+  <!--
+    A Panel z-stacks its children: a profile, then a run. The questions are the shell's own DialogHost, which
+    the window keeps above this control, because both dialogs here raise questions while they are on screen — a
+    run about an unreadable file, a restore conflict or a password — and a question behind the dialog that
+    asked it cannot be clicked: the app would look hung.
+  -->
+  <Panel>
+
+    <!-- The large dialogs that show profiles. A host of its own, because the question host shows one dialog
+         at a time and is sized for a question; this one takes most of the window, and the code-behind
+         keeps it so as the window is resized. On the window's own surface, like the pages. The contents
+         take the focus themselves: left to the library, it would go to a button here each time a form is
+         reopened, from under the question that reopening it raised. -->
+    <contentDialog:ContentDialog x:Name="HostProfileDialog"
+                                 Classes="secondary fill"
+                                 FocusMainButton="False"
+                                 OverlayBrush="{DynamicResource EnigmaOverlayBrush}"
+                                 DialogMinWidth="0"
+                                 DialogMaxWidth="Infinity" />
+
+    <!-- The run dialog: one backup, restore or verification, from its first report to its outcome. Its
+         scrim is the theme's, which differs per variant. It never focuses its own button: while a
+         run is going that button is Cancel, and an Enter or a Space meant for something else would stop
+         a backup. The content takes the focus instead. -->
+    <contentDialog:ContentDialog x:Name="HostRunDialog"
+                                 FocusMainButton="False"
+                                 OverlayBrush="{DynamicResource EnigmaOverlayBrush}"
+                                 DialogMinWidth="480"
+                                 DialogMaxWidth="680"
+                                 DialogMaxHeight="560" />
+
+  </Panel>
+
+</UserControl>

@@ -39,7 +39,7 @@ column (3.14), and About names the app `Enigma Backup` (8.13). The two capabilit
 sections of their own at the end: **pattern inputs** (§9) and **zip archives** (§10).
 
 **Since 1.3.0 About is a dialog of its own**, opened from the Settings page's About card since
-1.6.0 (§8). An unexpected error opens a **Something went wrong** dialog
+1.6.0 (§8), and from the title bar too since 1.10.0. An unexpected error opens a **Something went wrong** dialog
 instead of ending the app (§7, 7.9–7.12 — these need a throwing build), and the zip carries `app.ico`
 beside the executable (§1).
 
@@ -62,6 +62,10 @@ exclude patterns are behind a switch that starts at `Hidden`, or at `Shown` in a
 every backup (8.17). A restore asks about what it cannot write (5.9) and about an archive that has changed (5.8).
 An archive is named `….partial` until it is finished (4.13), and a backup that lacks something ends amber.
 
+**Since 1.10.0 the app draws its own title bar**, with the icon and the title at its left and the theme, About and
+Settings buttons at its right (1.4, 8.18, 8.19). The rail can be moved and redrawn on the Settings page (8.20), so
+"the rail on the left" below is how a fresh config shows it.
+
 ## 1. The artifact itself
 
 | # | Check | L | W |
@@ -69,7 +73,7 @@ An archive is named `….partial` until it is finished (4.13), and a backup that
 | 1.1 | The zip extracts to **exactly two files**: the executable and `app.ico` (the app's icon, identical to the one the window shows) | ☐ | ☐ |
 | 1.2 | Linux only: the extracted binary has its executable bit (`-rwxr-xr-x`) | ☐ | — |
 | 1.3 | It launches on a machine with **no .NET runtime installed** | ☐ | ☐ |
-| 1.4 | The window opens with the app icon and the title `Enigma Backup` | ☐ | ☐ |
+| 1.4 | The window opens with the app icon and the title `Enigma Backup` at the left of its title bar, and the theme, About and Settings buttons before the window's own at its right | ☐ | ☐ |
 | 1.5 | Closing the window exits the process — nothing is left running | ☐ | ☐ |
 | 1.6 | Linux only: `kill -TERM <pid>` terminates it (a session logout must not hang) | ☐ | — |
 | 1.7 | Windows only: Task Manager lists the running app as `Enigma Backup`, and the exe's *Properties → Details* show `Enigma Backup` as File description and Product name | — | ☐ |
@@ -107,7 +111,7 @@ An archive is named `….partial` until it is finished (4.13), and a backup that
 | 3.11 | Each page opens with its icon, name and one sentence; Backup holds two sections, **Input** and **Output**, and changes no profile; the six buttons that do are on **Profiles**, above the list | ☐ | ☐ |
 | 3.12 | With at least one profile saved, Backup opens on **A profile** with the first one chosen: Input shows its summary (each folder, each pattern as `pattern in folder`, what it leaves out), Output shows its folder and options greyed out under *Set by the profile*; with none, it opens on **Files and folders** | ☐ | ☐ |
 | 3.13 | **Back up** on a profile writes `<Profile>_…` archives exactly as last saved — an edit that was not saved is not in it; saving one updates the summary at once | ☐ | ☐ |
-| 3.14 | Maximised, every page's header, cards and — on Backup — the **Back up** row sit in one column of at most 900 px, **centred** right of the rail, the header's left edge over the cards'; at the minimum width the column fills the page and nothing scrolls sideways | ☐ | ☐ |
+| 3.14 | Maximised, every page's header, cards and — on Backup — the **Back up** row sit in one column of at most 900 px, **centred** beside the rail, the header's left edge over the cards'; at the minimum width the column fills the page and nothing scrolls sideways | ☐ | ☐ |
 | 3.15 | `Choose…` on Backup opens a dialog over most of the window, on the current profile, with the search box focused. Typing part of a name, a folder or a pattern shortens the list; ↑/↓ move the selection from the search box; Enter, a double-click and `Choose` choose; Escape, `Cancel` and a click outside change nothing. A search nothing matches says so and greys `Choose` out | ☐ | ☐ |
 
 ## 4. Backup
@@ -117,7 +121,7 @@ An archive is named `….partial` until it is finished (4.13), and a backup that
 | 4.1 | Zstd, unencrypted: produces `<Profile>_yyyy-MM-dd_HHmmss.tar.zst` **and** its `.sha256` | ☐ | ☐ |
 | 4.2 | Gzip, unencrypted: same, with `.tar.gz` | ☐ | ☐ |
 | 4.3 | With **Encrypt with a password** switched on: prompts in-window for entry + confirmation, output ends `.enc` | ☐ | ☐ |
-| 4.4 | The password prompt refuses a mismatch, and refuses an empty password | ☐ | ☐ |
+| 4.4 | The password prompt refuses a mismatch, said in red under the second field, and refuses an empty password | ☐ | ☐ |
 | 4.5 | `build/junk.o` is **not** in the archive — the exclude was applied | ☐ | ☐ |
 | 4.6 | The empty directory **is** in the archive | ☐ | ☐ |
 | 4.7 | The **run dialog** covers the window and shows the phase, the current file and a percentage that advances; Escape and a click on the dimmed area do **not** close it | ☐ | ☐ |
@@ -179,7 +183,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 
 | # | Check | L | W |
 |---|-------|---|---|
-| 8.1 | The gear at the foot of the rail opens the **Settings** page: an **Appearance**, a **Backups**, a **Storage** and an **About** section, laid out like Enigma.Launchpad's | ☐ | ☐ |
+| 8.1 | The gear at the foot of the rail opens the **Settings** page: an **Appearance**, a **Shell**, a **Backups**, a **Storage** and an **About** section, laid out like Enigma.Launchpad's | ☐ | ☐ |
 | 8.2 | Choosing `Light` and then `Dark` repaints the whole app at once — the rail, the pages, editors, cards and buttons | ☐ | ☐ |
 | 8.3 | `System` returns the app to following the desktop's own light/dark setting | ☐ | ☐ |
 | 8.4 | There is no OK button: the choice is already applied, and leaving the page keeps it | ☐ | ☐ |
@@ -191,11 +195,18 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.10 | A **Storage** card names the config folder and carries an **Open folder** button | ☐ | ☐ |
 | 8.11 | `Open folder` shows that folder in the desktop's file manager, with `settings.json` and `profiles/` in it | ☐ | ☐ |
 | 8.12 | On a fresh config — nothing written yet — `Open folder` **creates** the folder and opens it rather than reporting an error | ☐ | ☐ |
-| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.9.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.9.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
+| 8.13 | `About Enigma Backup` on the About card (beside `Version 1.10.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.10.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
-| 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, the check after a backup, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
+| 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; opened from the title bar it is the same dialog | ☐ | ☐ |
 | 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
 | 8.17 | With *Check each archive after writing it* on, a backup goes on to `Checking what was written` in the same dialog and ends with *It was read back and is intact*; `Cancel` during the check keeps the archive and says that it was not checked | ☐ | ☐ |
+| 8.18 | The title bar's sun or moon switches to the theme that is not on screen, from `System` too; its icon, its tooltip and the Settings page follow | ☐ | ☐ |
+| 8.19 | The title bar's ⓘ opens About and its gear shows the Settings page, with the rail's gear selected; the three buttons are greyed out and do nothing while any dialog is open | ☐ | ☐ |
+| 8.20 | **Shell → Navigation bar** moves the rail to each side at once, and **Navigation bar entries** draws it in each of four ways; the pages still fit at the window's smallest size, and an open dialog covers the rail on every side | ☐ | ☐ |
+| 8.21 | **Shell → Title bar** hides and shows the icon, the title and each of the three buttons, and the rest moves up | ☐ | ☐ |
+| 8.22 | Linux only: **Shell → Rounded corners** takes a number from 0 to 16 on Enter or when the field is left; anything else is refused in the field and changes nothing. A maximised window has square corners. On Windows the card is not there | ☐ | ☐ |
+| 8.23 | All of 8.20–8.22 is there after a restart, with no flash of the default window first | ☐ | ☐ |
+| 8.24 | The window can be moved by its title bar, maximised and restored by a double-click on it, resized by its edges and snapped; its own three buttons work, and a press on any button does not move it | ☐ | ☐ |
 
 ## 9. Pattern inputs
 
@@ -248,6 +259,41 @@ machine that has the **.NET 10 runtime** (the MSI is the framework-dependent pub
 | 11.3 | *Apps & features* lists **Enigma Backup**, version `X.Y.Z`, publisher `Josué Clément`, with the app icon | — | ☐ |
 | 11.4 | Installing a later MSI over an earlier one replaces it: *Apps & features* lists one **Enigma Backup**, at the new version | — | ☐ |
 | 11.5 | Uninstalling removes the folder and both shortcuts, and leaves `%APPDATA%\Enigma.Backup` (profiles and preferences) as it was | — | ☐ |
+
+---
+
+## What was verified for 1.10.0
+
+**Against the Linux x64 zip** (`Enigma.Backup-1.10.0-linux-x64.zip`, built here with `./publish.sh` and extracted to a
+scratch folder). The app ran in private sessions on a virtual KDE screen, with config folders of its own and throwaway
+data. One session drove it through the **accessibility tree** (AT-SPI), with a stand-in for the desktop's file picker;
+the other with a **simulated mouse**. Screenshots were looked at. The Windows zip was built and inspected, not run.
+
+| # | Check | Result |
+|---|-------|--------|
+| 1.1 | Each zip extracts to exactly two files, the executable and `app.ico` | Pass — `app.ico` is identical to the asset in both |
+| 1.2, 1.4 | The Linux binary has its executable bit; the window's title, its icon and the title bar's three buttons | Pass |
+| 1.3 | It launches without a .NET runtime | Pass on Linux, **with the machine's only .NET folder hidden from the app**; a machine that never had one is still the maintainer's check |
+| 1.6 | `kill -TERM` ends the process | Pass, in 31 ms |
+| 1.7 | The Windows exe's *Details* | Pass by its resources: `Enigma Backup`, 1.10.0. Task Manager was not seen |
+| 4.1, 4.5, 4.6 | A Zstandard backup and its checksum file; the exclude; the empty folder | Pass — `sha256sum -c` agrees, and `tar --zstd` lists the files, without `build/` and with `empty/` |
+| 4.3, 4.4 | An encrypted backup, with an accented password typed twice; a mismatch is said under the second field | Pass |
+| 5.1, 5.2 | Both archives restore the tree | Pass — contents compared |
+| 6.1 | Verify on the plain archive | Pass, green |
+| 8.13, 8.19 | About, from the title bar, shows `Version 1.10.0`; the title bar's gear shows the Settings page | Pass |
+| 8.16 | The log has each run | Pass — and no password |
+| 8.18 | The title bar's theme button, and what it writes | Pass |
+| 8.23 | A stored window (rail on the right with titles, corners of 16) is there at the start | Pass |
+| 8.24 | Moved, maximised, restored, resized down to its smallest size, closed, with the mouse | Pass. Snapping was not tried |
+
+**On a Debug build of the same code**, drawn by Avalonia's headless platform with real key presses and clicks: 3.10 and
+8.18 to 8.23, with the rail on each side in each of its four ways, at 1120 × 860 and at 820 × 644.
+
+**What was *not* exercised.**
+- The **Windows x64 zip** beyond its contents, and with it every **W** column. The title bar is the app's own there for
+  the first time, so **8.24 on Windows comes first**. §11 (the MSI, which only Windows can build).
+- The desktop's own file picker, and the rows not listed above. The automated suite covers much of them (943 tests).
+- **Known:** close to its smallest size on Linux, the window's border line is drawn past its corners.
 
 ---
 

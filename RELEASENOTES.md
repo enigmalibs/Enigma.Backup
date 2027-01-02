@@ -1,3 +1,67 @@
+# Enigma.Backup v1.10.0 Release Notes
+
+This release gives the app **a window of its own**, the one the Enigma apps now share, and lets you arrange it:
+
+- the title bar belongs to the app, with its icon, its title and three buttons;
+- the navigation bar can be on any side, with or without titles;
+- a **Shell** section on the Settings page holds all of that.
+
+Nothing about your backups changes. The `EBK1` container version byte has not moved, and profiles are written exactly
+as 1.9.0 wrote them.
+
+## What is new
+
+- **Three buttons in the title bar.** One switches between the light and the dark theme, one opens **About**, and one
+  goes to the **Settings** page, which the navigation bar still leads to as well. They are greyed out while a dialog
+  is open.
+- **The window is yours to arrange**, under **Settings → Shell**:
+  - the navigation bar on the left, on the right, at the top or at the bottom;
+  - small or large icons, with their titles or without;
+  - the title bar's icon, title and each of its three buttons, shown or hidden;
+  - on Linux, how round the window's corners are, from 0 to 16 pixels. Windows draws its own corners.
+- **The password prompt uses the same fields as the rest of the app.** Two passwords that differ are said in red
+  under the second one.
+
+Each change is on screen at once and is there the next time the app starts. If you change nothing, the navigation bar is
+on the left with small icons, as before.
+
+## Behaviour that changes
+
+- **The app draws its own title bar**, on Linux and on Windows, instead of the system's. Drag it to move the window and
+  double-click it to maximise.
+- **The switch in the title bar picks light or dark.** If the app was following the system, it stops doing so. Choose
+  *System* on the Settings page to have that back.
+- **A dialog covers the whole window below the title bar**, the navigation bar included, as it did.
+
+## Known issues
+
+- **The new window has not been tried on Windows yet.** The Windows build was made and inspected, not run. If moving,
+  snapping or resizing the window does not work as it should there, please report it.
+- **On Linux, a window close to its smallest size has a thin line past its corners**, where its border is drawn too
+  long. Nothing else is affected, and a slightly larger window does not have it.
+- **Closing the window during a backup leaves the unfinished archive in the output folder**, named `….partial`. Use
+  **Cancel** first, which deletes it.
+
+## Files
+
+- **`settings.json` has a new `shell` block.** 1.9.0 ignores it, and drops it if you change a setting there.
+- **Profiles and archives are unchanged.**
+- **The release zips and the MSI are unchanged in shape.** `packaging\windows\buildmsi.ps1` takes the version from
+  `Directory.Build.props`, so it builds `Enigma.Backup.1.10.0.msi`. An installed 1.9.0 is replaced.
+
+## Dependencies
+
+- `Enigma.Avalonia.Desktop` 1.4.0 → 1.6.0, which brings the window. Avalonia stays at 12.2.2.
+- `dotnet list package --outdated` has nothing else to offer, and `dotnet list package --vulnerable
+  --include-transitive` reports no known vulnerability in any of the four projects.
+
+## Compatibility
+
+- **The `EBK1` container version byte is unchanged.** Encrypted archives written by 1.0.0 through 1.9.0 open, verify
+  and restore here, and 1.9.0 reads what this version writes: the code that writes archives has not changed.
+- **Windows x64** and **Linux x64**, still shipped as self-contained single-file zips that need no installed
+  .NET runtime, plus the MSI for a Windows machine that has the .NET 10 runtime.
+
 # Enigma.Backup v1.9.0 Release Notes
 
 This release is about **trusting the archive**. A full review of the code looked for ways in which a backup could

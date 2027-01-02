@@ -3,6 +3,7 @@
              xmlns:ei="https://github.com/josueclement/Enigma.Icons"
              xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
              xmlns:controls="using:Enigma.Avalonia.Desktop.Controls"
+             xmlns:editors="using:Enigma.Avalonia.Desktop.Controls.Editors"
              xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
              x:Class="Enigma.Backup.Desktop.Views.Pages.SettingsPage"
              x:DataType="vm:SettingsPageViewModel">
@@ -38,6 +39,107 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </controls:SettingsCard>
+
+        <!-- The window around the pages. Each change is on screen at once. -->
+        <TextBlock Text="Shell" Classes="sectionHeader" />
+        <StackPanel Spacing="8" DataContext="{Binding Shell}" x:DataType="vm:ShellSettingsViewModel">
+
+          <controls:SettingsCard Header="Navigation bar"
+                                 Description="The side of the window it is on."
+                                 IconData="{ei:IconGeometry SidebarSimple}">
+            <ComboBox ItemsSource="{Binding SideOptions}"
+                      SelectedItem="{Binding SelectedSide}"
+                      MinWidth="210"
+                      AutomationProperties.Name="Navigation bar">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:NavigationBarSideOption">
+                  <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </controls:SettingsCard>
+
+          <controls:SettingsCard Header="Navigation bar entries"
+                                 Description="An icon without its title says it when you hover it."
+                                 IconData="{ei:IconGeometry SquaresFour}">
+            <ComboBox ItemsSource="{Binding DisplayOptions}"
+                      SelectedItem="{Binding SelectedDisplay}"
+                      MinWidth="210"
+                      AutomationProperties.Name="Navigation bar entries">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:NavigationBarDisplayOption">
+                  <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </controls:SettingsCard>
+
+          <controls:SettingsCardExpander x:Name="TitleBarCard"
+                                         Header="Title bar"
+                                         Description="What it shows beside the window's own buttons."
+                                         IconData="{ei:IconGeometry AppWindow}">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="Icon" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1"
+                              IsChecked="{Binding ShowIcon}"
+                              OnContent="Shown"
+                              OffContent="Hidden"
+                              AutomationProperties.Name="Icon in the title bar" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="Title" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1"
+                              IsChecked="{Binding ShowTitle}"
+                              OnContent="Shown"
+                              OffContent="Hidden"
+                              AutomationProperties.Name="Title in the title bar" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="Theme button" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1"
+                              IsChecked="{Binding ShowThemeButton}"
+                              OnContent="Shown"
+                              OffContent="Hidden"
+                              AutomationProperties.Name="Theme button in the title bar" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="About button" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1"
+                              IsChecked="{Binding ShowAboutButton}"
+                              OnContent="Shown"
+                              OffContent="Hidden"
+                              AutomationProperties.Name="About button in the title bar" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="Settings button" />
+                  <TextBlock Text="The navigation bar always leads to this page." Classes="muted caption" TextWrapping="Wrap" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1"
+                              IsChecked="{Binding ShowSettingsButton}"
+                              OnContent="Shown"
+                              OffContent="Hidden"
+                              AutomationProperties.Name="Settings button in the title bar" />
+              </Grid>
+            </StackPanel>
+          </controls:SettingsCardExpander>
+
+          <!-- Only where the app draws the window's frame: elsewhere the system does, and this would change
+               nothing. -->
+          <controls:SettingsCard Header="Rounded corners"
+                                 Description="How round the window's corners are, from 0, for square ones, to 16."
+                                 IconData="{ei:IconGeometry CornersOut}"
+                                 IsVisible="{Binding CanRoundCorners}">
+            <editors:IntEditor x:Name="CornerRadiusEditor"
+                               Value="{Binding CornerRadius, UpdateSourceTrigger=Explicit}"
+                               NullWhenEmpty="True"
+                               Unit="px"
+                               Width="210"
+                               AutomationProperties.Name="Rounded corners, in pixels" />
+          </controls:SettingsCard>
+
+        </StackPanel>
 
         <TextBlock Text="Backups" Classes="sectionHeader" />
         <controls:SettingsCard Header="Check each archive after writing it"
