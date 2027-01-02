@@ -122,6 +122,14 @@
 | CODE-REVIEW-87E3 | [Low] Split five long test files             | DONE      | docs/plan/CODE-REVIEW-87E3.md |
 | CODE-REVIEW-A2F7 | [Low] Test project names                     | ABANDONED | docs/plan/CODE-REVIEW-A2F7.md |
 | FEATURE-F77E     | Release 1.9.0                                | DONE      | docs/plan/FEATURE-F77E.md     |
+| FEATURE-C3D8     | Enigma shell window                          | TODO      | docs/plan/FEATURE-C3D8.md     |
+| - PHASE01        | Enigma.Avalonia.Desktop 1.6.0                | TODO      | (in FEATURE-C3D8.md)          |
+| - PHASE02        | The window on the shell                      | TODO      | (in FEATURE-C3D8.md)          |
+| - PHASE03        | Title bar buttons                            | TODO      | (in FEATURE-C3D8.md)          |
+| - PHASE04        | Shell settings                               | TODO      | (in FEATURE-C3D8.md)          |
+| - PHASE05        | Shell section on the Settings page           | TODO      | (in FEATURE-C3D8.md)          |
+| FEATURE-5C9D     | Password prompt on Enigma editors            | TODO      | docs/plan/FEATURE-5C9D.md     |
+| FEATURE-2BE4     | Release 1.10.0                               | TODO      | docs/plan/FEATURE-2BE4.md     |
 
 > `CODE-REVIEW-A2F7` abandoned — the finding (TEST-04) recommends no change: the bare `.Tests` is this repository's name on purpose, recorded in `CLAUDE.md` by `CODE-REVIEW-1FF5`.
 
