@@ -136,6 +136,71 @@ public sealed class AppSettingsStoreTests
     }
 
     [Fact]
+    public void TheShellSettingsSurviveBeingWrittenAndReadBack()
+    {
+        using TempDirectory temp = new();
+        AppSettings written = new()
+        {
+            Shell = new ShellSettings
+            {
+                NavigationBarSide = NavigationBarSide.Bottom,
+                NavigationBarDisplay = NavigationBarDisplay.LargeIconWithTitleBelow,
+                ShowIcon = false,
+                ShowTitle = false,
+                ShowThemeButton = false,
+                ShowAboutButton = false,
+                ShowSettingsButton = false,
+                CornerRadius = 3,
+            },
+        };
+
+        Store(temp).Save(written);
+
+        Assert.Equivalent(written, Store(temp).Load(), strict: true);
+    }
+
+    /// <remarks>Every version before 1.10.0 wrote the first; the others are what a hand can make of it.</remarks>
+    [Theory]
+    [InlineData("""{ "formatVersion": 1, "theme": "Dark", "checkAfterBackup": true }""")]
+    [InlineData("""{ "formatVersion": 1, "theme": "Dark", "checkAfterBackup": true, "shell": null }""")]
+    [InlineData("""{ "formatVersion": 1, "theme": "Dark", "checkAfterBackup": true, "shell": {} }""")]
+    [InlineData("""{ "formatVersion": 1, "theme": "Dark", "checkAfterBackup": true, "shell": { "navigationBarSide": 9, "navigationBarDisplay": -1 } }""")]
+    public void AFileWithoutUsableShellSettingsGetsTheirDefaults_AndKeepsTheRest(string contents)
+    {
+        using TempDirectory temp = new();
+        AppSettingsStore store = Store(temp);
+        File.WriteAllText(store.FilePath, contents);
+
+        Assert.Equivalent(new AppSettings { Theme = AppTheme.Dark, CheckAfterBackup = true }, store.Load(), strict: true);
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 0)]
+    [InlineData(16, 16)]
+    [InlineData(int.MaxValue, 16)]
+    public void ACornerRadiusIsBroughtIntoItsRange(int written, int expected)
+    {
+        using TempDirectory temp = new();
+        AppSettingsStore store = Store(temp);
+        File.WriteAllText(store.FilePath, $$"""{ "formatVersion": 1, "shell": { "cornerRadius": {{written}} } }""");
+
+        Assert.Equal(expected, store.Load().Shell.CornerRadius);
+    }
+
+    [Fact]
+    public void TheDefaultWindow_HasEverythingInItsTitleBarAndSmallIconsOnItsLeft()
+    {
+        ShellSettings settings = new AppSettings().Shell;
+
+        Assert.Equal(NavigationBarSide.Left, settings.NavigationBarSide);
+        Assert.Equal(NavigationBarDisplay.SmallIconWithTooltip, settings.NavigationBarDisplay);
+        Assert.True(settings.ShowIcon && settings.ShowTitle);
+        Assert.True(settings.ShowThemeButton && settings.ShowAboutButton && settings.ShowSettingsButton);
+        Assert.Equal(8, settings.CornerRadius);
+    }
+
+    [Fact]
     public void AWriteThatCannotHappenIsNotThrown_AndLastsUntilTheAppCloses()
     {
         using TempDirectory temp = new();

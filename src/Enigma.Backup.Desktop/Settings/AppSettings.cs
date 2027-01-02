@@ -29,4 +29,7 @@ public sealed class AppSettings
     /// as long again as reading the whole archive does.
     /// </summary>
     public bool CheckAfterBackup { get; set; }
+
+    /// <summary>How the window around the pages looks. A file from before 1.10.0 has none, and gets the defaults.</summary>
+    public ShellSettings Shell { get; set; } = new();
 }

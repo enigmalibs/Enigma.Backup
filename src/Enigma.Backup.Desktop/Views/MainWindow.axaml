@@ -1,46 +1,41 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
-        xmlns:contentDialog="using:Enigma.Avalonia.Desktop.Controls.ContentDialog"
-        xmlns:nav="using:Enigma.Avalonia.Desktop.Controls.Navigation"
-        xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
-        x:Class="Enigma.Backup.Desktop.Views.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
-        Title="Enigma Backup"
-        Icon="/Assets/enigma-backup.ico"
-        Width="1120" Height="860"
-        MinWidth="820" MinHeight="600"
-        Background="{DynamicResource EnigmaBackgroundBrush}"
-        DragDrop.AllowDrop="True"
-        WindowStartupLocation="CenterScreen">
+<shell:ShellWindow xmlns="https://github.com/avaloniaui"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
+                   xmlns:shell="using:Enigma.Avalonia.Desktop.Controls.Shell"
+                   xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
+                   xmlns:views="using:Enigma.Backup.Desktop.Views"
+                   x:Class="Enigma.Backup.Desktop.Views.MainWindow"
+                   x:DataType="vm:MainWindowViewModel"
+                   Title="Enigma Backup"
+                   Icon="/Assets/enigma-backup.ico"
+                   Width="1120" Height="860"
+                   MinWidth="820" MinHeight="644"
+                   DragDrop.AllowDrop="True"
+                   WindowStartupLocation="CenterScreen">
 
-  <Window.Resources>
-    <!-- The rail's items: the icon alone, no label under it, as in Enigma.TextEditor. The name the
-         label would have shown is the tooltip and what a screen reader says. Keyed by type here, so it
-         replaces the library's theme for this window's rail only. -->
-    <ControlTheme x:Key="{x:Type nav:NavigationItem}" TargetType="nav:NavigationItem">
-      <Setter Property="Margin" Value="1" />
-      <Setter Property="ToolTip.Tip" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
-      <Setter Property="AutomationProperties.Name" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
-      <Setter Property="Template">
-        <ControlTemplate>
-          <PathIcon Data="{TemplateBinding IconData}"
-                    Width="20"
-                    Height="20"
-                    Margin="{TemplateBinding Margin}"
-                    HorizontalAlignment="Center"
-                    Foreground="{DynamicResource EnigmaForegroundBrush}" />
-        </ControlTemplate>
-      </Setter>
-    </ControlTheme>
-  </Window.Resources>
+  <!-- The library's shell draws the title bar, paints the background and owns the host the questions are
+       asked on. The code-behind adds the navigation bar and the two other dialog hosts. The app has no menu
+       and no status bar, and RightPanel is left unset on purpose. -->
+
+  <!-- Window.Icon above is the task bar's: a window cannot draw it. From the largest frame, scaled, so that it
+       is sharp on a screen of any density. -->
+  <shell:ShellWindow.TitleBarIcon>
+    <Image Source="/Assets/enigma-backup.png"
+           Width="20"
+           Height="20"
+           RenderOptions.BitmapInterpolationMode="HighQuality" />
+  </shell:ShellWindow.TitleBarIcon>
+
+  <shell:ShellWindow.TitleBarTrailingContent>
+    <views:TitleBarButtons x:Name="Buttons" />
+  </shell:ShellWindow.TitleBarTrailingContent>
 
   <!-- What only this window uses. The looks every window shares are in Styles/Shared.axaml. -->
-  <Window.Styles>
+  <shell:ShellWindow.Styles>
     <!-- A page's column: its header, its cards and its action bar's contents. Cards read badly stretched
          across a wide window, so the column has a ceiling; an element held below the width it is given
          while left to Stretch is centred in it, so on a wide window the page sits in the middle of the
-         space right of the rail, and on a narrow one it fills it. One class, so the three line up. -->
+         space beside the rail, and on a narrow one it fills it. One class, so the three line up. -->
     <Style Selector=":is(Control).pageColumn">
       <Setter Property="MaxWidth" Value="900" />
     </Style>
@@ -82,82 +77,24 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="4" />
     </Style>
+  </shell:ShellWindow.Styles>
 
-    <!-- A dialog whose content fills the card and scrolls by itself. The library scrolls the content
-         instead, which gives it all the height it asks for: a list would then be as tall as its rows, and
-         push the search box out of the card. -->
-    <Style Selector="contentDialog|ContentDialog.fill /template/ Border#PART_Card > Grid > ScrollViewer">
-      <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
-    </Style>
-  </Window.Styles>
-
-  <!--
-    A Panel z-stacks its children, so the three dialog hosts come last and draw over the app. Their order
-    is deliberate: the question host is the last, because the other two raise questions while they are on
-    screen — a run about an unreadable file, a restore conflict or a password — and a question behind the
-    dialog that asked it cannot be clicked: the app would look hung. Put the run dialog above it and a
-    backup that hits an unreadable file becomes unanswerable.
-  -->
+  <!-- One page at a time. Each is built once and hidden rather than taken out, so a page keeps its state — a
+       half-edited profile — while another one is shown. That is why the shell is not given a navigation
+       service: it would make the service's page the window's whole content. -->
   <Panel>
-
-    <DockPanel>
-
-      <!-- The rail: the pages at the top, the app's own at the bottom. Its items are built in the
-           code-behind, because they are controls and the view model names none. -->
-      <nav:NavigationView x:Name="Rail" DockPanel.Dock="Left" PaneSize="44" />
-
-      <!-- One page at a time. Each is built once and hidden rather than taken out, so a page keeps
-           its state — a half-edited profile — while another one is shown. -->
-      <Panel>
-        <Panel IsVisible="{Binding IsBackupPage}">
-          <pages:BackupPage DataContext="{Binding BackupPage}" />
-        </Panel>
-        <Panel IsVisible="{Binding IsVerifyRestorePage}">
-          <pages:VerifyRestorePage DataContext="{Binding VerifyRestorePage}" />
-        </Panel>
-        <Panel IsVisible="{Binding IsProfilesPage}">
-          <pages:ProfilesPage DataContext="{Binding ProfilesPage}" />
-        </Panel>
-        <Panel IsVisible="{Binding IsSettingsPage}">
-          <pages:SettingsPage DataContext="{Binding SettingsPage}" />
-        </Panel>
-      </Panel>
-
-    </DockPanel>
-
-    <!-- The large dialogs that show profiles. A host of its own, because the question host shows one dialog
-         at a time and is sized for a question; this one takes most of the window, and the code-behind
-         keeps it so as the window is resized. On the window's own surface, like the pages. The contents
-         take the focus themselves: left to the library, it would go to a button here each time a form is
-         reopened, from under the question that reopening it raised. -->
-    <contentDialog:ContentDialog x:Name="HostProfileDialog"
-                                 Classes="secondary fill"
-                                 FocusMainButton="False"
-                                 OverlayBrush="{DynamicResource EnigmaOverlayBrush}"
-                                 DialogMinWidth="0"
-                                 DialogMaxWidth="Infinity" />
-
-    <!-- The run dialog: one backup, restore or verification, from its first report to its outcome. A
-         host of its own, below the question host, because a run asks its questions (an unreadable
-         file, a restore conflict, a password) while it is on screen, and those must draw above it.
-         Its scrim is the theme's, which differs per variant. It never focuses its own button: while a
-         run is going that button is Cancel, and an Enter or a Space meant for something else would stop
-         a backup. The content takes the focus instead. -->
-    <contentDialog:ContentDialog x:Name="HostRunDialog"
-                                 FocusMainButton="False"
-                                 OverlayBrush="{DynamicResource EnigmaOverlayBrush}"
-                                 DialogMinWidth="480"
-                                 DialogMaxWidth="680"
-                                 DialogMaxHeight="560" />
-
-    <!-- Every question the app asks, one at a time. The six size properties are set here because the
-         service does not reset them between dialogs: the bounds have to suit the widest question
-         (the restore conflict, 640px as a window) and let the tallest one scroll inside the card. -->
-    <contentDialog:ContentDialog x:Name="HostDialog"
-                                 DialogMinWidth="420"
-                                 DialogMaxWidth="680"
-                                 DialogMaxHeight="560" />
-
+    <Panel IsVisible="{Binding IsBackupPage}">
+      <pages:BackupPage DataContext="{Binding BackupPage}" />
+    </Panel>
+    <Panel IsVisible="{Binding IsVerifyRestorePage}">
+      <pages:VerifyRestorePage DataContext="{Binding VerifyRestorePage}" />
+    </Panel>
+    <Panel IsVisible="{Binding IsProfilesPage}">
+      <pages:ProfilesPage DataContext="{Binding ProfilesPage}" />
+    </Panel>
+    <Panel IsVisible="{Binding IsSettingsPage}">
+      <pages:SettingsPage DataContext="{Binding SettingsPage}" />
+    </Panel>
   </Panel>
 
-</Window>
+</shell:ShellWindow>

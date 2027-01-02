@@ -6,10 +6,9 @@ A cross-platform desktop backup tool for Windows and Linux. It packs any number 
 and folders into a single compressed — optionally password-encrypted — archive, restores them again,
 and verifies what it wrote.
 
-> **What's new in 1.9.0** — a backup you can rely on. **Verify** now reads an archive to its end, the way a
-> restore does, and a setting does it after every backup. A file that fails half-way, on either side, is a
-> question instead of the end of the run, and an archive has its real name only once it is safely on the disk.
-> The archive container and the profiles are untouched, so all your archives still open. See
+> **What's new in 1.10.0** — a window of its own. The title bar now has the app's icon and title, and buttons for
+> the theme, About and the settings. The new **Shell** section on the Settings page puts the navigation bar on any
+> side, with or without titles, and chooses what the title bar shows. The archives and the profiles are untouched. See
 > [RELEASENOTES.md](RELEASENOTES.md).
 
 ## Capabilities
@@ -33,8 +32,9 @@ and verifies what it wrote.
   of offering something that only looks like protection.
 - **Glob excludes**, live progress with cancel, and a per-error Skip / Retry / Abort policy with an
   end-of-run summary of everything skipped.
-- **Light, dark, or whatever the system asks for** — chosen on the **Settings** page (the gear at the
-  foot of the rail), applied the moment you pick it and remembered afterwards. The same page opens the
+- **Light, dark, or whatever the system asks for** — chosen on the **Settings** page (the gear in the
+  title bar or at the foot of the rail), applied the moment you pick it and remembered afterwards. The
+  title bar also has a button that switches between light and dark. The same page opens the
   folder your profiles and preferences live in, and its **About** card says which version you are
   running.
 - **A safety net** — an unexpected error is shown in a dialog that says the app is still running, with
@@ -48,8 +48,8 @@ It is self-contained — **no .NET runtime needs to be installed.**
 
 | Platform | Zip | Run |
 |----------|-----|-----|
-| Windows x64 | `Enigma.Backup-1.9.0-win-x64.zip` | `Enigma.Backup.Desktop.exe` |
-| Linux x64 | `Enigma.Backup-1.9.0-linux-x64.zip` | `./Enigma.Backup.Desktop` |
+| Windows x64 | `Enigma.Backup-1.10.0-win-x64.zip` | `Enigma.Backup.Desktop.exe` |
+| Linux x64 | `Enigma.Backup-1.10.0-linux-x64.zip` | `./Enigma.Backup.Desktop` |
 
 The zip needs no installer and writes nothing outside your home directory. To uninstall, delete the
 executable and its `app.ico` and — if you want your profiles gone too — the config folder listed below.
@@ -78,11 +78,12 @@ preferences survive an uninstall — nor any backup you wrote.
 ## Using it
 
 The window has a narrow rail on the left — hover an icon for its name — that switches between its
-pages: **Backup**, **Verify & Restore** and **Profiles**, with **Settings** at its foot. **Backup**
-comes first, in two sections, top to bottom. **Input** starts with a choice: **Files and folders**,
-picked on the page for this backup only, or **A profile** saved on the Profiles page. `Choose…` lists
-your profiles in a large dialog, with a summary of the selected one: type part of a name, a folder or a
-pattern to find it, and press Enter. The page then shows what the chosen profile backs up, as last
+pages: **Backup**, **Verify & Restore** and **Profiles**, with **Settings** at its foot. At the right of
+the title bar are three buttons: the other theme, **About** and **Settings**. **Backup** comes first, in
+two sections, top to bottom. **Input** starts with a choice: **Files and folders**, picked on the page for
+this backup only, or **A profile** saved on the Profiles page. `Choose…` lists your profiles in a large
+dialog, with a summary of the selected one: type part of a name, a folder or a pattern to find it, and
+press Enter. The page then shows what the chosen profile backs up, as last
 saved, and **Output** its folder and options, without letting you change them here. The page opens on
 **A profile** when you have one. For files and folders:
 
@@ -116,10 +117,11 @@ saved, and **Output** its folder and options, without letting you change them he
    profile: **Verify…** checks an archive against its sidecar and reads its contents to the end,
    **Restore…** asks for an archive and a destination. An unencrypted archive that no longer matches its
    sidecar is not restored before you have said so. Both run in the same dialog as a backup.
-9. **Settings** — the gear at the foot of the rail: the theme, whether each archive is checked after it is
-   written (off by default, because the whole archive is read again), an `Open folder` button on the folder
-   your profiles and preferences are kept in, and **About** — the version, the build it was cut from,
-   and the copyright.
+9. **Settings** — the gear in the title bar or at the foot of the rail: the theme, the window itself (under
+   *Shell*: the side the rail is on, its icons' size and titles, what the title bar shows, and on Linux how
+   round the corners are), whether each archive is checked after it is written (off by default, because the
+   whole archive is read again), an `Open folder` button on the folder your profiles and preferences are
+   kept in, and **About** — the version, the build it was cut from, and the copyright.
 
 If a file cannot be read, the run stops and asks: **Skip**, **Retry** or **Abort**, with an
 *apply to all further errors* option. A file that fails half-way, on a bad sector for one, can only be

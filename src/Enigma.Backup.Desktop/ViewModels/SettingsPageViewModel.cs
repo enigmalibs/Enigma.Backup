@@ -20,7 +20,8 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// on screen and on disk in the same step. Nothing here names Avalonia: the variant is assigned
 /// through <see cref="IThemeSwitcher"/>, the file is written through <see cref="IAppSettingsStore"/>,
 /// and the folder is opened through <see cref="IShellLauncher"/>. About is the one dialog the page
-/// raises, through <see cref="IDialogService"/> — it is reached from here and nowhere else.
+/// raises, through <see cref="IDialogService"/>. The title bar's theme and About buttons use this view
+/// model's commands, so that the page and the file follow them.
 /// </para>
 /// </remarks>
 public sealed class SettingsPageViewModel : ObservableObject
@@ -60,6 +61,14 @@ public sealed class SettingsPageViewModel : ObservableObject
 
         SelectedTheme = ThemeOption.For(_stored.Theme);
         CheckAfterBackup = _stored.CheckAfterBackup;
+        Shell = new ShellSettingsViewModel(_stored.Shell, () => _store.Save(_stored));
+
+        SwitchThemeCommand = new RelayCommand(OnSwitchTheme);
+        themes.IsDarkChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(IsDark));
+            OnPropertyChanged(nameof(SwitchThemeText));
+        };
     }
 
     /// <summary>
@@ -82,7 +91,7 @@ public sealed class SettingsPageViewModel : ObservableObject
     /// <summary>The version of the running build, as the About card shows it.</summary>
     public string Version => AppInfo.Version;
 
-    /// <summary>Shows the About dialog every Enigma app has — from this page, and nowhere else.</summary>
+    /// <summary>Shows the About dialog every Enigma app has.</summary>
     public AsyncRelayCommand OpenAboutCommand { get; }
 
     /// <summary>Every theme the drop-down offers.</summary>
@@ -116,6 +125,18 @@ public sealed class SettingsPageViewModel : ObservableObject
         }
     } = ThemeOption.All[0];
 
+    /// <summary>Whether the app is painted dark at the moment, whatever asked for it.</summary>
+    public bool IsDark => _themes.IsDark;
+
+    /// <summary>
+    /// Chooses the theme that is not on screen. From <see cref="AppTheme.System"/> too, which it leaves: the
+    /// way back to it is <see cref="SelectedTheme"/>.
+    /// </summary>
+    public RelayCommand SwitchThemeCommand { get; }
+
+    /// <summary>What <see cref="SwitchThemeCommand"/> does now.</summary>
+    public string SwitchThemeText => IsDark ? "Switch to the light theme" : "Switch to the dark theme";
+
     /// <summary>
     /// Whether a finished archive is read back to make sure that it can be restored. Written out at once, and
     /// used from the next backup on.
@@ -133,6 +154,11 @@ public sealed class SettingsPageViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>How the window around the pages looks.</summary>
+    public ShellSettingsViewModel Shell { get; }
+
+    private void OnSwitchTheme() => SelectedTheme = ThemeOption.For(IsDark ? AppTheme.Light : AppTheme.Dark);
 
     /// <summary>The folder a settings file sits in, which is also where the profiles are.</summary>
     /// <param name="settingsFilePath">The store's own file.</param>

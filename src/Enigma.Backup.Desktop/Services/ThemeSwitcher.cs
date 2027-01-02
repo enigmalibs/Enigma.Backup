@@ -1,3 +1,4 @@
+using System;
 using Avalonia;
 using Avalonia.Styling;
 using Enigma.Backup.Desktop.Settings;
@@ -13,6 +14,22 @@ namespace Enigma.Backup.Desktop.Services;
 /// </remarks>
 public sealed class ThemeSwitcher : IThemeSwitcher
 {
+    /// <summary>Creates the switcher, following the running application's variant.</summary>
+    public ThemeSwitcher()
+    {
+        // Both live as long as the app does, so there is nothing to unsubscribe.
+        if (Application.Current is Application application)
+        {
+            application.ActualThemeVariantChanged += (_, _) => IsDarkChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler? IsDarkChanged;
+
+    /// <inheritdoc />
+    public bool IsDark => Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+
     /// <inheritdoc />
     public void Apply(AppTheme theme)
     {

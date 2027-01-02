@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Enigma.Backup.Desktop.Services;
 using Enigma.Backup.Desktop.ViewModels;
 using Xunit;
@@ -67,6 +69,27 @@ public sealed class PasswordDialogViewModelTests
 
         Assert.True(dialog.CanAccept);
         Assert.Null(dialog.ValidationMessage);
+    }
+
+    /// <summary>The field shows its own errors, and it hears of them from this event only.</summary>
+    [Fact]
+    public void AMismatchIsAnErrorOfTheSecondField_WhicheverOfThemChanged()
+    {
+        PasswordDialogViewModel dialog = new(PasswordPurpose.ProtectNewArchive, "Documents");
+        List<string?> changed = [];
+        dialog.ErrorsChanged += (_, e) => changed.Add(e.PropertyName);
+
+        dialog.Confirmation = "s3cret";
+
+        Assert.True(dialog.HasErrors);
+        Assert.Equal(["The two passwords do not match."], dialog.GetErrors(nameof(dialog.Confirmation)).Cast<string>());
+        Assert.Empty(dialog.GetErrors(nameof(dialog.Password)));
+
+        dialog.Password = "s3cret";
+
+        Assert.False(dialog.HasErrors);
+        Assert.Empty(dialog.GetErrors(nameof(dialog.Confirmation)));
+        Assert.Equal([nameof(dialog.Confirmation), nameof(dialog.Confirmation)], changed);
     }
 
     [Fact]

@@ -14,7 +14,8 @@ newest release.
 
 | Version | Supported          |
 |---------|--------------------|
-| 1.9.x   | :white_check_mark: |
+| 1.10.x  | :white_check_mark: |
+| 1.9.x   | :x:                |
 | 1.8.x   | :x:                |
 | 1.7.x   | :x:                |
 | 1.6.x   | :x:                |
