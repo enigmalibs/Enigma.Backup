@@ -4,9 +4,12 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Enigma.Avalonia.Desktop.Controls.Navigation;
+using Enigma.Avalonia.Desktop.Controls.Shell;
 using Enigma.Backup.Desktop.ViewModels;
 using Enigma.Icons.Avalonia;
 using Enigma.Icons.Phosphor;
@@ -15,13 +18,15 @@ namespace Enigma.Backup.Desktop.Views;
 
 /// <summary>The application's only real window.</summary>
 /// <remarks>
-/// The code-behind holds exactly what a view model cannot: the rail's items, which are controls; dropped
-/// files, which arrive as platform storage items and leave as plain paths; the size of the large dialogs,
-/// which follows the window's; and the first read of the profile store, which waits until the window is on
-/// screen.
+/// The code-behind holds exactly what a view model cannot: the rail and its items, which are controls; the
+/// place of the dialogs in the shell; dropped files, which arrive as platform storage items and leave as plain
+/// paths; and the first read of the profile store, which waits until the window is on screen.
 /// </remarks>
-public partial class MainWindow : Window
+public partial class MainWindow : ShellWindow
 {
+    /// <summary>The template part the shell shows its own dialog host in.</summary>
+    private const string DialogHostPart = "PART_DialogHost";
+
     /// <summary>Every rail item, by the page it shows.</summary>
     private readonly Dictionary<AppPage, NavigationItem> _items = [];
 
@@ -31,6 +36,14 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        NavigationView? rail = null;
+        this.AddNavigationBar(bar =>
+        {
+            bar.DisplayMode = NavigationDisplayMode.SmallIconWithTooltip;
+            rail = bar.View;
+        });
+        Rail = rail!;
 
         // The pages in the rail's order, and the app's own page at its foot.
         Rail.Items =
@@ -42,10 +55,15 @@ public partial class MainWindow : Window
         Rail.FooterItems = [Item(AppPage.Settings, "Settings", PhosphorIcon.Gear)];
         Rail.PropertyChanged += OnRailPropertyChanged;
 
+        // Every question the app asks, one at a time. Set here because the service does not reset them between
+        // dialogs: the bounds have to suit the widest question (the restore conflict) and let the tallest one
+        // scroll inside the card.
+        DialogHost.DialogMinWidth = 420;
+        DialogHost.DialogMaxWidth = 680;
+        DialogHost.DialogMaxHeight = 560;
+
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
-
-        SizeChanged += OnSizeChanged;
     }
 
     /// <summary>Creates the window around its view model.</summary>
@@ -56,6 +74,35 @@ public partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(viewModel);
 
         DataContext = viewModel;
+    }
+
+    /// <summary>The dialogs that show a profile or a run, under the questions.</summary>
+    internal WindowDialogs Dialogs { get; } = new();
+
+    /// <summary>The navigation bar: the pages, and the app's own at its foot.</summary>
+    private NavigationView Rail { get; }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The dialogs go in the shell's own layer, just under its dialog host. In the window's content they would
+    /// leave the rail uncovered, and in use, beside an open dialog.
+    /// </remarks>
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+
+        // A template can be applied more than once, and a control has one parent.
+        if (Dialogs.Parent is Panel previous)
+        {
+            previous.Children.Remove(Dialogs);
+        }
+
+        if (e.NameScope.Find<ContentPresenter>(DialogHostPart) is not { Parent: Panel layer } questions)
+        {
+            throw new InvalidOperationException($"The shell's template has no {DialogHostPart} in a panel.");
+        }
+
+        layer.Children.Insert(layer.Children.IndexOf(questions), Dialogs);
     }
 
     /// <inheritdoc />
@@ -87,13 +134,6 @@ public partial class MainWindow : Window
         {
             refresh.Execute(null);
         }
-    }
-
-    private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
-    {
-        Size size = LargeDialogSize.For(e.NewSize);
-        HostProfileDialog.DialogWidth = size.Width;
-        HostProfileDialog.DialogHeight = size.Height;
     }
 
     private NavigationItem Item(AppPage page, string header, PhosphorIcon icon)

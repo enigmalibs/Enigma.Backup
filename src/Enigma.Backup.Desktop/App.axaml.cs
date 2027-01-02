@@ -89,8 +89,9 @@ public partial class App : Application
             // The control library's services own no window: they are handed the host controls that
             // draw them, and the window's storage provider, once — here, and before the window is
             // shown, because each of them throws InvalidOperationException from its very first call
-            // if this is skipped. The hosts' z-order is fixed in MainWindow.axaml, not here.
-            services.GetRequiredService<IContentDialogService>().RegisterHost(window.HostDialog);
+            // if this is skipped. The shell owns the host of the questions, and MainWindow puts the two
+            // others under it.
+            services.GetRequiredService<IContentDialogService>().RegisterHost(window.DialogHost);
             services.GetRequiredService<IFileDialogService>().SetStorageProvider(window.StorageProvider);
             services.GetRequiredService<IFolderDialogService>().SetStorageProvider(window.StorageProvider);
 
@@ -98,8 +99,8 @@ public partial class App : Application
             // run dialog or a profile dialog to its host, and there is neither until this point. Resolved
             // as the concrete types, because the seams the view models see name no Avalonia type at all.
             services.GetRequiredService<ShellLauncher>().SetTopLevel(window);
-            services.GetRequiredService<RunDialog>().SetHost(window.HostRunDialog);
-            services.GetRequiredService<ProfileDialogs>().SetHost(window.HostProfileDialog);
+            services.GetRequiredService<RunDialog>().SetHost(window.Dialogs.HostRunDialog);
+            services.GetRequiredService<ProfileDialogs>().SetHost(window.Dialogs.HostProfileDialog);
 
             // The stored theme, applied before the window is shown so the app never opens in one
             // variant and repaints into the other. A missing or unreadable settings file leaves the

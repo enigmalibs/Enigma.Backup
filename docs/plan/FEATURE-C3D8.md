@@ -52,7 +52,7 @@ left, with small icons and tooltips. A *Shell* section on the Settings page cust
 
 ## PHASE02 — The window on the shell
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 
