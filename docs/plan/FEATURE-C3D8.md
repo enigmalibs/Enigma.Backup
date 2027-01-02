@@ -1,6 +1,6 @@
 # FEATURE-C3D8 — Enigma shell window
 
-**Status:** IN PROGRESS
+**Status:** DONE
 **Type:** FEATURE (multi-phase — 5 phases)
 **Run:** feature/2027-01-02-enigma-shell-window
 
@@ -111,7 +111,7 @@ left, with small icons and tooltips. A *Shell* section on the Settings page cust
 
 ## PHASE05 — Shell section on the Settings page
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 

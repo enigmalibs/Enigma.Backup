@@ -69,7 +69,7 @@ An archive is named `….partial` until it is finished (4.13), and a backup that
 | 1.1 | The zip extracts to **exactly two files**: the executable and `app.ico` (the app's icon, identical to the one the window shows) | ☐ | ☐ |
 | 1.2 | Linux only: the extracted binary has its executable bit (`-rwxr-xr-x`) | ☐ | — |
 | 1.3 | It launches on a machine with **no .NET runtime installed** | ☐ | ☐ |
-| 1.4 | The window opens with the app icon and the title `Enigma Backup` | ☐ | ☐ |
+| 1.4 | The window opens with the app icon and the title `Enigma Backup` at the left of its title bar, and the theme, About and Settings buttons before the window's own at its right | ☐ | ☐ |
 | 1.5 | Closing the window exits the process — nothing is left running | ☐ | ☐ |
 | 1.6 | Linux only: `kill -TERM <pid>` terminates it (a session logout must not hang) | ☐ | — |
 | 1.7 | Windows only: Task Manager lists the running app as `Enigma Backup`, and the exe's *Properties → Details* show `Enigma Backup` as File description and Product name | — | ☐ |
@@ -107,7 +107,7 @@ An archive is named `….partial` until it is finished (4.13), and a backup that
 | 3.11 | Each page opens with its icon, name and one sentence; Backup holds two sections, **Input** and **Output**, and changes no profile; the six buttons that do are on **Profiles**, above the list | ☐ | ☐ |
 | 3.12 | With at least one profile saved, Backup opens on **A profile** with the first one chosen: Input shows its summary (each folder, each pattern as `pattern in folder`, what it leaves out), Output shows its folder and options greyed out under *Set by the profile*; with none, it opens on **Files and folders** | ☐ | ☐ |
 | 3.13 | **Back up** on a profile writes `<Profile>_…` archives exactly as last saved — an edit that was not saved is not in it; saving one updates the summary at once | ☐ | ☐ |
-| 3.14 | Maximised, every page's header, cards and — on Backup — the **Back up** row sit in one column of at most 900 px, **centred** right of the rail, the header's left edge over the cards'; at the minimum width the column fills the page and nothing scrolls sideways | ☐ | ☐ |
+| 3.14 | Maximised, every page's header, cards and — on Backup — the **Back up** row sit in one column of at most 900 px, **centred** beside the rail, the header's left edge over the cards'; at the minimum width the column fills the page and nothing scrolls sideways | ☐ | ☐ |
 | 3.15 | `Choose…` on Backup opens a dialog over most of the window, on the current profile, with the search box focused. Typing part of a name, a folder or a pattern shortens the list; ↑/↓ move the selection from the search box; Enter, a double-click and `Choose` choose; Escape, `Cancel` and a click outside change nothing. A search nothing matches says so and greys `Choose` out | ☐ | ☐ |
 
 ## 4. Backup
@@ -179,7 +179,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 
 | # | Check | L | W |
 |---|-------|---|---|
-| 8.1 | The gear at the foot of the rail opens the **Settings** page: an **Appearance**, a **Backups**, a **Storage** and an **About** section, laid out like Enigma.Launchpad's | ☐ | ☐ |
+| 8.1 | The gear at the foot of the rail opens the **Settings** page: an **Appearance**, a **Shell**, a **Backups**, a **Storage** and an **About** section, laid out like Enigma.Launchpad's | ☐ | ☐ |
 | 8.2 | Choosing `Light` and then `Dark` repaints the whole app at once — the rail, the pages, editors, cards and buttons | ☐ | ☐ |
 | 8.3 | `System` returns the app to following the desktop's own light/dark setting | ☐ | ☐ |
 | 8.4 | There is no OK button: the choice is already applied, and leaving the page keeps it | ☐ | ☐ |
@@ -196,6 +196,13 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; opened from the title bar it is the same dialog | ☐ | ☐ |
 | 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
 | 8.17 | With *Check each archive after writing it* on, a backup goes on to `Checking what was written` in the same dialog and ends with *It was read back and is intact*; `Cancel` during the check keeps the archive and says that it was not checked | ☐ | ☐ |
+| 8.18 | The title bar's sun or moon switches to the theme that is not on screen, from `System` too; its icon, its tooltip and the Settings page follow | ☐ | ☐ |
+| 8.19 | The title bar's ⓘ opens About and its gear shows the Settings page, with the rail's gear selected; the three buttons are greyed out and do nothing while any dialog is open | ☐ | ☐ |
+| 8.20 | **Shell → Navigation bar** moves the rail to each side at once, and **Navigation bar entries** draws it in each of four ways; the pages still fit at the window's smallest size, and an open dialog covers the rail on every side | ☐ | ☐ |
+| 8.21 | **Shell → Title bar** hides and shows the icon, the title and each of the three buttons, and the rest moves up | ☐ | ☐ |
+| 8.22 | Linux only: **Shell → Rounded corners** takes a number from 0 to 16 on Enter or when the field is left; anything else is refused in the field and changes nothing. A maximised window has square corners. On Windows the card is not there | ☐ | ☐ |
+| 8.23 | All of 8.20–8.22 is there after a restart, with no flash of the default window first | ☐ | ☐ |
+| 8.24 | Windows only: the window can be moved and maximised by its title bar, resized by its edges, snapped, and restored; its own three buttons work | — | ☐ |
 
 ## 9. Pattern inputs
 

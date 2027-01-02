@@ -87,8 +87,11 @@ public sealed class ShellSettingsViewModel : ObservableValidator
         set => Change(_stored.ShowSettingsButton, value, show => _stored.ShowSettingsButton = show);
     }
 
+    /// <summary>Whether the corner radius has an effect: the app draws the window's frame on Linux only.</summary>
+    public bool CanRoundCorners { get; } = OperatingSystem.IsLinux();
+
     /// <summary>
-    /// The corner radius as typed, or nothing for an empty field. Only one the window can have is used and
+    /// The corner radius as entered, or nothing for an empty field. Only one the window can have is used and
     /// written: <see cref="AppliedCornerRadius"/> keeps the last of those.
     /// </summary>
     [Required(ErrorMessage = CornerRadiusMessage)]
