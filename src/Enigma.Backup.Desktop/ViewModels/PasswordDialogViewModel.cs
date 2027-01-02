@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Enigma.Backup.Desktop.Services;
 
@@ -13,7 +15,7 @@ namespace Enigma.Backup.Desktop.ViewModels;
 /// follows and is never written to a profile, a setting or the log — see the plan's "passwords are
 /// parameters, never state".
 /// </remarks>
-public sealed class PasswordDialogViewModel : DialogViewModel
+public sealed class PasswordDialogViewModel : DialogViewModel, INotifyDataErrorInfo
 {
     /// <summary>Creates a prompt.</summary>
     /// <param name="purpose">Whether the password protects a new archive or opens an existing one.</param>
@@ -82,11 +84,30 @@ public sealed class PasswordDialogViewModel : DialogViewModel
     /// What is wrong with what has been typed so far, or <see langword="null"/> when there is nothing
     /// to say. Silent while a field is simply still empty — an untouched form is not an error.
     /// </summary>
+    /// <remarks>It is the error of <see cref="Confirmation"/>, which is how the view shows it.</remarks>
     public string? ValidationMessage
     {
         get;
-        private set => SetProperty(ref field, value);
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                ErrorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(nameof(Confirmation)));
+            }
+        }
     }
+
+    /// <inheritdoc />
+    public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged;
+
+    /// <inheritdoc />
+    public bool HasErrors => ValidationMessage is not null;
+
+    /// <inheritdoc />
+    public IEnumerable GetErrors(string? propertyName) =>
+        ValidationMessage is string message && (string.IsNullOrEmpty(propertyName) || propertyName == nameof(Confirmation))
+            ? new[] { message }
+            : Array.Empty<string>();
 
     /// <summary>Whether the password can be accepted as it stands.</summary>
     public bool CanAccept

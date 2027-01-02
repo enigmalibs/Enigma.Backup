@@ -128,7 +128,7 @@
 | - PHASE03        | Title bar buttons                            | DONE      | (in FEATURE-C3D8.md)          |
 | - PHASE04        | Shell settings                               | DONE      | (in FEATURE-C3D8.md)          |
 | - PHASE05        | Shell section on the Settings page           | DONE      | (in FEATURE-C3D8.md)          |
-| FEATURE-5C9D     | Password prompt on Enigma editors            | TODO      | docs/plan/FEATURE-5C9D.md     |
+| FEATURE-5C9D     | Password prompt on Enigma editors            | DONE      | docs/plan/FEATURE-5C9D.md     |
 | FEATURE-2BE4     | Release 1.10.0                               | TODO      | docs/plan/FEATURE-2BE4.md     |
 
 > `CODE-REVIEW-A2F7` abandoned — the finding (TEST-04) recommends no change: the bare `.Tests` is this repository's name on purpose, recorded in `CLAUDE.md` by `CODE-REVIEW-1FF5`.

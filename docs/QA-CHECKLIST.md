@@ -117,7 +117,7 @@ An archive is named `….partial` until it is finished (4.13), and a backup that
 | 4.1 | Zstd, unencrypted: produces `<Profile>_yyyy-MM-dd_HHmmss.tar.zst` **and** its `.sha256` | ☐ | ☐ |
 | 4.2 | Gzip, unencrypted: same, with `.tar.gz` | ☐ | ☐ |
 | 4.3 | With **Encrypt with a password** switched on: prompts in-window for entry + confirmation, output ends `.enc` | ☐ | ☐ |
-| 4.4 | The password prompt refuses a mismatch, and refuses an empty password | ☐ | ☐ |
+| 4.4 | The password prompt refuses a mismatch, said in red under the second field, and refuses an empty password | ☐ | ☐ |
 | 4.5 | `build/junk.o` is **not** in the archive — the exclude was applied | ☐ | ☐ |
 | 4.6 | The empty directory **is** in the archive | ☐ | ☐ |
 | 4.7 | The **run dialog** covers the window and shows the phase, the current file and a percentage that advances; Escape and a click on the dimmed area do **not** close it | ☐ | ☐ |

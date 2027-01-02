@@ -1,6 +1,6 @@
 # FEATURE-5C9D — Password prompt on Enigma editors
 
-**Status:** TODO
+**Status:** DONE
 **Type:** FEATURE (single-phase)
 **Run:** feature/2027-01-02-enigma-shell-window
 
