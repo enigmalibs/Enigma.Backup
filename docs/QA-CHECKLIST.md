@@ -39,7 +39,7 @@ column (3.14), and About names the app `Enigma Backup` (8.13). The two capabilit
 sections of their own at the end: **pattern inputs** (§9) and **zip archives** (§10).
 
 **Since 1.3.0 About is a dialog of its own**, opened from the Settings page's About card since
-1.6.0 (§8). An unexpected error opens a **Something went wrong** dialog
+1.6.0 (§8), and from the title bar too since 1.10.0. An unexpected error opens a **Something went wrong** dialog
 instead of ending the app (§7, 7.9–7.12 — these need a throwing build), and the zip carries `app.ico`
 beside the executable (§1).
 
@@ -193,7 +193,7 @@ The theme preference (1.1.0) lives in `settings.json` **beside** the `profiles/`
 | 8.12 | On a fresh config — nothing written yet — `Open folder` **creates** the folder and opens it rather than reporting an error | ☐ | ☐ |
 | 8.13 | `About Enigma Backup` on the About card (beside `Version 1.9.0`) opens **About**, with no title bar text and no header icon: the app icon, `Enigma Backup`, `Version 1.9.0`, a quieter `Build <7-char sha>` line and the copyright line, centred — the same dialog as every other Enigma app | ☐ | ☐ |
 | 8.14 | About's only button is `Close`; Escape and Enter close it too, and the build sha can be selected and copied | ☐ | ☐ |
-| 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; the Settings page holds Theme, the check after a backup, Storage and About only, and no gear or ⓘ is left anywhere else | ☐ | ☐ |
+| 8.15 | About fits its host — nothing scrolls and nothing is clipped, in both variants; opened from the title bar it is the same dialog | ☐ | ☐ |
 | 8.16 | After a backup and a restart, `logs/enigma-backup.log` in that folder says when the backup started and how it finished; a failed run is there with its error | ☐ | ☐ |
 | 8.17 | With *Check each archive after writing it* on, a backup goes on to `Checking what was written` in the same dialog and ends with *It was read back and is intact*; `Cancel` during the check keeps the archive and says that it was not checked | ☐ | ☐ |
 

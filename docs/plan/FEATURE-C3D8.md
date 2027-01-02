@@ -72,7 +72,7 @@ left, with small icons and tooltips. A *Shell* section on the Settings page cust
 
 ## PHASE03 — Title bar buttons
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 

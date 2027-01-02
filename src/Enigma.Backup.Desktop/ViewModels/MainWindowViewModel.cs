@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Enigma.Backup.Desktop.ViewModels;
 
@@ -40,6 +41,8 @@ public sealed class MainWindowViewModel : ObservableObject
         VerifyRestorePage = verifyRestorePage;
         ProfilesPage = profilesPage;
         SettingsPage = settingsPage;
+
+        OpenSettingsCommand = new RelayCommand(() => CurrentPage = AppPage.Settings);
     }
 
     /// <summary>The Backup page.</summary>
@@ -53,6 +56,9 @@ public sealed class MainWindowViewModel : ObservableObject
 
     /// <summary>The Settings page, at the foot of the rail.</summary>
     public SettingsPageViewModel SettingsPage { get; }
+
+    /// <summary>Shows the Settings page: the title bar's way to it, besides the rail's.</summary>
+    public RelayCommand OpenSettingsCommand { get; }
 
     /// <summary>The page the window shows.</summary>
     public AppPage CurrentPage

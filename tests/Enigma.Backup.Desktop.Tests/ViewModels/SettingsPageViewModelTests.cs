@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -12,7 +13,7 @@ namespace Enigma.Backup.Desktop.Tests.ViewModels;
 
 /// <summary>
 /// The Settings page: the theme it opens on, what a choice does, where it says the app's files are, and
-/// the About dialog it is the only way to.
+/// the About dialog.
 /// </summary>
 /// <remarks>
 /// A theme choice applies and persists in the same step, so the two seams are asserted together — a
@@ -95,6 +96,48 @@ public sealed class SettingsPageViewModelTests
         Assert.Equal(expected, themes.Applied);
         Assert.Equal(expected, store.Saves);
         Assert.Equal(AppTheme.System, store.Stored.Theme);
+    }
+
+    /// <summary>The title bar's theme button, from each choice and with the system painting either variant.</summary>
+    [Theory]
+    [InlineData(AppTheme.Light, false, AppTheme.Dark)]
+    [InlineData(AppTheme.Light, true, AppTheme.Dark)]
+    [InlineData(AppTheme.Dark, false, AppTheme.Light)]
+    [InlineData(AppTheme.Dark, true, AppTheme.Light)]
+    [InlineData(AppTheme.System, false, AppTheme.Dark)]
+    [InlineData(AppTheme.System, true, AppTheme.Light)]
+    public void SwitchingTheTheme_ChoosesTheOneThatIsNotOnScreen(AppTheme stored, bool systemIsDark, AppTheme expected)
+    {
+        FakeAppSettingsStore store = new() { Stored = new AppSettings { Theme = stored } };
+        FakeThemeSwitcher themes = new() { SystemIsDark = systemIsDark };
+
+        // As App does before the window is shown.
+        themes.Apply(stored);
+        SettingsPageViewModel viewModel = new(store, themes, new FakeShellLauncher(), new FakeDialogService());
+
+        viewModel.SwitchThemeCommand.Execute(null);
+
+        Assert.Equal(expected, viewModel.SelectedTheme.Value);
+        Assert.Equal([stored, expected], themes.Applied);
+        Assert.Equal(expected, Assert.Single(store.Saves));
+        Assert.Equal(expected == AppTheme.Dark, viewModel.IsDark);
+    }
+
+    [Fact]
+    public void WhatTheThemeButtonSays_FollowsTheSystemToo()
+    {
+        FakeThemeSwitcher themes = new();
+        SettingsPageViewModel viewModel = new(new FakeAppSettingsStore(), themes, new FakeShellLauncher(), new FakeDialogService());
+        List<string?> raised = [];
+        viewModel.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        Assert.Equal("Switch to the dark theme", viewModel.SwitchThemeText);
+
+        themes.SystemIsDark = true;
+
+        Assert.True(viewModel.IsDark);
+        Assert.Equal("Switch to the light theme", viewModel.SwitchThemeText);
+        Assert.Equal([nameof(SettingsPageViewModel.IsDark), nameof(SettingsPageViewModel.SwitchThemeText)], raised);
     }
 
     [Fact]
@@ -190,10 +233,7 @@ public sealed class SettingsPageViewModelTests
         Assert.Equal(folder, Assert.Single(launcher.Folders));
     }
 
-    /// <remarks>
-    /// About has no other way in: the gear and the ⓘ the window used to have are gone, so this is the one
-    /// assertion that it can still be reached.
-    /// </remarks>
+    /// <remarks>Both ways in, the page's card and the title bar's button, are this one command.</remarks>
     [Fact]
     public async Task AboutOpensFromThisPage()
     {

@@ -3,6 +3,7 @@
                    xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
                    xmlns:shell="using:Enigma.Avalonia.Desktop.Controls.Shell"
                    xmlns:pages="using:Enigma.Backup.Desktop.Views.Pages"
+                   xmlns:views="using:Enigma.Backup.Desktop.Views"
                    x:Class="Enigma.Backup.Desktop.Views.MainWindow"
                    x:DataType="vm:MainWindowViewModel"
                    Title="Enigma Backup"
@@ -24,6 +25,10 @@
            Height="20"
            RenderOptions.BitmapInterpolationMode="HighQuality" />
   </shell:ShellWindow.TitleBarIcon>
+
+  <shell:ShellWindow.TitleBarTrailingContent>
+    <views:TitleBarButtons x:Name="Buttons" />
+  </shell:ShellWindow.TitleBarTrailingContent>
 
   <!-- What only this window uses. The looks every window shares are in Styles/Shared.axaml. -->
   <shell:ShellWindow.Styles>

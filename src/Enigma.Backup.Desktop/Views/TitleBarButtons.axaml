@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ei="https://github.com/josueclement/Enigma.Icons"
+             xmlns:shell="using:Enigma.Avalonia.Desktop.Controls.Shell"
+             xmlns:vm="using:Enigma.Backup.Desktop.ViewModels"
+             x:Class="Enigma.Backup.Desktop.Views.TitleBarButtons"
+             x:DataType="vm:MainWindowViewModel">
+
+  <!-- The app's own buttons in the title bar, before the window's. Each is an icon alone, so its tooltip says
+       what it does, and its accessible name says it to a screen reader. The icons take the button's colour,
+       which fades when a dialog disables them. -->
+  <StackPanel Orientation="Horizontal">
+
+    <!-- The icon is the theme that a click gives. -->
+    <shell:ShellTitleBarButton x:Name="ThemeButton"
+                               Command="{Binding SettingsPage.SwitchThemeCommand}"
+                               ToolTip.Tip="{Binding SettingsPage.SwitchThemeText}"
+                               AutomationProperties.Name="{Binding SettingsPage.SwitchThemeText}">
+      <Panel>
+        <ei:Icon Kind="Sun" Size="16" IsVisible="{Binding SettingsPage.IsDark}" />
+        <ei:Icon Kind="Moon" Size="16" IsVisible="{Binding !SettingsPage.IsDark}" />
+      </Panel>
+    </shell:ShellTitleBarButton>
+
+    <shell:ShellTitleBarButton x:Name="AboutButton"
+                               Command="{Binding SettingsPage.OpenAboutCommand}"
+                               ToolTip.Tip="About Enigma Backup"
+                               AutomationProperties.Name="About Enigma Backup">
+      <ei:Icon Kind="Info" Size="16" />
+    </shell:ShellTitleBarButton>
+
+    <shell:ShellTitleBarButton x:Name="SettingsButton"
+                               Command="{Binding OpenSettingsCommand}"
+                               ToolTip.Tip="Settings"
+                               AutomationProperties.Name="Settings">
+      <ei:Icon Kind="Gear" Size="16" />
+    </shell:ShellTitleBarButton>
+
+  </StackPanel>
+
+</UserControl>

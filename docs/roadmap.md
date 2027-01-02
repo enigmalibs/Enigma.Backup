@@ -125,7 +125,7 @@
 | FEATURE-C3D8     | Enigma shell window                          | IN PROGRESS | docs/plan/FEATURE-C3D8.md     |
 | - PHASE01        | Enigma.Avalonia.Desktop 1.6.0                | DONE        | (in FEATURE-C3D8.md)          |
 | - PHASE02        | The window on the shell                      | DONE        | (in FEATURE-C3D8.md)          |
-| - PHASE03        | Title bar buttons                            | TODO        | (in FEATURE-C3D8.md)          |
+| - PHASE03        | Title bar buttons                            | DONE        | (in FEATURE-C3D8.md)          |
 | - PHASE04        | Shell settings                               | TODO        | (in FEATURE-C3D8.md)          |
 | - PHASE05        | Shell section on the Settings page           | TODO        | (in FEATURE-C3D8.md)          |
 | FEATURE-5C9D     | Password prompt on Enigma editors            | TODO        | docs/plan/FEATURE-5C9D.md     |

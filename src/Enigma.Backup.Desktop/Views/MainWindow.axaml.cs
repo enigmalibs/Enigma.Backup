@@ -62,6 +62,10 @@ public partial class MainWindow : ShellWindow
         DialogHost.DialogMaxWidth = 680;
         DialogHost.DialogMaxHeight = 560;
 
+        // The shell disables the title bar's items under its own dialog host, and knows nothing of these two:
+        // Settings would change the page behind an open dialog.
+        Dialogs.IsAnyOpenChanged += (_, _) => Buttons.IsEnabled = !Dialogs.IsAnyOpen;
+
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
     }
