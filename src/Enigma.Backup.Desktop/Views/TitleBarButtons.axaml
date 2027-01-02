@@ -14,6 +14,7 @@
     <!-- The icon is the theme that a click gives. -->
     <shell:ShellTitleBarButton x:Name="ThemeButton"
                                Command="{Binding SettingsPage.SwitchThemeCommand}"
+                               IsVisible="{Binding SettingsPage.Shell.ShowThemeButton}"
                                ToolTip.Tip="{Binding SettingsPage.SwitchThemeText}"
                                AutomationProperties.Name="{Binding SettingsPage.SwitchThemeText}">
       <Panel>
@@ -24,6 +25,7 @@
 
     <shell:ShellTitleBarButton x:Name="AboutButton"
                                Command="{Binding SettingsPage.OpenAboutCommand}"
+                               IsVisible="{Binding SettingsPage.Shell.ShowAboutButton}"
                                ToolTip.Tip="About Enigma Backup"
                                AutomationProperties.Name="About Enigma Backup">
       <ei:Icon Kind="Info" Size="16" />
@@ -31,6 +33,7 @@
 
     <shell:ShellTitleBarButton x:Name="SettingsButton"
                                Command="{Binding OpenSettingsCommand}"
+                               IsVisible="{Binding SettingsPage.Shell.ShowSettingsButton}"
                                ToolTip.Tip="Settings"
                                AutomationProperties.Name="Settings">
       <ei:Icon Kind="Gear" Size="16" />

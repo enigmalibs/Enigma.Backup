@@ -91,7 +91,7 @@ left, with small icons and tooltips. A *Shell* section on the Settings page cust
 
 ## PHASE04 — Shell settings
 
-**Status:** TODO
+**Status:** DONE
 
 ### Steps
 

@@ -162,8 +162,9 @@ Invariants that are easy to violate and must be preserved:
   `StartupErrorWindow` the main window instead: the same dialog on a host of its own, configured by hand
   because `DialogService` may be what failed. Closing it ends the app.
 - **The app's own preferences are Desktop-owned, and losing them is never fatal.** The theme variant
-  (`System` / `Light` / `Dark`, default `System`) and whether `BackupCheck` reads each archive back after it is
-  written (default no) live in `Desktop/Settings/` and are written to
+  (`System` / `Light` / `Dark`, default `System`), whether `BackupCheck` reads each archive back after it is
+  written (default no) and how the window around the pages looks (`ShellSettings`, which `ShellSettingsViewModel`
+  changes and `MainWindow` follows) live in `Desktop/Settings/` and are written to
   `<config>/Enigma.Backup/settings.json`, beside the `profiles/` folder — deliberately *not* in Core: a
   theme variant means nothing to a CLI, so a settings concept there would be UI leaking inward past the
   first invariant above. `IAppSettingsStore` is synchronous because the stored variant has to be applied

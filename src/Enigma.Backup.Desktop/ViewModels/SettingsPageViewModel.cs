@@ -61,6 +61,7 @@ public sealed class SettingsPageViewModel : ObservableObject
 
         SelectedTheme = ThemeOption.For(_stored.Theme);
         CheckAfterBackup = _stored.CheckAfterBackup;
+        Shell = new ShellSettingsViewModel(_stored.Shell, () => _store.Save(_stored));
 
         SwitchThemeCommand = new RelayCommand(OnSwitchTheme);
         themes.IsDarkChanged += (_, _) =>
@@ -153,6 +154,9 @@ public sealed class SettingsPageViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>How the window around the pages looks.</summary>
+    public ShellSettingsViewModel Shell { get; }
 
     private void OnSwitchTheme() => SelectedTheme = ThemeOption.For(IsDark ? AppTheme.Light : AppTheme.Dark);
 

@@ -30,6 +30,9 @@ public partial class MainWindow : ShellWindow
     /// <summary>Every rail item, by the page it shows.</summary>
     private readonly Dictionary<AppPage, NavigationItem> _items = [];
 
+    /// <summary>The title bar's icon, which is taken out of the bar rather than hidden: a hidden one keeps its room.</summary>
+    private readonly object? _icon;
+
     private MainWindowViewModel? _viewModel;
 
     // Parameterless constructor for the XAML previewer/designer.
@@ -37,12 +40,11 @@ public partial class MainWindow : ShellWindow
     {
         InitializeComponent();
 
+        _icon = TitleBarIcon;
+
+        // Its side and how it draws its entries are settings: ShowShellSettings.
         NavigationView? rail = null;
-        this.AddNavigationBar(bar =>
-        {
-            bar.DisplayMode = NavigationDisplayMode.SmallIconWithTooltip;
-            rail = bar.View;
-        });
+        this.AddNavigationBar(bar => rail = bar.View);
         Rail = rail!;
 
         // The pages in the rail's order, and the app's own page at its foot.
@@ -117,6 +119,7 @@ public partial class MainWindow : ShellWindow
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.SettingsPage.Shell.PropertyChanged -= OnShellSettingsPropertyChanged;
         }
 
         _viewModel = DataContext as MainWindowViewModel;
@@ -124,6 +127,8 @@ public partial class MainWindow : ShellWindow
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _viewModel.SettingsPage.Shell.PropertyChanged += OnShellSettingsPropertyChanged;
+            ShowShellSettings(_viewModel.SettingsPage.Shell);
             ShowCurrentPageOnRail();
         }
     }
@@ -182,6 +187,26 @@ public partial class MainWindow : ShellWindow
         {
             ShowCurrentPageOnRail();
         }
+    }
+
+    private void OnShellSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is ShellSettingsViewModel settings)
+        {
+            ShowShellSettings(settings);
+        }
+    }
+
+    /// <summary>Gives the window the look that was chosen. The title bar's buttons bind to theirs themselves.</summary>
+    private void ShowShellSettings(ShellSettingsViewModel settings)
+    {
+        NavigationBarPlacement = ShellLook.PlacementFor(settings.SelectedSide.Value);
+        Rail.DisplayMode = ShellLook.DisplayModeFor(settings.SelectedDisplay.Value);
+        TitleBarIcon = settings.ShowIcon ? _icon : null;
+        IsTitleVisible = settings.ShowTitle;
+
+        // Without effect where the system draws the frame, which is everywhere but on Linux.
+        CornerRadius = new CornerRadius(settings.AppliedCornerRadius);
     }
 
     private void ShowCurrentPageOnRail()

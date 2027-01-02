@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json;
 using Enigma.Backup.Desktop.Settings;
 
 namespace Enigma.Backup.Desktop.Tests.TestSupport;
@@ -45,6 +46,7 @@ internal sealed class FakeAppSettingsStore : IAppSettingsStore
         Stored = Copy(settings);
     }
 
+    /// <summary>Copies every setting there is, a later one included.</summary>
     private static AppSettings Copy(AppSettings settings) =>
-        new() { FormatVersion = settings.FormatVersion, Theme = settings.Theme, CheckAfterBackup = settings.CheckAfterBackup };
+        JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
 }

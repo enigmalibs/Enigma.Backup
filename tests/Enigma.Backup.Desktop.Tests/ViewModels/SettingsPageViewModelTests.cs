@@ -156,6 +156,23 @@ public sealed class SettingsPageViewModelTests
         Assert.Empty(themes.Applied);
     }
 
+    /// <summary>The page and its shell section write one file: neither may undo what the other wrote.</summary>
+    [Fact]
+    public void TheShellSettingsAreWrittenWithTheOthers()
+    {
+        FakeAppSettingsStore store = new();
+        SettingsPageViewModel viewModel = new(store, new FakeThemeSwitcher(), new FakeShellLauncher(), new FakeDialogService());
+
+        viewModel.SelectedTheme = ThemeOption.For(AppTheme.Dark);
+        viewModel.Shell.ShowTitle = false;
+        viewModel.CheckAfterBackup = true;
+
+        Assert.Equal(3, store.Saves.Count);
+        Assert.Equal(AppTheme.Dark, store.Stored.Theme);
+        Assert.False(store.Stored.Shell.ShowTitle);
+        Assert.True(store.Stored.CheckAfterBackup);
+    }
+
     [Fact]
     public void ItOpensOnTheStoredCheckAfterABackup_AndTouchesNothing()
     {

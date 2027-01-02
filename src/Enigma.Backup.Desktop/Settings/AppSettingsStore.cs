@@ -208,7 +208,13 @@ public sealed class AppSettingsStore : IAppSettingsStore
             return new AppSettings();
         }
 
-        return document.Deserialize<AppSettings>(SerializerOptions) ?? new AppSettings();
+        AppSettings settings = document.Deserialize<AppSettings>(SerializerOptions) ?? new AppSettings();
+
+        // A file can say null where the property cannot.
+        settings.Shell ??= new ShellSettings();
+        settings.Shell.Repair();
+
+        return settings;
     }
 
     /// <summary>
